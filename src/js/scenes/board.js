@@ -1,7 +1,7 @@
 import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js';
 import { sfx } from '../core/audio.js';
 import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js';
 import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js';
 import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js';
 import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js';
@@ -19,6 +19,12 @@ const TILE_COLORS = {
 let run = null;
 let busy = false;
 let boardEls = null;
+
+/* 현재 스테이지의 보스 등장 바퀴 (1부 1 · 2부 2 · 3부 3) */
+function lapsOfRun(r = run) {
+  const st = STAGE_BY_N[r ? r.stage : state.stageMax];
+  return st ? lapsOf(st.n) : 1;
+}
 
 export function currentSkin() { return SKIN_BY_ID[state.skins.current] || SKIN_BY_ID[DEFAULT_SKIN]; }
 /* 시안 절단 보드(1번 스킨) 여부 — 이 스킨일 때는 시안 보드판 에셋을 그대로 쓴다 */
@@ -106,7 +112,7 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
         <span class="rb-trail">${trail}<i class="goal">★</i></span>
       </div>
       <div class="b-pill coin"><img src="${BOARD_UI.pillCoin}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b></div>
-      <div class="b-pill dice"><img src="${BOARD_UI.pillDice}" alt="" draggable="false"><b class="pill-val">${run.lap}/${PART1_LAPS}</b></div>
+      <div class="b-pill dice"><img src="${BOARD_UI.pillDice}" alt="" draggable="false"><b class="pill-val">${run.lap}/${lapsOfRun()}</b></div>
     `;
   } else {
     stageBar.innerHTML = `
@@ -118,7 +124,7 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
       <div class="rb-trail">${trail}<span class="goal">★</span></div>
     </div>
     <div class="res-pill compact">${icon('i-pawcoin')}<span>${nf(state.gold)}</span><span class="plus">+</span></div>
-    <div class="res-pill compact dice">${icon('i-dice')}<span>${run.lap}/${PART1_LAPS}</span></div>
+    <div class="res-pill compact dice">${icon('i-dice')}<span>${run.lap}/${lapsOfRun()}</span></div>
   `;
   }
   hud.append(stageBar);
@@ -252,7 +258,7 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
     const slot = h('div', { class: `skill-slot ${s ? '' : 'empty'}` });
     if (s) {
       const lv = state.skills.owned[id] || 1;
-      slot.innerHTML = `${icon(s.ico)}<span class="nm">${s.name.slice(0, 5)}</span><span class="lvl">Lv.${lv}</span>`;
+      slot.innerHTML = `<img class="sk-ico" src="${s.icon}" alt=""><span class="nm">${s.name.slice(0, 5)}</span><span class="lvl">Lv.${lv}</span>`;
     } else {
       slot.innerHTML = `<span class="nm">빈 칸</span>`;
     }
@@ -362,13 +368,14 @@ function updateMedallion() {
   if (!boardEls) return;
   const m = boardEls.medallion.querySelector('.med-inner');
   if (!m) return;
-  const targetLap = PART1_LAPS + 1;
-  const totalToBoss = Math.max(0, (PART1_LAPS - run.lap) * 16 + (15 - run.pos));
+  const need = lapsOfRun();
+  const totalToBoss = Math.max(0, (need - run.lap) * 16 + (15 - run.pos));
+  if (totalToBoss > 15 * need) return;
   const p = clamp((1 - totalToBoss / 15) * 100, 0, 100);
   const ring = boardEls.medallion.querySelector('.med-ring');
   if (ring) ring.style.setProperty('--p', `${p}%`);
-  m.querySelector('.med-lap').textContent = `${Math.min(run.lap, PART1_LAPS)}바퀴`;
-  m.querySelector('.med-sub').innerHTML = run.lap > PART1_LAPS ? '<b>보스 등장!</b>' : `보스까지 ${totalToBoss}칸`;
+  m.querySelector('.med-lap').textContent = `${Math.min(run.lap, need)}/${need}바퀴`;
+  m.querySelector('.med-sub').innerHTML = run.lap > need ? '<b>보스 등장!</b>' : `보스까지 ${totalToBoss}칸`;
 }
 
 function updateTokenTile() {
@@ -436,11 +443,12 @@ async function moveSteps(n) {
   for (let s = 0; s < n; s++) {
     run.pos = (run.pos + 1) % 16;
     if (run.pos === 0) {
-      run.lap = Math.min(PART1_LAPS + 2, run.lap + 1);
+      const need = lapsOfRun();
+      run.lap = Math.min(need + 2, run.lap + 1);
       run.tier = Math.min(4, run.lap);
       addGold(15);
-      toast(`한 바퀴 완주! <b>+15 골드</b> · ${run.lap}바퀴째${run.lap > PART1_LAPS ? ' · 보스가 깨어났어요!' : ''}`);
-      if (run.lap > PART1_LAPS) sfx.reward();
+      toast(`한 바퀴 완주! <b>+15 골드</b> · ${run.lap}바퀴째${run.lap > need ? ' · 보스가 깨어났어요!' : ''}`);
+      if (run.lap > need) sfx.reward();
     }
     positionToken();
     updateTokenTile();
@@ -511,8 +519,8 @@ async function resolveTile() {
       break;
     }
     case 'boss': {
-      if (run.lap <= PART1_LAPS) {
-        toast(`👑 보스의 봉인이 아직 풀리지 않았어요 · <b>${PART1_LAPS - run.lap + 1}바퀴</b> 남음`);
+      if (run.lap <= lapsOfRun()) {
+        toast(`👑 보스의 봉인이 아직 풀리지 않았어요 · <b>${lapsOfRun() - run.lap + 1}바퀴</b> 남음`);
         addGold(10);
       } else {
         await startBattle([st.bossArt, st.enemies[0]], true);
@@ -811,6 +819,8 @@ function goLobby() {
 }
 
 /* ---------------- 스킨 모달 (20종) ---------------- */
+/* 분류 표기는 화면에 내보내지 않는다 — 이름 뒤의 'S트랙 · 일체형 · 테마' 문구만 걷어낸다 */
+const cleanSkinName = (n) => n.replace(/\s*(S트랙|일체형|테마|순환 루프)$/, '');
 export function openSkinPicker() {
   const body = h('div');
   const stageBox = h('div', { class: 'skin-stage' });
@@ -820,32 +830,25 @@ export function openSkinPicker() {
 
   const paint = (skin) => {
     stagePreview.innerHTML = miniBoardHTML(skin);
-    cap.innerHTML = `<b>${skin.no}. ${skin.name}</b> <span>· ${skin.note}</span>`;
+    cap.innerHTML = `<b>${skin.no}. ${cleanSkinName(skin.name)}</b>`;
   };
 
-  const groups = SKIN_GROUPS.map((g) => {
-    const skins = SKINS.filter((s) => s.group === g.id);
-    const wrap = h('div', { class: 'skin-group' });
-    wrap.append(h('h4', {}, [
-      h('span', { text: g.label }),
-      h('span', { class: 'cnt', text: `${skins.length}종` }),
-      h('span', { class: 'desc', text: g.desc }),
-    ]));
+  const groups = [(() => {
+    const wrap = h('div', { class: 'skin-flat' });
     const gridEl = h('div', { class: 'skin-grid' });
-    skins.forEach((skin) => {
+    SKINS.forEach((skin) => {
       const owned = state.skins.owned.includes(skin.id);
       const active = state.skins.current === skin.id;
       const card = h('button', { class: `skin-card ${owned ? '' : 'locked'} ${active ? 'on' : ''}` });
       card.innerHTML = `
         <div class="skin-prev">${miniBoardHTML(skin)}</div>
         <div class="skin-meta">
-          <div class="skin-name">${skin.no}. ${skin.name}</div>
+          <div class="skin-name">${skin.no}. ${cleanSkinName(skin.name)}</div>
           <div class="price">${owned
             ? '<span style="color:#2f9e50;font-weight:900">보유 중</span>'
             : `${icon('i-pawcoin')} ${nf(skin.price)}`}
             ${active ? '<span class="equipped">사용중</span>' : ''}
           </div>
-          <div class="skin-group-tag">${skin.group === 's' ? 'S트랙' : skin.group === 'solid' ? '일체형' : skin.group === 'theme' ? '테마' : '순환'}</div>
         </div>`;
       card.addEventListener('click', async () => {
         paint(skin);
@@ -880,7 +883,7 @@ export function openSkinPicker() {
     });
     wrap.append(gridEl);
     return wrap;
-  });
+  })()];
 
   groups.forEach((g) => body.append(g));
   body.prepend(stageBox);
@@ -940,7 +943,7 @@ export async function debugBoss() {
   if (!run || !boardEls) return;
   const st = STAGE_BY_N[run.stage];
   const zone = zoneOf(run.stage);
-  run.lap = PART1_LAPS + 1;
+  run.lap = lapsOfRun() + 1;
   window.__skipMg = true;
   try {
     await startBattle([st.bossArt || zone.boss.v, st.enemies[0]], true);

@@ -82,10 +82,11 @@
   position: absolute; inset: auto 0 0; height: 38%;
   background: radial-gradient(ellipse at 50% 100%, rgba(28, 60, 24, .45), rgba(20, 40, 16, .12) 60%, transparent 78%);
 }
+/* ---------------- 보드 · 전투 무대 (시안: 숲 오솔길 바닥에 발을 던는다) ---------------- */
 .arena-fighters {
   position: relative; z-index: 2;
   display: flex; align-items: flex-end; justify-content: space-between;
-  padding: 0 4px 16px;
+  padding: 0 2px 2px;
   gap: 0;
 }
 .arena-fighters::after {
@@ -103,12 +104,25 @@
   0%, 100% { opacity: .75; transform: translate(-50%, 50%) scale(.9); }
   50% { opacity: 1; transform: translate(-50%, 50%) scale(1.12); }
 }
-.fighter { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 48%; min-width: 0; }
+.fighter { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 48%; min-width: 0; }
+.fighter::after {
+  /* 발밑 접지 그림자 */
+  content: "";
+  position: absolute; left: 50%; bottom: 26px;
+  width: 74%; height: 15px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(12, 22, 6, .55) 0%, rgba(12, 22, 6, .28) 46%, transparent 76%);
+  filter: blur(1px);
+  pointer-events: none;
+  z-index: 0;
+}
 .fighter .sprite {
   position: relative;
-  width: 132px; height: 132px;
+  width: 148px; height: 148px;
   display: grid; place-items: center;
-  filter: drop-shadow(0 8px 10px rgba(20, 10, 0, .5));
+  filter: drop-shadow(0 10px 12px rgba(20, 10, 0, .45));
+  z-index: 1;
 }
 .fighter .sprite img {
   position: absolute; inset: 0;
@@ -783,9 +797,10 @@
 
 /* 굴리기 바 (시안 절단 버튼) */
 .dice-btn.baked-dice {
-  background: none;
-  border: 0;
-  box-shadow: none;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none;
   height: 60px;
   overflow: visible;
 }

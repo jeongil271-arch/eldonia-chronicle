@@ -97,7 +97,7 @@
   overflow: hidden;
   padding: 0 3px;
 }
-.skill-slot .ico { width: 17px; height: 17px; }
+.skill-slot .ico, .skill-slot .sk-ico { width: 17px; height: 17px; object-fit: contain; }
 .skill-slot .nm { font-size: 8px; font-weight: 900; color: #6a4a20; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skill-slot.empty { opacity: .5; border-style: dashed; }
 .skill-slot .cd {

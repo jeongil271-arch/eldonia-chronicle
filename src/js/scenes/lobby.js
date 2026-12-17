@@ -64,6 +64,7 @@ export function renderLobby(root, hud, backdrop) {
       <button class="quick" data-open="attend" aria-label="출석체크"><img src="${LOBBY_UI.attend}" alt="출석체크" draggable="false">${badge(attendReady() ? 1 : 0)}</button>
       <button class="quick" data-open="event" aria-label="이벤트"><img src="${LOBBY_UI.event}" alt="이벤트" draggable="false"></button>
       <button class="quick" data-open="mail" aria-label="우편함"><img src="${LOBBY_UI.mail}" alt="우편함" draggable="false">${badge(unreadMail())}</button>
+      <button class="quick room-quick" data-open="room" aria-label="마이룸"><span>MY<br>ROOM</span></button>
     </div>
   `;
   hud.append(top, prof);
@@ -73,6 +74,7 @@ export function renderLobby(root, hud, backdrop) {
     if (b.dataset.open === 'attend') openAttendance();
     if (b.dataset.open === 'event') openEvent();
     if (b.dataset.open === 'mail') openMail();
+    if (b.dataset.open === 'room') window.__navigate && window.__navigate('room');
   }));
   hud.querySelector('#goldPill').addEventListener('click', () => openShop());
   hud.querySelector('#shardPill').addEventListener('click', () => openGacha());
@@ -111,7 +113,7 @@ export function renderLobby(root, hud, backdrop) {
   const zoneRow = h('div', { class: 'zone-row' });
   const RIBBON_CSS = ['#67a94a,#3f7d2c', '#7a52b8,#4a2b7d', '#3f7db8,#24507d', '#b8433f,#7d2422', '#c8643c,#7d3a22'];
   const CARD_LABEL = ['1. 숲의 시작', '2. 어둠의 던전', '3. 별빛 탑', '4. 용의 계곡'];
-  ZONES.forEach((z, zi) => {
+  ZONES.filter((z) => z.part === 1).forEach((z, zi) => {
     const zonesStages = STAGES.filter((st) => st.n >= z.from && st.n <= z.to);
     const done = zonesStages.filter((st) => stageCleared(st.n)).length;
     const locked = state.stageMax < z.from;
@@ -240,30 +242,44 @@ function startStage(n) {
 }
 
 function openCharSelect(root, hud, backdrop) {
-  const body = h('div', { class: 'char-grid' });
-  CHARS.forEach((c) => {
-    const owned = charOwned(c.id);
-    const lv = charLevel(c.id);
-    const tile = h('button', { class: `char-tile ${owned ? '' : 'locked'} ${state.char === c.id ? 'on' : ''}` });
-    tile.innerHTML = `
-      <span class="tier ${c.tier}">${c.tier === 'normal' ? '' : c.tier === 'legend' ? '전설' : '초월'}</span>
-      <img src="${charImg(c.id)}" alt="">
-      <div class="nm">${owned ? c.name : '???'}</div>
-      <div class="lv">${owned ? `Lv.${lv}` : '미보유'}</div>
-      ${owned ? '' : `<span class="lock">${icon('i-lock')}</span>`}`;
-    tile.addEventListener('click', () => {
-      if (!owned) { toast('아직 보유하지 않은 신수예요 · 뽑기로 만나보세요'); return; }
-      state.char = c.id;
-      persist();
-      sfx.tap();
-      document.querySelectorAll('.modal-wrap').forEach((m) => m.remove());
-      renderLobby(root, hud, backdrop);
+  const body = h('div', { class: 'char-sections' });
+  const TIER_SECTIONS = [
+    { tier: 'normal', label: '일반 신수', desc: '뽑기 기본 풀 · 10종' },
+    { tier: 'legend', label: '전설 신수', desc: '각 0.05% · 3종' },
+    { tier: 'transcendent', label: '초월 신수', desc: '전설 3종 합성 · 1종' },
+  ];
+  const tiles = [];
+  TIER_SECTIONS.forEach((sec) => {
+    const list = CHARS.filter((c) => c.tier === sec.tier);
+    if (!list.length) return;
+    const ownCount = list.filter((c) => charOwned(c.id)).length;
+    const head = h('div', { class: `char-sec ${sec.tier}` });
+    head.innerHTML = `<b>${sec.label}</b><span>${sec.desc}</span><i>${ownCount}/${list.length}</i>`;
+    const grid = h('div', { class: 'char-grid' });
+    list.forEach((c) => {
+      const owned = charOwned(c.id);
+      const lv = charLevel(c.id);
+      const tile = h('button', { class: `char-tile ${owned ? '' : 'locked'} ${state.char === c.id ? 'on' : ''}` });
+      tile.innerHTML = `
+        <img class="${owned ? '' : 'silhouette'}" src="${charImg(c.id)}" alt="">
+        <div class="nm">${owned ? c.name : '???'}</div>
+        <div class="lv">${owned ? `Lv.${lv}` : '미보유'}</div>`;
+      tile.addEventListener('click', () => {
+        if (!owned) { toast('아직 보유하지 않은 신수예요 · 뽑기로 만나보세요'); return; }
+        state.char = c.id;
+        persist();
+        sfx.tap();
+        document.querySelectorAll('.modal-wrap').forEach((m) => m.remove());
+        renderLobby(root, hud, backdrop);
+      });
+      grid.append(tile);
+      tiles.push(tile);
     });
-    body.append(tile);
+    body.append(head, grid);
   });
   openModal({
     title: '신수 선택',
-    sub: `보유 ${CHARS.filter((c) => charOwned(c.id)).length} / ${CHARS.length}종`,
+    sub: `보유 ${CHARS.filter((c) => charOwned(c.id)).length} / ${CHARS.length}종 · 미보유 신수는 실루엣으로 표시`,
     body,
     actions: [{ label: '뽑기 가기', kind: 'primary', onClick: () => openGacha() }, { label: '닫기', kind: 'ghost' }],
   });
@@ -367,11 +383,11 @@ export function openFuse() {
   FUSE_MATERIALS.forEach((id) => {
     const c = CHAR_BY_ID[id];
     const card = h('div', { class: `fuse-card ${charOwned(id) ? '' : 'missing'}` });
-    card.innerHTML = `<img src="${charImg(id)}" alt=""><div class="nm">${charOwned(id) ? c.name : '미보유'}</div>`;
+    card.innerHTML = `<img class="${charOwned(id) ? '' : 'silhouette'}" src="${charImg(id)}" alt=""><div class="nm">${charOwned(id) ? c.name : '???'}</div>`;
     slots.append(card);
   });
   const target = h('div', { class: 'fuse-card' });
-  target.innerHTML = `<img src="${charImg(FUSE_TARGET)}" alt=""><div class="nm">성운 창세룡</div>`;
+  target.innerHTML = `<img class="${already ? '' : 'silhouette'}" src="${charImg(FUSE_TARGET)}" alt=""><div class="nm">${already ? '성운 창세룡' : '???'}</div>`;
   const resultRow = h('div', { class: 'fuse-result' }, [h('span', { class: 'fuse-plus', text: '↓' }), target]);
 
   body.append(

@@ -28,13 +28,14 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
 
   const enemies = enemyDefs.map((def, i) => {
     const lv = stage + ri(0, 2);
-    const baseHp = (30 + stage * 8) * (boss ? 1.85 : 1) * (i === 0 ? 1 : 0.8);
+    const pf = stage > 50 ? 6.5 : stage > 26 ? 2.6 : 1;   // 2·3부 난이도 계수
+    const baseHp = (30 + stage * 8) * pf * (boss ? 1.85 : 1) * (i === 0 ? 1 : 0.8);
     return {
       name: boss && i === 0 ? monName(def) : monName(def),
       art: def,
       hp: Math.round(baseHp),
       maxHp: Math.round(baseHp),
-      atk: Math.round((4 + stage * 0.95) * (boss ? 1.28 : 1)),
+      atk: Math.round((4 + stage * 0.95) * pf * (boss ? 1.28 : 1)),
       def: gimmick === 'armor' ? 0.35 : 0,
       eva: gimmick === 'tailwind' ? 0.15 : 0,
       alive: true,

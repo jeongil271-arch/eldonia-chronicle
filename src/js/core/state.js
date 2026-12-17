@@ -1,9 +1,11 @@
 import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js';
-import { GEAR_BY_ID, gearMul, RARITY } from '../data/gear.js';
+import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js';
 import { SKILL_BY_ID, skillMul } from '../data/skills.js';
+import { CLASSES } from '../data/skills2.js';
 import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js';
 import { DEFAULT_SKIN } from '../data/skins.js';
-import { STAGES } from '../data/stages.js';
+import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js';
+import { PART_INFO } from '../data/world.js';
 
 const KEY = 'eldonia-chronicle-save-v1';
 
@@ -21,6 +23,29 @@ const defaultState = () => ({
   gear: {
     owned: {},          // id -> {lv}
     equipped: { weapon: null, armor: null, acc: null },
+    stones: 12,         // 강화석 (2단계 · 장비 분해로 획득)
+    seen: {},           // 도감 열람 기록
+  },
+  /* ---- 2단계 ---- */
+  cls: 'none',          // none · berserker · mage · guardian · swordSaint · starSage · eternalKnight
+  clsHistory: [],       // 전직 이력
+  adventure: { lv: 1, exp: 0 },   // 모험 레벨 (상한 30/60/100)
+  part: { unlocked: { 1: true, 2: false, 3: false }, seen: { 1: true, 2: false, 3: false } },
+  arena: {
+    rating: 0, wins: 0, losses: 0, streak: 0, best: 0, mode: '1v1',
+    weekly: [],          // [{ week, rank, rating, reward }]
+    week: null,          // 현재 주차 키
+    claimedWeek: null,
+    history: [],         // 최근 대전 기록
+  },
+  room: {
+    slots: { center: null, case1: null, case2: null, stand1: null, stand2: null, wall1: null, wall2: null, floor1: null },
+    decor: [],           // 서버 유일 장식 보유 목록
+    likes: 0, likedToday: null,
+    guestbook: [],       // [{ id, name, text, at }]
+    visits: 0,
+    notes: [],           // 친구 쪽지 [{ id, to, from, text, at, read }]
+    friends: [],
   },
   skills: { owned: { slash: 1, heal: 1 }, slots: ['slash', 'heal', null, null] },
   codex: { chars: {}, gear: {}, skills: {} },
@@ -43,6 +68,7 @@ export function load() {
     if (!raw) return state;
     const parsed = JSON.parse(raw);
     state = merge(defaultState(), parsed);
+    migrateSave(state);
   } catch {
     state = defaultState();
   }
@@ -60,6 +86,32 @@ function merge(base, saved) {
     }
   }
   return out;
+}
+
+/* 1단계 세이브 → 2단계 세이브 (장비 id 이전 · 파트 개방 동기화) */
+function migrateSave(s) {
+  if (!s.gear) return;
+  const owned = s.gear.owned || {};
+  const next = {};
+  let moved = 0;
+  for (const [id, v] of Object.entries(owned)) {
+    const nid = migrateGearId(id);
+    if (nid !== id) moved += 1;
+    if (!GEAR_BY_ID[nid]) { continue; }
+    next[nid] = next[nid] && next[nid].lv > (v.lv || 1) ? next[nid] : { lv: v.lv || 1 };
+  }
+  s.gear.owned = next;
+  for (const slot of ['weapon', 'armor', 'acc']) {
+    const eq = s.gear.equipped?.[slot];
+    if (eq) {
+      const nid = migrateGearId(eq);
+      s.gear.equipped[slot] = GEAR_BY_ID[nid] ? nid : null;
+    }
+  }
+  if (moved) s.gear.stones = (s.gear.stones || 0) + moved * 2;
+  if (s.stageMax > 26) s.part.unlocked[2] = true;
+  if (s.stageMax > 50) s.part.unlocked[3] = true;
+  if (!s.skills.slots) s.skills.slots = ['slash', 'heal', null, null];
 }
 
 let saveTimer = null;
@@ -214,14 +266,58 @@ export function codexBonus() {
   return b;
 }
 
-/* ---------------- 스테이지 ---------------- */
+/* ---------------- 스테이지 (1~3부 74) ---------------- */
 export const stageMax = () => state.stageMax;
+export const TOTAL_STAGE = 74;
+
 export function clearStage(n) {
-  if (!state.cleared.includes(n)) state.cleared.push(n);
-  state.stageMax = Math.max(state.stageMax, Math.min(26, n + 1));
+  const wasFirst = !state.cleared.includes(n);
+  if (wasFirst) state.cleared.push(n);
+  state.stageMax = Math.max(state.stageMax, Math.min(TOTAL_STAGE, n + 1));
+  if (wasFirst) {
+    gainExp(Math.round(12 + n * 2.6));
+    const stage = STAGES[n - 1];
+    if (stage && stage.boss) {
+      const part = stage.part;
+      if (part === 1 && n === 26) unlockPart(2);
+      if (part === 2 && n === 50) unlockPart(3);
+    }
+  }
   persist();
 }
 export const stageCleared = (n) => state.cleared.includes(n);
+
+/* ---------------- 모험 레벨 · 파트 개방 ---------------- */
+export const levelCap = () => PART_INFO[partOf(Math.min(TOTAL_STAGE, state.stageMax))]?.cap || 30;
+export function expToNext(lv = state.adventure.lv) {
+  return Math.round(60 + lv * 46 * (1 + lv / 40));
+}
+export function gainExp(n) {
+  state.adventure.exp += n;
+  while (state.adventure.lv < levelCap() && state.adventure.exp >= expToNext()) {
+    state.adventure.exp -= expToNext();
+    state.adventure.lv += 1;
+  }
+  if (state.adventure.lv >= levelCap()) state.adventure.exp = Math.min(state.adventure.exp, expToNext());
+  persist();
+}
+export function unlockPart(p) {
+  if (state.part.unlocked[p]) return false;
+  state.part.unlocked[p] = true;
+  state.part.seen[p] = true;
+  persist();
+  return true;
+}
+export const partUnlocked = (p) => !!state.part.unlocked[p];
+export const advLevel = () => state.adventure.lv;
+export const advMul = () => 1 + (state.adventure.lv - 1) * 0.045;
+export const enemyMul = (stage) => {
+  const st = STAGES[stage - 1];
+  if (!st) return 1;
+  return 1 + (st.recLevel - 1) * 0.055 + (st.part - 1) * 0.35;
+};
+export const lapsOfStage = (stage) => lapsOf(stage);
+export const zoneOfStage = (stage) => zoneOf(stage);
 
 /* ---------------- 키 · 스킨 ---------------- */
 export const hasKey = (id) => !!state.keys[id];
@@ -270,6 +366,19 @@ export function playerStats() {
     luck += (g.stats.luck || 0) * m;
   }
 
+  /* 2단계 — 모험 레벨 + 직업 보정 */
+  const am = advMul();
+  atk *= am; hp *= am; def *= 1 + (am - 1) * 0.6;
+  const clsBonus = { berserker: { atk: .14, crit: 5 }, mage: { atk: .1, hp: -.04 }, guardian: { hp: .16, def: .2 } };
+  const cb2 = clsBonus[state.cls]
+    || (CLASSES[state.cls]?.parent === 'berserker' ? { atk: .26, crit: 9 }
+      : CLASSES[state.cls]?.parent === 'mage' ? { atk: .2, hp: -.02 }
+        : CLASSES[state.cls]?.parent === 'guardian' ? { hp: .26, def: .32 }
+          : null);
+  if (cb2) {
+    atk *= 1 + (cb2.atk || 0); hp *= 1 + (cb2.hp || 0);
+    def *= 1 + (cb2.def || 0); crit += cb2.crit || 0;
+  }
   const cb = codexBonus();
   atk *= 1 + cb.atk; hp *= 1 + cb.hp; crit += cb.crit;
 

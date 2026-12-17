@@ -3,7 +3,10 @@ import { state, load, persist, resetState, playerStats } from './core/state.js';
 import { initAudio, setSfx, resumeAudio } from './core/audio.js';
 import { renderLobby, openGacha, openSettings } from './scenes/lobby.js';
 import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight } from './scenes/board.js';
-import { renderEquip, renderExpedition, renderArena, renderCodex } from './scenes/panels.js';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js';
+import { renderWorld2 } from './scenes/world2.js';
+import { renderArena2 } from './scenes/arena2.js';
+import { renderRoom2 } from './scenes/room2.js';
 import { MG_INFO, playMinigame } from './minigames/index.js';
 import { SKIN_BY_ID, SKINS } from './data/skins.js';
 import { LOBBY_UI } from './art.js';
@@ -59,10 +62,11 @@ export function navigate(tab, opts = {}) {
   setActiveNav(tab);
   document.body.dataset.tab = tab;
   if (tab === 'lobby') renderLobby(view, hud, backdrop);
-  else if (tab === 'equip') renderEquip(view, hud, backdrop);
-  else if (tab === 'expedition') renderExpedition(view, hud, backdrop);
-  else if (tab === 'arena') renderArena(view, hud, backdrop);
-  else if (tab === 'codex') renderCodex(view, hud, backdrop);
+  else if (tab === 'equip') renderEquip2(view, hud, backdrop);
+  else if (tab === 'expedition') renderWorld2(view, hud, backdrop);
+  else if (tab === 'arena') renderArena2(view, hud, backdrop);
+  else if (tab === 'codex') { setEquipTab('codex'); renderEquip2(view, hud, backdrop); }
+  else if (tab === 'room') renderRoom2(view, hud, backdrop);
   else if (tab === 'board') {
     renderBoard(view, hud, backdrop, { stage: opts.stage || state.stageMax, fresh: true });
     setActiveNav('lobby');

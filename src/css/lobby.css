@@ -513,21 +513,15 @@
   text-shadow: 0 1px 2px #000;
 }
 
-/* ---------------- 메인 CTA ---------------- */
+/* ---------------- 메인 CTA (시안 버튼 이미지 1장만 — CSS 버튼 겹침 제거) ---------------- */
 .cta-wrap { display: flex; gap: 7px; align-items: stretch; }
 .cta-main {
   flex: 1;
   min-height: 60px;
-  border-radius: 18px;
-  font-family: var(--font-title);
-  font-size: 26px;
-  color: #4a2102;
-  background: linear-gradient(180deg, #ffe79a 0%, #ffb940 42%, #f08a12 100%);
-  border: 2.5px solid #b96a10;
-  box-shadow: inset 0 3px 0 rgba(255, 253, 226, .95), inset 0 -4px 0 rgba(158, 82, 8, .3), 0 6px 0 -1px #a85c0c, 0 12px 22px rgba(60, 30, 0, .45);
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  text-shadow: 0 1px 0 rgba(255, 240, 190, .8);
-  letter-spacing: -.5px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  display: flex; align-items: center; justify-content: center;
 }
 .cta-main .cta-ico {
   width: 36px; height: 36px;
@@ -535,7 +529,7 @@
   filter: drop-shadow(0 2px 2px rgba(120, 60, 0, .5));
   margin-left: -4px;
 }
-.cta-main:active { transform: translateY(2px); box-shadow: inset 0 3px 0 rgba(255, 253, 226, .9), 0 2px 0 -1px #a85c0c, 0 6px 12px rgba(60, 30, 0, .4); }
+.cta-main:active { transform: translateY(2px) scale(.995); filter: drop-shadow(0 3px 6px rgba(40, 18, 0, .4)) brightness(1.03); }
 .cta-side {
   width: 56px; border-radius: 18px;
   background: linear-gradient(180deg, #fff6df, #e8cfa0);

@@ -492,7 +492,25 @@ svg.ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: 
   text-align: center;
 }
 .toast.in { transform: none; opacity: 1; }
-body[data-tab="board"] .toast-root { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 78px); }
+body[data-tab="board"] .toast-root { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+
+/* 보드 플레이 화면에서는 글로벌 탭 바를 감춘다 (시안: 나가기 · 주사위 굴리기 · 가방만) */
+body[data-tab="board"] .nav { display: none; }
+body[data-tab="board"] #app > #view { padding-bottom: 0; }
+
+/* 미보유 신수 실루엣 (외곽만 보이게) */
+.silhouette { filter: brightness(0) saturate(0) opacity(.62); }
+.char-sections { display: flex; flex-direction: column; gap: 10px; }
+.char-sec {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border-radius: 10px; background: rgba(90, 60, 20, .1);
+  border-left: 3px solid #b78338;
+}
+.char-sec b { font-family: var(--font-title); font-size: 13px; color: #4a2b0e; }
+.char-sec span { font-size: 9.5px; color: #8a6b46; font-weight: 800; }
+.char-sec i { margin-left: auto; font-style: normal; font-size: 10px; font-weight: 900; color: #5b3a17; }
+.char-sec.legend { background: linear-gradient(90deg, rgba(255, 194, 71, .28), rgba(255, 194, 71, .06)); border-left-color: #e0a12a; }
+.char-sec.transcendent { background: linear-gradient(90deg, rgba(180, 140, 255, .3), rgba(126, 242, 255, .08)); border-left-color: #8a7cff; }
 .toast b { color: #ffd66a; }
 
 .banner-flash {
