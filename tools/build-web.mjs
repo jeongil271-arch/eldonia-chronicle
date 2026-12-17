@@ -18,7 +18,7 @@ async function copyDir(from, to) {
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
-for (const f of ['index.html', 'manifest.webmanifest']) {
+for (const f of ['index.html', 'manifest.webmanifest', 'vercel.json']) {
   await copyFile(path.join(root, f), path.join(out, f));
 }
 for (const d of ['src', 'assets']) {

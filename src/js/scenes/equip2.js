@@ -2,23 +2,23 @@
    장비실 (2단계) — 장비 315종 · 분해/강화 · 전직/스킬 120종 · 도감
    시안 톤 유지: 나무·금테 패널, 시안 컷아웃 아이콘 + 등급 테두리
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js';
-import { sfx } from '../core/audio.js';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261218_2';
+import { sfx } from '../core/audio.js?v=20261218_2';
 import {
   state, persist, addShards, spendShards, playerStats, gearHas, gearLv, addGear, codexCount, CODEX_TIERS,
   charOwned, charLevel,
-} from '../core/state.js';
+} from '../core/state.js?v=20261218_2';
 import {
   GEAR2, GEAR2_BY_ID, SLOTS2, RARITY2, RARITY2_ORDER, EQ2_MAX, EQ2_DRAW_COST, randomGear2,
   enhanceCost, enhanceRate, gear2StatText, gear2Power, gear2Mul,
-} from '../data/gear2.js';
-import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js';
-import { CHARS, charImg, CHAR_TIER } from '../data/chars.js';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js';
-import { applyScene } from './board.js';
-import { openSettings } from './lobby.js';
-import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js';
+} from '../data/gear2.js?v=20261218_2';
+import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261218_2';
+import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261218_2';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_2';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261218_2';
+import { applyScene } from './board.js?v=20261218_2';
+import { openSettings } from './lobby.js?v=20261218_2';
+import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261218_2';
 
 let tab = 'gear';         // gear | skill | codex
 export const setEquipTab = (t) => { tab = t; };

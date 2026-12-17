@@ -1,12 +1,12 @@
-import { h, icon, sleep, ri, rand, clamp, popText } from '../core/util.js';
-import { sfx } from '../core/audio.js';
-import { state, playerStats, itemCount, useItemCount } from '../core/state.js';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js';
-import { monName } from '../data/stages.js';
-import { charImg, CHAR_BY_ID } from '../data/chars.js';
-import { playMinigame } from '../minigames/index.js';
-import { toast } from '../core/ui.js';
-import { monArt } from '../art.js';
+import { h, icon, sleep, ri, rand, clamp, popText } from '../core/util.js?v=20261218_2';
+import { sfx } from '../core/audio.js?v=20261218_2';
+import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261218_2';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_2';
+import { monName } from '../data/stages.js?v=20261218_2';
+import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_2';
+import { playMinigame } from '../minigames/index.js?v=20261218_2';
+import { toast } from '../core/ui.js?v=20261218_2';
+import { monArt } from '../art.js?v=20261218_2';
 
 /* 전투 연출과 턴 진행. run 객체를 직접 갱신한다. */
 export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSlot, stage, gimmick = 'none' }) {

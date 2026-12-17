@@ -1,6 +1,6 @@
 /* 스킨 미리보기 — 실제 보드와 같은 배치 규칙으로 작은 보드를 그린다. */
-import { icon, tint } from '../core/util.js';
-import { skinLayout } from '../data/skins.js';
+import { icon, tint } from '../core/util.js?v=20261218_2';
+import { skinLayout } from '../data/skins.js?v=20261218_2';
 
 const RING_TYPES = [
   'start', 'battle', 'treasure', 'battle', 'forge',

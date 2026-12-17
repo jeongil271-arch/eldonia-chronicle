@@ -1,16 +1,16 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js';
-import { sfx } from '../core/audio.js';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js';
-import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js';
-import { runBattle } from './battle.js';
-import { sceneMarkup, monArt, MEDAL, TILE_ART, ITEM_MEDAL, ART_DICE, ARCHETYPE_BG, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART } from '../art.js';
-import { miniBoardHTML } from '../ui/skinpreview.js';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_2';
+import { sfx } from '../core/audio.js?v=20261218_2';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_2';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js?v=20261218_2';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_2';
+import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_2';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_2';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_2';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_2';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_2';
+import { runBattle } from './battle.js?v=20261218_2';
+import { sceneMarkup, monArt, MEDAL, TILE_ART, ITEM_MEDAL, ART_DICE, ARCHETYPE_BG, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART } from '../art.js?v=20261218_2';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_2';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
