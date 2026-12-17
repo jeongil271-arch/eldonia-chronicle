@@ -1,0 +1,12 @@
+node_modules/
+www/
+android/
+*.keystore
+*.jks
+.DS_Store
+# 아트 원본(대용량 생성 소스)은 배포 대상이 아니므로 제외 — assets/ 에 최적화본만 포함
+art-source/
+*.raw.png
+*.bak
+*.tmp
+vercel.log

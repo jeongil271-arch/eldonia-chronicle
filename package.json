@@ -1,0 +1,21 @@
+{
+  "name": "eldonia-chronicle",
+  "version": "1.0.0-stage1",
+  "private": true,
+  "type": "module",
+  "description": "《엘도니아 크로니클》 정식 안드로이드 앱 (모바일 우선 웹 + Capacitor) — 1단계 빌드",
+  "scripts": {
+    "dev": "python3 -m http.server 5173",
+    "web:build": "node tools/build-web.mjs",
+    "cap:add:android": "npm run web:build && npx cap add android",
+    "cap:sync": "npm run web:build && npx cap sync android",
+    "cap:open": "npx cap open android",
+    "apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "aab": "npm run cap:sync && cd android && ./gradlew bundleRelease"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

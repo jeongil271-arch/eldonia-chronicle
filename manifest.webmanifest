@@ -1,0 +1,15 @@
+{
+  "name": "엘도니아 크로니클",
+  "short_name": "엘도니아",
+  "description": "주사위를 굴려 보드를 달리고, 신수를 모아 키우며, 대륙과 사천왕·마계·신계로 이어지는 대장정을 달리는 캐주얼 RPG",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1208",
+  "theme_color": "#2b1a10",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/chars/acornsquirrel.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/chars/acornsquirrel.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

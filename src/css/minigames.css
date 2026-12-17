@@ -1,0 +1,161 @@
+/* ---------------- 미니게임 ---------------- */
+.mg-modal .modal-body { padding: 10px 12px 12px; }
+.mg-panel {
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #f3e4c6);
+  border: 2px solid #c8a468;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgba(0, 0, 0, .18);
+  overflow: hidden;
+}
+.mg-head {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 10px;
+  background: linear-gradient(180deg, #ffefc9, #f2d79c);
+  border-bottom: 1.5px solid #c8a468;
+  font-size: 12px; font-weight: 900; color: #5b3a17;
+}
+.mg-head .tier {
+  margin-left: auto;
+  font-size: 9.5px; padding: 1px 7px; border-radius: 999px;
+  background: linear-gradient(180deg, #ffd977, #f0a828); color: #6a3f00;
+  border: 1px solid #d18e1c;
+}
+.mg-timer { height: 8px; background: #e6d2ae; overflow: hidden; }
+.mg-timer i { display: block; height: 100%; background: linear-gradient(90deg, #7fe08a, #4cbf62); transition: width .1s linear; }
+.mg-timer i.low { background: linear-gradient(90deg, #ffb35c, #ef5a3a); }
+.mg-body { padding: 10px 10px 12px; }
+.mg-note { font-size: 11px; font-weight: 800; color: #7a5626; text-align: center; min-height: 16px; margin-bottom: 6px; }
+.mg-note.ok { color: #2f8e4c; }
+.mg-note.bad { color: #c0392f; }
+
+.mg-grid { display: grid; gap: 6px; margin: 0 auto; width: 100%; max-width: 300px; }
+.mg-cell {
+  aspect-ratio: 1;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #fffdf5, #ecd9b4);
+  border: 1.5px solid #c9a86c;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(0, 0, 0, .14);
+  display: grid; place-items: center;
+  font-size: 20px; font-weight: 900; color: #5b3a17;
+  transition: transform .1s ease, background .12s;
+}
+.mg-cell:active { transform: scale(.95); }
+.mg-cell.open { background: linear-gradient(180deg, #d8f0d8, #a8d8b0); border-color: #7cb98a; }
+.mg-cell.mine { background: linear-gradient(180deg, #ffb0b0, #e05a5a); border-color: #a83232; color: #fff; }
+.mg-cell.sel { background: linear-gradient(180deg, #ffe6a0, #f5c04c); border-color: #c8901c; }
+.mg-cell.good { background: linear-gradient(180deg, #c8f0cc, #7fd48f); }
+.mg-cell.bad { background: linear-gradient(180deg, #ffc8c0, #ef8a7a); animation: shakeIt .3s ease; }
+.mg-cell.hidden { color: transparent; }
+.mg-cell.dim { opacity: .45; }
+
+.mg-choice-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 8px; }
+.mg-choice {
+  height: 46px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf6, #ecd9b4);
+  border: 2px solid #c9a86c;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 -1px #c9a86c;
+  font-size: 17px; font-weight: 900; color: #4a2c10;
+}
+.mg-choice:active { transform: translateY(1px); }
+.mg-choice.good { background: linear-gradient(180deg, #d4f5da, #86d99a); border-color: #4ea566; }
+.mg-choice.bad { background: linear-gradient(180deg, #ffd4cc, #ef8a7a); border-color: #b8452f; }
+
+.mg-big { font-size: 26px; font-weight: 900; text-align: center; color: #4a2c10; margin: 4px 0 8px; letter-spacing: 1px; }
+.mg-sub { font-size: 11px; text-align: center; color: #8a6b46; font-weight: 800; margin-bottom: 6px; }
+.mg-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.mg-chip {
+  padding: 8px 12px; border-radius: 10px;
+  background: linear-gradient(180deg, #fffdf6, #ecd9b4);
+  border: 1.5px solid #c9a86c; font-weight: 900; font-size: 14px; color: #4a2c10;
+}
+.mg-chip.done { background: linear-gradient(180deg, #d4f5da, #86d99a); border-color: #4ea566; color: #1f6b45; }
+.mg-mole-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mg-hole {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 70%, #6a4a24, #3a2612);
+  box-shadow: inset 0 6px 12px rgba(0, 0, 0, .5), 0 2px 0 rgba(255, 230, 180, .3);
+  display: grid; place-items: center;
+  font-size: 30px;
+  overflow: hidden;
+  position: relative;
+}
+.mg-hole span { transform: translateY(260%); transition: transform .12s ease; }
+.mg-hole.up span { transform: translateY(0); }
+.mg-hole:active { transform: scale(.97); }
+.mg-arrow-pad { display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 52px); gap: 5px; justify-content: center; }
+.mg-arrow-pad button {
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf6, #ecd9b4);
+  border: 2px solid #c9a86c;
+  font-size: 22px; font-weight: 900; color: #4a2c10;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 -1px #c9a86c;
+}
+.mg-arrow-pad button:active { transform: translateY(1px); }
+.mg-arrow-pad .blank { visibility: hidden; }
+.mg-seq { display: flex; gap: 5px; justify-content: center; font-size: 20px; font-weight: 900; color: #4a2c10; flex-wrap: wrap; }
+.mg-seq .spot { width: 30px; height: 34px; display: grid; place-items: center; border-bottom: 2px solid #c9a86c; }
+.mg-seq .spot.on { color: #2f8e4c; }
+.mg-bar-wrap { height: 14px; border-radius: 8px; background: #e2caa2; overflow: hidden; margin: 8px 0; }
+.mg-bar-wrap i { display: block; height: 100%; background: linear-gradient(90deg, #ffd66a, #f0a12a); }
+
+.mg-beat-pad {
+  height: 130px; border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, #fff6dc, #e2c99c);
+  border: 2px solid #c9a86c;
+  display: grid; place-items: center;
+  font-size: 40px;
+  box-shadow: inset 0 2px 8px rgba(120, 80, 20, .25);
+  touch-action: manipulation;
+}
+.mg-beat-pad:active { transform: scale(.98); }
+.mg-beat-pad.flash { background: radial-gradient(circle at 50% 40%, #fff, #ffd66a); }
+.mg-shape-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mg-shape {
+  aspect-ratio: 1; border-radius: 12px;
+  background: linear-gradient(180deg, #fffdf5, #e8d5b0);
+  border: 1.5px solid #c9a86c;
+  display: grid; place-items: center;
+  padding: 8px;
+}
+.mg-shape svg { width: 100%; height: 100%; }
+.mg-pipe-grid { display: grid; gap: 4px; justify-content: center; }
+.mg-pipe {
+  width: 100%; aspect-ratio: 1;
+  border-radius: 8px;
+  background: #e8d7b6;
+  border: 1px solid #c2a068;
+  display: grid; place-items: center;
+  padding: 2px;
+}
+.mg-pipe svg { width: 100%; height: 100%; }
+.mg-pipe .pipe-shape { transition: transform .18s ease; transform-origin: 50% 50%; }
+.mg-result-banner {
+  position: absolute; inset: 0; z-index: 5;
+  display: grid; place-items: center;
+  background: rgba(20, 12, 4, .55);
+  border-radius: 16px;
+}
+.mg-result-banner .box {
+  padding: 14px 26px; border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0, #f0dcb4);
+  border: 2px solid #c8924a;
+  text-align: center;
+  animation: pop .3s ease;
+}
+.mg-result-banner .box b { font-family: var(--font-title); font-size: 24px; }
+.mg-result-banner .box.win b { color: #2f8f4c; }
+.mg-result-banner .box.lose b { color: #b8452f; }
+.mg-result-banner .box p { font-size: 11px; color: #7a5626; font-weight: 800; }
+
+/* 미니게임은 화면 가운데 큰 판으로 */
+.modal-wrap.mg-wrap { align-items: center; padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); }
+.modal-wrap.mg-wrap .modal {
+  border-radius: 22px;
+  border-bottom: 2px solid #b98a44;
+  max-height: 94%;
+  min-height: 62%;
+}
+.modal-wrap.mg-wrap .modal-foot { border-radius: 0 0 20px 20px; }
+.mg-panel { display: flex; flex-direction: column; }

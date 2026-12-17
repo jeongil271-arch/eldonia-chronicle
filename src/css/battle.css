@@ -1,0 +1,177 @@
+/* ---------------- 전투 연출 ---------------- */
+.fx-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.fx { position: absolute; }
+
+.fx-slash {
+  left: 50%; top: 46%;
+  width: 110px; height: 110px;
+  margin: -55px 0 0 -55px;
+  background: conic-gradient(from 200deg, transparent 0 40%, rgba(255, 255, 255, .95) 46%, rgba(255, 220, 120, .8) 52%, transparent 60%);
+  border-radius: 50%;
+  animation: slashSpin .34s ease-out forwards;
+  filter: blur(.4px);
+}
+@keyframes slashSpin { 0% { transform: rotate(-60deg) scale(.5); opacity: 0; } 40% { opacity: 1; } 100% { transform: rotate(60deg) scale(1.25); opacity: 0; } }
+
+.fx-burst {
+  left: 50%; top: 44%;
+  width: 80px; height: 80px; margin: -40px 0 0 -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ffd66a 30%, rgba(255, 120, 40, .5) 60%, transparent 72%);
+  animation: burst .45s ease-out forwards;
+}
+@keyframes burst { 0% { transform: scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
+
+.fx-meteor {
+  left: 70%; top: -20%;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, #ffcc55 40%, #ff5a1e 70%, transparent);
+  box-shadow: 0 0 24px 8px rgba(255, 120, 30, .7), -30px -50px 0 2px rgba(255, 160, 60, .4);
+  animation: meteorFall .5s ease-in forwards;
+}
+@keyframes meteorFall { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(-90px, 180px) scale(1.4); opacity: 0; } }
+
+.fx-bolt {
+  left: 50%; top: 0;
+  width: 40px; height: 100%;
+  margin-left: -20px;
+  background: linear-gradient(180deg, rgba(255, 255, 200, .95), rgba(140, 210, 255, .85) 45%, rgba(120, 180, 255, 0));
+  clip-path: polygon(48% 0, 62% 32%, 50% 32%, 68% 68%, 44% 68%, 60% 100%, 34% 58%, 50% 58%, 32% 22%, 46% 22%, 38% 0);
+  animation: boltFlash .32s ease-out forwards;
+  filter: drop-shadow(0 0 8px #9fe0ff);
+}
+@keyframes boltFlash { 0% { opacity: 0; transform: scaleY(.4); } 25% { opacity: 1; } 100% { opacity: 0; transform: scaleY(1); } }
+
+.fx-ice { left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; }
+.fx-ice::before, .fx-ice::after {
+  content: ""; position: absolute; inset: 0;
+  background: conic-gradient(from 0deg, transparent 0 42%, rgba(180, 235, 255, .9) 46%, transparent 50%);
+  border-radius: 50%;
+  animation: iceOut .55s ease-out forwards;
+}
+.fx-ice::after { transform: rotate(45deg); animation-delay: .06s; }
+@keyframes iceOut { 0% { transform: scale(.3) rotate(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.3) rotate(40deg); opacity: 0; } }
+
+.fx-heal {
+  left: 24%; top: 40%;
+  width: 90px; height: 90px;
+  background: radial-gradient(circle, rgba(180, 255, 200, .9), transparent 65%);
+  animation: healUp 1s ease-out forwards;
+  border-radius: 50%;
+}
+@keyframes healUp { 0% { transform: translateY(20px) scale(.6); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-40px) scale(1.2); opacity: 0; } }
+
+.fx-wave {
+  left: 50%; bottom: 10%;
+  width: 220px; height: 70px; margin-left: -110px;
+  border-radius: 50%;
+  border: 4px solid rgba(140, 240, 255, .8);
+  animation: waveOut .5s ease-out forwards;
+}
+@keyframes waveOut { 0% { transform: scale(.3); opacity: 0; } 40% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+
+.shake { animation: shakeIt .34s ease; }
+@keyframes shakeIt {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(5px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(2px, 2px); }
+}
+
+/* 스킬 바 */
+.skill-bar {
+  display: flex; gap: 5px;
+  padding: 0 2px;
+}
+.skill-slot {
+  position: relative;
+  flex: 1;
+  height: 30px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(255, 250, 236, .96), rgba(232, 208, 164, .96));
+  border: 1.5px solid #b78338;
+  box-shadow: inset 0 1px 0 #fff, 0 2px 5px rgba(0, 0, 0, .28);
+  display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 2px;
+  overflow: hidden;
+  padding: 0 3px;
+}
+.skill-slot .ico { width: 17px; height: 17px; }
+.skill-slot .nm { font-size: 8px; font-weight: 900; color: #6a4a20; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-slot.empty { opacity: .5; border-style: dashed; }
+.skill-slot .cd {
+  position: absolute; inset: 0;
+  background: rgba(30, 18, 6, .62);
+  display: grid; place-items: center;
+  color: #fff; font-weight: 900; font-size: 13px;
+  backdrop-filter: blur(1px);
+}
+.skill-slot.ready { border-color: #f0b028; box-shadow: 0 0 0 2px rgba(255, 210, 90, .55), 0 0 10px rgba(255, 200, 80, .5); }
+.skill-slot .lvl { font-size: 7.5px; font-weight: 900; color: #fff; background: rgba(60, 40, 10, .7); border-radius: 4px; padding: 0 3px; flex: 0 0 auto; }
+
+/* 상태이상 칩 */
+.status-row { display: flex; gap: 4px; flex-wrap: wrap; }
+.status-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 20px; padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px; font-weight: 900;
+  background: rgba(30, 18, 8, .72);
+  border: 1px solid rgba(255, 230, 170, .4);
+  color: #ffe6b0;
+}
+.status-chip.chill { border-color: #8fd8ff; color: #cdefff; }
+.status-chip.burn { border-color: #ff9a6a; color: #ffd4c0; }
+.status-chip.curse { border-color: #c48ce0; color: #ecd4ff; }
+.status-chip.seal { border-color: #ffd166; color: #fff0c0; }
+
+/* 전투 결과 */
+.battle-result {
+  position: absolute; inset: 0;
+  z-index: 12;
+  display: grid; place-items: center;
+  background: rgba(14, 8, 2, .55);
+  backdrop-filter: blur(2px);
+}
+.battle-result .card {
+  width: 78%; max-width: 300px;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf0, #f0dcb4);
+  border: 2px solid #c8924a;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+  text-align: center;
+}
+.battle-result .card h3 { font-family: var(--font-title); font-size: 24px; color: #4a2b0e; }
+.battle-result.win .card h3 { color: #2f8f4c; }
+.battle-result.lose .card h3 { color: #b8452f; }
+.battle-result .card p { font-size: 11.5px; color: #7a5626; margin: 3px 0 8px; font-weight: 700; }
+
+/* 미니게임 안내 */
+.mg-intro-badge {
+  position: absolute; right: 8px; bottom: 6px; left: auto; top: auto; transform: none;
+  z-index: 6;
+  display: flex; align-items: center; gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(60, 34, 10, .9), rgba(30, 16, 4, .92));
+  border: 1.5px solid rgba(247, 197, 82, .6);
+  color: #ffe6a8; font-size: 9.5px; font-weight: 900;
+  white-space: nowrap; opacity: .92; padding: 3px 8px;
+}
+
+.arena-fighters.idle { align-items: flex-end; padding-bottom: 2px; }
+.fighter.enemy.down .sprite { filter: grayscale(.9) brightness(.65) drop-shadow(0 6px 8px rgba(0,0,0,.4)); opacity: .55; transform: rotate(-6deg); }
+.fighter.enemy.down .hp-bar i { width: 0 !important; }
+.fighter .sprite.silhouette { filter: brightness(.25) saturate(.6) drop-shadow(0 0 10px rgba(255, 90, 40, .5)); }
+
+/* 일체형 보드 안의 무대는 라벨 없이 초상만 */
+.board[data-layout="solid"] .arena-fighters.idle .fighter .nm,
+.board[data-layout="solid"] .arena-fighters.idle .fighter .lvchip { display: none; }
+.board[data-layout="solid"] .arena-fighters.idle { padding: 6px 4px; gap: 2px; }
+.board[data-layout="solid"] .arena-fighters.idle .fighter .sprite { width: 62px; height: 62px; }
+.board[data-layout="solid"] .fighter .sprite { max-width: 100%; }
+.board[data-layout="solid"] .fighter .nm { font-size: 9px; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.board[data-layout="solid"] .fighter .hp-bar { max-width: 88px; }
+
