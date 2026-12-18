@@ -1,15 +1,15 @@
-import { $, $$, h, icon, sleep } from './core/util.js?v=20261218_2';
-import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261218_2';
-import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261218_2';
-import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261218_2';
-import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight } from './scenes/board.js?v=20261218_2';
-import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261218_2';
-import { renderWorld2 } from './scenes/world2.js?v=20261218_2';
-import { renderArena2 } from './scenes/arena2.js?v=20261218_2';
-import { renderRoom2 } from './scenes/room2.js?v=20261218_2';
-import { MG_INFO, playMinigame } from './minigames/index.js?v=20261218_2';
-import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261218_2';
-import { LOBBY_UI } from './art.js?v=20261218_2';
+import { $, $$, h, icon, sleep } from './core/util.js?v=20261218_3';
+import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261218_3';
+import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261218_3';
+import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261218_3';
+import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight } from './scenes/board.js?v=20261218_3';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261218_3';
+import { renderWorld2 } from './scenes/world2.js?v=20261218_3';
+import { renderArena2 } from './scenes/arena2.js?v=20261218_3';
+import { renderRoom2 } from './scenes/room2.js?v=20261218_3';
+import { MG_INFO, playMinigame } from './minigames/index.js?v=20261218_3';
+import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261218_3';
+import { LOBBY_UI } from './art.js?v=20261218_3';
 
 const TABS = [
   { id: 'lobby', label: '로비', ico: 'i-home' },

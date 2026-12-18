@@ -570,21 +570,10 @@
 .skin-card.on { border-color: #f0a828; box-shadow: 0 0 0 2px #ffd66a inset, 0 6px 14px rgba(200, 130, 20, .3); }
 .skin-card.locked { opacity: .82; }
 .skin-prev {
-  flex: 0 0 auto; width: 56px; height: 60px;
-  border-radius: 8px; overflow: hidden;
-  border: 0; margin: 0; background: none;
+  flex: 0 0 auto; width: 66px; height: 56px;
+  border-radius: 8px; margin: 0; background: none;
   position: relative;
-  display: block;
-}
-.skin-prev .mini-ring {
-  position: absolute; width: 62%; aspect-ratio: 1.35;
-  border-radius: 8px; border: 2px dashed rgba(255, 255, 255, .55);
-}
-.skin-prev .mini-tiles { display: flex; gap: 2px; }
-.skin-prev .mini-tiles i { width: 8px; height: 8px; border-radius: 2px; display: block; }
-.skin-prev .mini-med {
-  position: absolute; width: 22px; height: 22px; border-radius: 50%;
-  background: rgba(255, 245, 210, .85); border: 1.5px solid rgba(140, 100, 40, .5);
+  display: grid; place-items: center;
 }
 .skin-card .nm { font-size: 11px; font-weight: 900; color: #5b3a17; line-height: 1.15; }
 .skin-card .no { font-size: 9px; font-weight: 900; color: #a2701a; }
@@ -607,37 +596,23 @@
   background: linear-gradient(180deg, rgba(255, 250, 236, .98), rgba(244, 228, 196, .92));
   border-bottom: 2px solid #d2ab70;
 }
-.skin-stage .mini-board {
+/* 시안 보드판 미리보기 (1~20번 전부 절단판 이미지) */
+.mini-board {
   position: relative;
-  height: 118px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 2px solid var(--frame, #c8924a);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .6), 0 4px 10px rgba(0, 0, 0, .2);
-  background: linear-gradient(180deg, var(--bd, #f6e3bd), var(--bd2, #e3c692));
+  width: 100%;
+  aspect-ratio: 726 / 490;
 }
-.skin-stage .mini-board .mini-tiles {
-  position: absolute; inset: 12px 14px;
-  display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(5, 1fr);
-  gap: 3px;
+.mini-board .mini-plate {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .3));
 }
-.skin-stage .mini-board .mini-tiles i { border-radius: 3px; display: block; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 1px 1px rgba(0, 0, 0, .2); }
-.skin-stage .mini-board .mini-med {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: 38px; height: 38px; border-radius: 50%;
-  background: radial-gradient(circle, #fffaf0, #f0dcb4);
-  border: 2px solid var(--frame, #c8924a);
-  display: grid; place-items: center;
-}
-.skin-stage .mini-board .mini-med svg { width: 18px; height: 18px; }
 .skin-stage .cap { text-align: center; font-size: 11px; font-weight: 900; color: #6a4318; margin-top: 5px; }
 .skin-stage .cap span { color: #a2701a; }
 .skin-stage .preview-slot { height: 156px; display: grid; place-items: center; }
-.skin-stage .preview-slot .mini-board { height: 100%; aspect-ratio: 1 / 1.06; border-radius: 12px; }
-.skin-stage .preview-slot .mini-med { width: 22%; }
-.skin-card .skin-prev .mini-board { height: 100%; width: 100%; border-radius: 8px; }
-.skin-card .skin-prev .mini-med { width: 30%; }
-.skin-card .skin-prev .mini-med .ico { width: 60%; height: 60%; }
+.skin-stage .preview-slot .mini-board { height: 100%; width: auto; }
+.skin-card .skin-prev .mini-board { width: 100%; height: auto; }
 
 /* ---------------- 짧은 화면 대응 ---------------- */
 @media (max-height: 760px) {
@@ -764,7 +739,7 @@
 .board[data-layout="baked"] .medallion {
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 30%, #fff8e2 0%, #fbefcf 45%, #f3e0ae 72%, #e8cf98 100%);
+    radial-gradient(circle at 50% 30%, var(--med-hi, #fff8e2) 0%, var(--med-1, #fbefcf) 45%, var(--med-2, #f3e0ae) 72%, var(--med-3, #e8cf98) 100%);
   border: 2.5px solid #d8a94f;
   box-shadow:
     inset 0 0 0 2px rgba(255, 255, 255, .75),

@@ -1,16 +1,16 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_2';
-import { sfx } from '../core/audio.js?v=20261218_2';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_2';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js?v=20261218_2';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_2';
-import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_2';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_2';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_2';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_2';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_2';
-import { runBattle } from './battle.js?v=20261218_2';
-import { sceneMarkup, monArt, MEDAL, TILE_ART, ITEM_MEDAL, ART_DICE, ARCHETYPE_BG, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART } from '../art.js?v=20261218_2';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_2';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_3';
+import { sfx } from '../core/audio.js?v=20261218_3';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_3';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName } from '../data/stages.js?v=20261218_3';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_3';
+import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_3';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_3';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_3';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_3';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_3';
+import { runBattle } from './battle.js?v=20261218_3';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor } from '../art.js?v=20261218_3';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_3';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -27,9 +27,9 @@ function lapsOfRun(r = run) {
 }
 
 export function currentSkin() { return SKIN_BY_ID[state.skins.current] || SKIN_BY_ID[DEFAULT_SKIN]; }
-/* 시안 절단 보드(1번 스킨) 여부 — 이 스킨일 때는 시안 보드판 에셋을 그대로 쓴다 */
-export const isBakedSkin = (id) => id === 'classic' || id === DEFAULT_SKIN;
-const layoutOf = (skin) => (isBakedSkin(skin.id) ? 'baked' : skinLayout(skin.id));
+/* 1~20번 스킨 전부 시안 보드판 에셋 + 시안 UI를 쓴다 (2~20번은 같은 구조의 테마 보드판) */
+export const isBakedSkin = () => true;
+const layoutOf = () => 'baked';
 
 /* 스킨 CSS 변수 */
 export function skinVars(skin) {
@@ -38,6 +38,8 @@ export function skinVars(skin) {
     '--bd': b.base, '--bd2': b.base2, '--frame': b.frame, '--frame2': b.frame2,
     '--med-1': tint(b.base, 0.42), '--med-2': tint(b.base2, 0.04), '--med-ink': b.ink,
     '--bd-hi': tint(b.base, 0.45), '--bd-lo': tint(b.base2, -0.22),
+    /* 중앙 왕관 게이지 원판 색 (스킨 테마에 맞춘 한지 톤 · 금테는 공통) */
+    '--med-hi': tint(b.base, 0.86), '--med-1': tint(b.base, 0.74), '--med-2': tint(b.base, 0.64), '--med-3': tint(b.base2, 0.55),
     '--tile-r': skin.shape === 'pill' ? '22px' : skin.shape === 'hex' ? '10px' : skin.shape === 'square' ? '8px' : '13px',
   };
   for (const [k, c] of Object.entries(t)) {
@@ -73,10 +75,9 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
   const st = STAGE_BY_N[stage] || STAGES[0];
   const zone = zoneOf(stage);
   const stats = playerStats();
-  const baked = isBakedSkin(skin.id);
-  /* 기본 스킨은 시안 클린 무대 배경을 그대로 쓰고, 다른 스킨은 자기 장면을 유지 */
-  if (baked) applyPlainScene(backdrop, BOARD_UI.bg, 'leaf');
-  else applyScene(backdrop, skin, zone.theme);
+  /* 1번 스킨은 시안 클린 무대 배경, 2~20번은 각 스킨 테마 배경 장면 */
+  if (skin.id === DEFAULT_SKIN) applyPlainScene(backdrop, BOARD_UI.bg, 'leaf');
+  else applyScene(backdrop, skin);
 
   if (!run || opts.fresh || run.stage !== stage) {
     run = {
@@ -92,207 +93,113 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
       tier: 1,
       turns: 0,
       log: [],
-      tiles: baked ? BAKED_TILES.slice() : null,
+      tiles: BAKED_TILES.slice(),
     };
   }
-  if (baked && !run.tiles) run.tiles = BAKED_TILES.slice();
+  if (!run.tiles) run.tiles = BAKED_TILES.slice();
 
-  /* HUD — 구역 리본 + 재화 (시안 상단) */
+  /* HUD — 구역 리본 + 재화 (시안 상단 · 모든 스킨 공통) */
   hud.innerHTML = '';
   const stageBar = h('div', { class: 'top-bar' });
   const TRAIL = 8;
   const trailAt = Math.round(((run.pos || 0) / 16) * TRAIL);
   const trail = Array.from({ length: TRAIL }, (_, i) => `<i class="${i < trailAt ? 'done' : ''}${i === trailAt ? ' now' : ''}"></i>`).join('');
-  if (baked) {
-    stageBar.innerHTML = `
-      <div class="stage-ribbon baked-ribbon">
-        <img src="${BOARD_UI.ribbon}" alt="" draggable="false">
-        <span class="rb-num">${stage}</span>
-        <span class="rb-title">${st.name}</span>
-        <span class="rb-trail">${trail}<i class="goal">★</i></span>
-      </div>
-      <div class="b-pill coin"><img src="${BOARD_UI.pillCoin}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b></div>
-      <div class="b-pill dice"><img src="${BOARD_UI.pillDice}" alt="" draggable="false"><b class="pill-val">${run.lap}/${lapsOfRun()}</b></div>
-    `;
-  } else {
-    stageBar.innerHTML = `
-    <div class="stage-ribbon">
-      <div class="rb-head">
-        <span class="ch">${icon('i-flag')}<b>${stage}</b><i>스테이지</i></span>
-        <span class="nm">${st.name}</span>
-      </div>
-      <div class="rb-trail">${trail}<span class="goal">★</span></div>
+  stageBar.innerHTML = `
+    <div class="stage-ribbon baked-ribbon">
+      <img src="${BOARD_UI.ribbon}" alt="" draggable="false">
+      <span class="rb-num">${stage}</span>
+      <span class="rb-title">${st.name}</span>
+      <span class="rb-trail">${trail}<i class="goal">★</i></span>
     </div>
-    <div class="res-pill compact">${icon('i-pawcoin')}<span>${nf(state.gold)}</span><span class="plus">+</span></div>
-    <div class="res-pill compact dice">${icon('i-dice')}<span>${run.lap}/${lapsOfRun()}</span></div>
+    <div class="b-pill coin"><img src="${BOARD_UI.pillCoin}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b></div>
+    <div class="b-pill dice"><img src="${BOARD_UI.pillDice}" alt="" draggable="false"><b class="pill-val">${run.lap}/${lapsOfRun()}</b></div>
   `;
-  }
   hud.append(stageBar);
 
   /* 화면 */
-  const layout = layoutOf(skin);
   root.classList.add('fixed');
   root.innerHTML = '';
   const screen = h('div', { class: 'board-screen' });
   const field = h('div', { class: 'field' });
 
-  const arena = h('div', { class: `arena ${layout === 'baked' ? 'baked-arena' : ''}` });
+  const arena = h('div', { class: 'arena baked-arena' });
   arena.innerHTML = arenaIdle(stage);
-  if (layout !== 'solid' && layout !== 'baked') field.append(arena);
-  if (layout === 'baked') field.append(arena);
+  field.append(arena);
 
-  const boardWrap = h('div', { class: 'board-wrap', style: layout === 'solid' ? 'flex:1 1 auto;min-height:0' : '' });
+  const boardWrap = h('div', { class: 'board-wrap' });
   const board = h('div', { class: 'board' });
-  board.dataset.layout = layout;
+  board.dataset.layout = 'baked';
   board.dataset.skin = skin.id;
   addStyleVars(board, skinVars(skin));
-  board.style.setProperty('--gap', layout === 's' ? '0' : '6px');
+  board.style.setProperty('--gap', '0');
 
   const grid = h('div', { class: 'board-grid' });
-  if (layout === 's') {
-    grid.style.display = 'block';
-    grid.style.inset = '18px 10px';
-  }
-  const tiles = run.tiles || tilesFor(stage);
-  const geo = tileGeometry(layout);
+  const tiles = run.tiles || BAKED_TILES;
+  const geo = tileGeometry('baked');
   const tileEls = [];
-  if (layout !== 'baked') {
-    tiles.forEach((type, i) => {
-      const g = geo[i];
-      const meta = TILE_META[type] || TILE_META.battle;
-      const num = type === 'start' ? '1' : String(i + 1);
-      const el = h('button', { class: `tile ${type === 'boss' ? 'boss' : ''}`, dataset: { t: type, i } });
-      if (layout === 's') {
-        el.style.position = 'absolute';
-        el.style.left = `${g.x}%`;
-        el.style.top = `${g.y}%`;
-        el.style.width = `${g.w}%`;
-        el.style.height = `${g.h}%`;
-        el.style.transform = 'translate(-50%, -50%)';
-      } else {
-        el.style.setProperty('--r', g.r);
-        el.style.setProperty('--c', g.c);
-      }
-      el.innerHTML = type === 'start'
-        ? `<span class="tile-no">${num}</span><span class="tile-flag">START</span><img class="tile-ico start-ico" src="${TILE_ART.start}" alt="" draggable="false">`
-        : `<span class="tile-no">${num}</span>
-      <img class="tile-ico" src="${TILE_ART[type] || TILE_ART.battle}" alt="" draggable="false">
-      ${layout === 's' ? '' : `<span class="tile-lb">${meta.label}</span>`}`;
-      el.addEventListener('click', () => onTileTap(i));
-      grid.append(el);
-      tileEls.push(el);
-    });
-  } else {
-    /* 시안 보드판: 칸은 이미 그려져 있다 — 핫스팟과 말만 얹는다 */
-    tiles.forEach((type, i) => {
-      const g = geo[i];
-      const el = h('button', { class: `tile-hot ${type === 'boss' ? 'boss' : ''}`, dataset: { t: type, i }, 'aria-label': `${i + 1}번 칸` });
-      el.style.left = `${g.x}%`;
-      el.style.top = `${g.y}%`;
-      el.addEventListener('click', () => onTileTap(i));
-      grid.append(el);
-      tileEls.push(el);
-    });
-  }
+  /* 시안 보드판: 칸은 이미 그려져 있다 — 핫스팟과 말만 얹는다 */
+  tiles.forEach((type, i) => {
+    const g = geo[i];
+    const el = h('button', { class: `tile-hot ${type === 'boss' ? 'boss' : ''}`, dataset: { t: type, i }, 'aria-label': `${i + 1}번 칸` });
+    el.style.left = `${g.x}%`;
+    el.style.top = `${g.y}%`;
+    el.addEventListener('click', () => onTileTap(i));
+    grid.append(el);
+    tileEls.push(el);
+  });
 
   const medallion = h('div', { class: 'medallion' });
-  const med = layout === 'baked' ? `
+  medallion.innerHTML = `
     <span class="med-crown"></span>
     <div class="med-inner">
       <b class="med-lap">1바퀴</b>
       <small class="med-sub">보스까지 16칸</small>
-    </div>` : medallionContent();
-  medallion.innerHTML = med;
-  if (layout === 'baked') {
-    medallion.style.left = `${BAKED_MEDALLION.left}%`;
-    medallion.style.top = `${BAKED_MEDALLION.top}%`;
-    medallion.style.width = `${BAKED_MEDALLION.width}%`;
-    medallion.style.height = `${BAKED_MEDALLION.height}%`;
-    medallion.style.transform = 'none';
-    medallion.style.aspectRatio = 'auto';
-  }
-  if (layout === 'solid') {
-    const slot = h('div', { class: 'arena-slot' }, [arena]);
-    medallion.append(slot);
-    medallion.style.width = '62%';
-    medallion.style.height = '50%';
-    medallion.style.aspectRatio = 'auto';
-    medallion.style.background = 'radial-gradient(circle at 50% 45%, rgba(255, 246, 214, .28), rgba(90, 60, 24, .12) 62%, transparent 78%)';
-    medallion.style.borderRadius = '22px';
-    medallion.style.boxShadow = 'inset 0 0 18px rgba(120, 80, 30, .18)';
-    medallion.style.overflow = 'hidden';
-  }
-  if (layout === 's' || layout === 'baked') {
-    /* baked는 덮개가 항상 보인다 */
-  }
-
-  const pathSvg = layout === 's' ? html(sPath(geo)) : null;
+    </div>`;
+  medallion.style.left = `${BAKED_MEDALLION.left}%`;
+  medallion.style.top = `${BAKED_MEDALLION.top}%`;
+  medallion.style.width = `${BAKED_MEDALLION.width}%`;
+  medallion.style.height = `${BAKED_MEDALLION.height}%`;
+  medallion.style.transform = 'none';
+  medallion.style.aspectRatio = 'auto';
 
   const token = h('div', { class: 'token', style: 'left:0;top:0' }, [h('img', { src: charImg(state.char), alt: '' })]);
-  if (layout === 'baked') {
-    board.innerHTML = `<img class="plate-img" src="${BOARD_UI.plate}" alt="" draggable="false">`;
-  }
-  if (pathSvg) board.append(pathSvg);
+  board.innerHTML = `<img class="plate-img" src="${plateFor(skin.id)}" alt="" draggable="false">`;
   board.append(grid, medallion);
   grid.append(token);
   boardWrap.append(board);
   field.append(boardWrap);
 
-  /* 아이템 줄 — 원형 메달 (시안 하단) */
+  /* 아이템 줄 — 원형 메달 (시안 하단 · 모든 스킨 공통) */
   const strip = h('div', { class: 'item-strip' });
-  const medalSrc = (it) => (layout === 'baked' ? ITEM_MEDAL_ART[it.id] : MEDAL[ITEM_MEDAL[it.id]]);
   ITEMS.forEach((it) => {
     const n = itemCount(it.id);
-    const b = h('button', { class: `item-btn ${layout === 'baked' ? 'baked' : ''}`, 'aria-label': it.name });
+    const b = h('button', { class: 'item-btn baked', 'aria-label': it.name });
     const short = { potion: '생명', dice_pick: '지정', fury: '광폭', feather: '부활', purify: '정화' }[it.id];
-    b.innerHTML = `<img class="medal" src="${medalSrc(it)}" alt=""><span class="cnt">${n}</span><span class="nm">${short}</span>`;
+    b.innerHTML = `<img class="medal" src="${ITEM_MEDAL_ART[it.id]}" alt=""><span class="cnt">${n}</span><span class="nm">${short}</span>`;
     if (n <= 0) b.classList.add('empty');
     b.addEventListener('click', () => useItem(it.id));
     strip.append(b);
   });
 
-  /* 스킬 줄 */
-  const skillBar = h('div', { class: `skill-bar ${layout === 'baked' ? 'hidden' : ''}` });
-  state.skills.slots.forEach((id, i) => {
-    const s = id ? SKILL_BY_ID[id] : null;
-    const slot = h('div', { class: `skill-slot ${s ? '' : 'empty'}` });
-    if (s) {
-      const lv = state.skills.owned[id] || 1;
-      slot.innerHTML = `<img class="sk-ico" src="${s.icon}" alt=""><span class="nm">${s.name.slice(0, 5)}</span><span class="lvl">Lv.${lv}</span>`;
-    } else {
-      slot.innerHTML = `<span class="nm">빈 칸</span>`;
-    }
-    skillBar.append(slot);
-  });
+  /* 스킬 줄 — 시안 보드 화면에서는 쓰지 않는다 */
+  const skillBar = h('div', { class: 'skill-bar hidden' });
 
   const rollBar = h('div', { class: 'roll-bar' });
-  const exitBtn = h('button', { class: 'corner-btn' });
-  const diceBtn = h('button', { class: 'dice-btn' });
-  const bagBtn = h('button', { class: 'corner-btn' });
-  if (layout === 'baked') {
-    exitBtn.className = 'corner-btn baked-exit';
-    exitBtn.innerHTML = `<img src="${BOARD_UI.exit}" alt="나가기" draggable="false">`;
-    exitBtn.addEventListener('click', () => exitBoard());
-    diceBtn.className = 'dice-btn baked-dice';
-    diceBtn.innerHTML = `<img class="dice-img" src="${BOARD_UI.diceRoll}" alt="주사위 굴리기" draggable="false">`;
-    diceBtn.addEventListener('click', () => onRoll());
-    bagBtn.className = 'corner-btn baked-bag';
-    bagBtn.innerHTML = `<img src="${BOARD_UI.bag}" alt="가방" draggable="false">`;
-    bagBtn.addEventListener('click', () => openShop());
-  } else {
-    exitBtn.innerHTML = `${icon('i-flag')}<span class="lb">나가기</span>`;
-    exitBtn.addEventListener('click', () => exitBoard());
-    diceBtn.innerHTML = `<img class="medal-dice" src="${ART_DICE}" alt=""><span>주사위 굴리기</span>`;
-    diceBtn.addEventListener('click', () => onRoll());
-    bagBtn.innerHTML = `${icon('i-bag')}<span class="lb">가방</span>`;
-    bagBtn.addEventListener('click', () => openShop());
-  }
+  const exitBtn = h('button', { class: 'corner-btn baked-exit' });
+  exitBtn.innerHTML = `<img src="${BOARD_UI.exit}" alt="나가기" draggable="false">`;
+  exitBtn.addEventListener('click', () => exitBoard());
+  const diceBtn = h('button', { class: 'dice-btn baked-dice' });
+  diceBtn.innerHTML = `<img class="dice-img" src="${BOARD_UI.diceRoll}" alt="주사위 굴리기" draggable="false">`;
+  diceBtn.addEventListener('click', () => onRoll());
+  const bagBtn = h('button', { class: 'corner-btn baked-bag' });
+  bagBtn.innerHTML = `<img src="${BOARD_UI.bag}" alt="가방" draggable="false">`;
+  bagBtn.addEventListener('click', () => openShop());
   rollBar.append(exitBtn, diceBtn, bagBtn);
 
   screen.append(field, strip, skillBar, rollBar);
   root.append(screen);
 
-  boardEls = { board, grid, tileEls, token, geo, layout, arena, medallion, diceBtn, stageBar, strip };
+  boardEls = { board, grid, tileEls, token, geo, layout: 'baked', arena, medallion, diceBtn, stageBar, strip };
   positionToken(false);
   updateMedallion();
   updateTokenTile();
@@ -352,18 +259,6 @@ function sPath(geo) {
   return `<svg class="pathline" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="rgba(255,248,220,.85)" stroke-width="2.6" stroke-dasharray="3 3" stroke-linejoin="round"/></svg>`;
 }
 
-function medallionContent() {
-  const skin = currentSkin();
-  return `
-    <div class="med-flourish"></div>
-    <div class="med-ring" style="--p:0%"></div>
-    <span class="med-crown"><img src="${MEDAL.crown}" alt=""></span>
-    <div class="med-inner">
-      <b class="med-lap">1바퀴</b>
-      <small class="med-sub">보스까지 16칸</small>
-    </div>`;
-}
-
 function updateMedallion() {
   if (!boardEls) return;
   const m = boardEls.medallion.querySelector('.med-inner');
@@ -414,25 +309,16 @@ async function onRoll(forced) {
   value = clamp(value, 1, 6);
   state.stats.rolls++;
   sfx.dice();
-  if (boardEls.layout === 'baked') {
-    boardEls.diceBtn.classList.add('rolling');
-    for (let i = 0; i < 7; i++) {
-      boardEls.diceBtn.querySelector('.dice-value')?.remove();
-      const v = h('span', { class: 'dice-value', text: `🎲 ${ri(1, 6)}` });
-      boardEls.diceBtn.append(v);
-      await sleep(70);
-    }
-    boardEls.diceBtn.querySelectorAll('.dice-value').forEach((e, i, a) => { if (i < a.length - 1) e.remove(); });
-    boardEls.diceBtn.querySelector('.dice-value').textContent = value;
-    boardEls.diceBtn.classList.remove('rolling');
-  } else {
-    boardEls.diceBtn.innerHTML = `<img class="medal-dice" src="${ART_DICE}" alt=""><span>주사위 굴리는 중…</span>`;
-    for (let i = 0; i < 7; i++) {
-      boardEls.diceBtn.querySelector('span').textContent = `🎲 ${ri(1, 6)}`;
-      await sleep(70);
-    }
-    boardEls.diceBtn.innerHTML = `<img class="medal-dice" src="${ART_DICE}" alt=""><span>주사위 굴리기</span><span class="dice-value">${value}</span>`;
+  boardEls.diceBtn.classList.add('rolling');
+  for (let i = 0; i < 7; i++) {
+    boardEls.diceBtn.querySelector('.dice-value')?.remove();
+    const v = h('span', { class: 'dice-value', text: `🎲 ${ri(1, 6)}` });
+    boardEls.diceBtn.append(v);
+    await sleep(70);
   }
+  boardEls.diceBtn.querySelectorAll('.dice-value').forEach((e, i, a) => { if (i < a.length - 1) e.remove(); });
+  boardEls.diceBtn.querySelector('.dice-value').textContent = value;
+  boardEls.diceBtn.classList.remove('rolling');
   await moveSteps(value);
   boardEls.diceBtn.classList.remove('busy');
   busy = false;
@@ -665,7 +551,7 @@ function startStage(n) {
 function onTileTap(i) {
   if (!boardEls) return;
   const type = (run.tiles || tilesFor(run.stage))[i];
-  const meta = TILE_META[type];
+  const meta = TILE_META[type] || TILE_META.battle;
   const names = { battle: '전투', treasure: '보물', forge: '대장간', heal: '회복', luck: '행운', start: '출발', boss: 'BOSS', tailwind: '순풍' };
   toast(`${i + 1}번 칸 · ${names[type] || meta.label}`);
 }
@@ -907,19 +793,17 @@ export function applySkin(id) {
   const skin = SKIN_BY_ID[id];
   if (!skin) return false;
   const onBoard = document.body.dataset.tab === 'board' && !!boardEls;
-  applyScene(document.getElementById('backdrop'), skin);
   if (onBoard && boardEls && boardEls.board) {
+    /* 보드 화면이면 배경·보드판·게이지 색을 즉시 갈아끼운다 */
+    const backdrop = document.getElementById('backdrop');
+    if (id === DEFAULT_SKIN) applyPlainScene(backdrop, BOARD_UI.bg, 'leaf');
+    else applyScene(backdrop, skin);
     boardEls.board.dataset.skin = id;
-    boardEls.board.dataset.layout = layoutOf(skin);
+    boardEls.board.dataset.layout = 'baked';
     addStyleVars(boardEls.board, skinVars(skin));
-    if (boardEls.layout !== 'solid' && boardEls.medallion) {
-      boardEls.medallion.innerHTML = medallionContent();
-      updateMedallion();
-    }
-    // 레이아웃이 바뀌면 보드를 다시 그린다
-    if (boardEls.layout !== skinLayout(id) && window.__renderBoard) {
-      window.__renderBoard(run ? run.stage : state.stageMax);
-    }
+    const plate = boardEls.board.querySelector('.plate-img');
+    if (plate) plate.src = plateFor(id);
+    updateMedallion();
   }
   window.__persist && window.__persist();
   return true;

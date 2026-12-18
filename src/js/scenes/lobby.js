@@ -1,19 +1,19 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261218_2';
-import { sfx } from '../core/audio.js?v=20261218_2';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261218_3';
+import { sfx } from '../core/audio.js?v=20261218_3';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261218_2';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261218_2';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261218_2';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_2';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261218_2';
-import { RANKS } from '../data/expedition.js?v=20261218_2';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261218_2';
-import { playerStats } from '../core/state.js?v=20261218_2';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA } from '../art.js?v=20261218_2';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261218_2';
+} from '../core/state.js?v=20261218_3';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261218_3';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261218_3';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_3';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261218_3';
+import { RANKS } from '../data/expedition.js?v=20261218_3';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261218_3';
+import { playerStats } from '../core/state.js?v=20261218_3';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA } from '../art.js?v=20261218_3';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261218_3';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {

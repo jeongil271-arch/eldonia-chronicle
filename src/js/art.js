@@ -18,7 +18,7 @@ export const BG_ART = {
 export const ARCHETYPE_BG = {
   forest: 'forest', canyon: 'earth', sky: 'wind', ice: 'ice', fire: 'fire',
   sea: 'wind', parchment: 'earth', castle: 'earth', colosseum: 'earth',
-  rune: 'wind', void: 'fire', desert: 'earth', heaven: 'wind', galaxy: 'ice',
+  rune: 'wind', void: 'fire', lava: 'fire', desert: 'earth', heaven: 'wind', galaxy: 'ice',
   library: 'earth', sakura: 'forest', neon: 'fire', royal: 'forest',
 };
 
@@ -33,8 +33,9 @@ export const ARCHETYPE_TINT = {
   parchment: 'sepia(.55) saturate(.75) brightness(1.06)',
   castle: 'grayscale(.55) brightness(.82)',
   colosseum: 'sepia(.35) saturate(.8) brightness(.92)',
-  rune: 'hue-rotate(185deg) saturate(1.4) brightness(.7)',
+  rune: 'hue-rotate(65deg) saturate(1.25) brightness(.78)',
   void: 'hue-rotate(-40deg) saturate(.7) brightness(.55)',
+  lava: 'hue-rotate(-8deg) saturate(1.3) brightness(.72) contrast(1.05)',
   desert: 'sepia(.4) saturate(.9) brightness(1.08)',
   heaven: 'brightness(1.15) saturate(.8)',
   galaxy: 'hue-rotate(200deg) saturate(1.2) brightness(.6)',
@@ -187,6 +188,31 @@ export const BOARD_UI = {
   bag: `${UIA}btn_bag_b.webp`,
 };
 
+/* 20종 보드 스킨별 시안 보드판 (726×490 · 1번은 원본 시안 절단판, 2~20번은 같은 구조로 만든 테마판) */
+export const SKIN_PLATE = {
+  classic: `${UIA}board_plate.webp`,
+  walnut: `${UIA}skin_plate_walnut.webp`,
+  smooth: `${UIA}skin_plate_smooth.webp`,
+  table25: `${UIA}skin_plate_table25.webp`,
+  stepping: `${UIA}skin_plate_stepping.webp`,
+  treasuremap: `${UIA}skin_plate_treasuremap.webp`,
+  castle: `${UIA}skin_plate_castle.webp`,
+  arena: `${UIA}skin_plate_arena.webp`,
+  rune: `${UIA}skin_plate_rune.webp`,
+  obsidian: `${UIA}skin_plate_obsidian.webp`,
+  icecrystal: `${UIA}skin_plate_icecrystal.webp`,
+  lava: `${UIA}skin_plate_lava.webp`,
+  desert: `${UIA}skin_plate_desert.webp`,
+  abyss: `${UIA}skin_plate_abyss.webp`,
+  heaven: `${UIA}skin_plate_heaven.webp`,
+  galaxy: `${UIA}skin_plate_galaxy.webp`,
+  library: `${UIA}skin_plate_library.webp`,
+  sakura: `${UIA}skin_plate_sakura.webp`,
+  neon: `${UIA}skin_plate_neon.webp`,
+  royal: `${UIA}skin_plate_royal.webp`,
+};
+export const plateFor = (id) => SKIN_PLATE[id] || SKIN_PLATE.classic;
+
 export const EXP_UI = {
   banner: `${UIA}exp_banner.webp`,
   icoCoin: `${UIA}exp_ico_coin.webp`,
@@ -244,8 +270,9 @@ export const ITEM_ICON_ART = {
 export const gearCellArt = (slot, rarity) => `${UIA}gear_${slot}_${rarity}.webp`;
 export const gearItemArt = (slot, rarity) => `${UIA}gart_${slot}_${rarity}.webp`;
 
-/* 시안 기본 보드(1번 스킨) — 굽지 않은 절단 보드판 위 칸 배치 */
-export const BAKED_TILES = ['start', 'chest', 'anvil', 'heart', 'chest', 'sword', 'anvil', 'heart', 'chest', 'anvil', 'sword', 'heart', 'chest', 'heart', 'sword', 'boss'];
+/* 시안 기본 보드(1번 스킨) — 굽지 않은 절단 보드판 위 칸 배치
+   보드판에 그려진 아이콘(검=전투·상자=보물·모루=대장간·하트=회복)과 1:1로 맞는 게임플레이 타입 배열 */
+export const BAKED_TILES = ['start', 'treasure', 'forge', 'heal', 'treasure', 'battle', 'forge', 'heal', 'treasure', 'forge', 'battle', 'heal', 'treasure', 'heal', 'battle', 'boss'];
 /* 보드판 에셋(726x490) 기준 칸 중심 (%) — 1~5 위, 6~8 오른쪽, 9~13 아래, 14~16 왼쪽 */
 export const BAKED_CENTERS = [
   [20.0, 20.5], [34.3, 20.5], [49.0, 19.3], [63.6, 19.2], [79.0, 20.0],
