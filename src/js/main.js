@@ -1,15 +1,15 @@
-import { $, $$, h, icon, sleep } from './core/util.js?v=20261218_4';
-import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261218_4';
-import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261218_4';
-import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261218_4';
-import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight } from './scenes/board.js?v=20261218_4';
-import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261218_4';
-import { renderWorld2 } from './scenes/world2.js?v=20261218_4';
-import { renderArena2 } from './scenes/arena2.js?v=20261218_4';
-import { renderRoom2 } from './scenes/room2.js?v=20261218_4';
-import { MG_INFO, playMinigame } from './minigames/index.js?v=20261218_4';
-import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261218_4';
-import { LOBBY_UI } from './art.js?v=20261218_4';
+import { $, $$, h, icon, sleep } from './core/util.js?v=20261218_5';
+import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261218_5';
+import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261218_5';
+import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261218_5';
+import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261218_5';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261218_5';
+import { renderWorld2 } from './scenes/world2.js?v=20261218_5';
+import { renderArena2 } from './scenes/arena2.js?v=20261218_5';
+import { renderRoom2 } from './scenes/room2.js?v=20261218_5';
+import { MG_INFO, playMinigame } from './minigames/index.js?v=20261218_5';
+import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261218_5';
+import { LOBBY_UI } from './art.js?v=20261218_5';
 
 const TABS = [
   { id: 'lobby', label: '로비', ico: 'i-home' },
@@ -110,6 +110,9 @@ if (new URLSearchParams(location.search).has('debug')) {
     fight: (arts) => debugFight(arts),
     stage: (n) => startStage(n),
     mg: (type, tier = 1) => playMinigame({ type, tier }),
+    arena: (n = 3) => debugArena(n),
+    skin: (id) => { if (!state.skins.owned.includes(id)) state.skins.owned.push(id); return applySkin(id); },
+    state,
   };
 }
 window.__playMinigame = playMinigame;

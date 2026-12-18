@@ -213,6 +213,53 @@ export const SKIN_PLATE = {
 };
 export const plateFor = (id) => SKIN_PLATE[id] || SKIN_PLATE.classic;
 
+/* 20종 스킨 배경 — 전부 시안 클린 배경(bg_board)의 구도·화풍을 그대로 이어받은
+   테마 일러스트(756×1344). 어떤 스킨을 골라도 "예전 배경"이 섞이지 않는다. */
+export const SKIN_BG = {
+  classic: `${UIA}bg_board.webp`,
+  walnut: `${UIA}bg_theme_walnut.webp`,
+  smooth: `${UIA}bg_theme_smooth.webp`,
+  table25: `${UIA}bg_theme_table25.webp`,
+  stepping: `${UIA}bg_theme_stepping.webp`,
+  treasuremap: `${UIA}bg_theme_treasuremap.webp`,
+  castle: `${UIA}bg_theme_castle.webp`,
+  arena: `${UIA}bg_theme_arena.webp`,
+  rune: `${UIA}bg_theme_rune.webp`,
+  obsidian: `${UIA}bg_theme_obsidian.webp`,
+  icecrystal: `${UIA}bg_theme_icecrystal.webp`,
+  lava: `${UIA}bg_theme_lava.webp`,
+  desert: `${UIA}bg_theme_desert.webp`,
+  abyss: `${UIA}bg_theme_abyss.webp`,
+  heaven: `${UIA}bg_theme_heaven.webp`,
+  galaxy: `${UIA}bg_theme_galaxy.webp`,
+  library: `${UIA}bg_theme_library.webp`,
+  sakura: `${UIA}bg_theme_sakura.webp`,
+  neon: `${UIA}bg_theme_neon.webp`,
+  royal: `${UIA}bg_theme_royal.webp`,
+};
+export const skinBg = (id) => SKIN_BG[id] || SKIN_BG.classic;
+
+/* 상단 HUD 부품 (시안에서 다시 딴 코인·주사위) */
+export const HUD_ICON = {
+  coin: `${UIA}hud_coin.webp`,
+  dice: `${UIA}hud_dice.webp`,
+};
+
+/* 입자 레이어 (배경 장면별) */
+export const PARTICLE_OF = {
+  snow: 'p-snow', ember: 'p-ember', petal: 'p-petal', leaf: 'p-leaf',
+  star: 'p-star', spark: 'p-spark', bubble: 'p-bubble', feather: 'p-feather',
+  sand: 'p-sand', dust: 'p-dust', firefly: 'p-firefly',
+};
+export function particleLayer(particle = 'dust') {
+  const dots = Array.from({ length: 12 }, (_, i) => {
+    const left = (i * 37 + 11) % 100;
+    const top = (i * 53 + 9) % 100;
+    return `<i class="p" style="left:${left}%;top:${top}%;animation-delay:${(i % 7) * 0.9}s;animation-duration:${7 + (i % 5) * 2}s"></i>`;
+  }).join('');
+  return `<div class="scene-particles ${PARTICLE_OF[particle] || 'p-dust'}">${dots}</div>`;
+}
+
 export const EXP_UI = {
   banner: `${UIA}exp_banner.webp`,
   icoCoin: `${UIA}exp_ico_coin.webp`,

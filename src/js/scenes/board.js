@@ -1,16 +1,16 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_4';
-import { sfx } from '../core/audio.js?v=20261218_4';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_4';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261218_4';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_4';
-import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_4';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_4';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_4';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_4';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_4';
-import { runBattle } from './battle.js?v=20261218_4';
-import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor } from '../art.js?v=20261218_4';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_4';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_5';
+import { sfx } from '../core/audio.js?v=20261218_5';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_5';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261218_5';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_5';
+import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_5';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_5';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_5';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_5';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_5';
+import { runBattle } from './battle.js?v=20261218_5';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer } from '../art.js?v=20261218_5';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_5';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -50,22 +50,18 @@ export function skinVars(skin) {
   return vars;
 }
 
-export function applyScene(backdrop, skin, archetype) {
-  const arch = archetype || skin.scene.archetype;
-  backdrop.className = `backdrop scene-${arch}`;
-  backdrop.innerHTML = sceneMarkup(arch, skin.scene.particle);
+/* 스킨 배경 — 1번 시안 클린 무대(bg_board)와 같은 구도·화풍의 테마 일러스트를
+   20종 전부가 쓴다. 예전 bg_wind/bg_earth/bg_ice/bg_fire 배경은 보드에서 쓰지 않는다. */
+export function applyScene(backdrop, skin) {
+  const s = skin || SKIN_BY_ID[DEFAULT_SKIN];
+  backdrop.className = `backdrop scene-${s.scene.archetype}`;
+  backdrop.innerHTML = `<img class="bg-art" src="${skinBg(s.id)}" alt="" draggable="false">${particleLayer(s.scene.particle)}`;
 }
 
-/* 시안 클린 배경 (스킨 무관 고정) */
+/* 시안 클린 배경 (파일 지정) */
 export function applyPlainScene(backdrop, src, particle = 'leaf') {
   backdrop.className = 'backdrop plain';
-  const dots = Array.from({ length: 12 }, (_, i) => {
-    const left = (i * 37 + 11) % 100;
-    const top = (i * 53 + 9) % 100;
-    return `<i class="p" style="left:${left}%;top:${top}%;animation-delay:${(i % 7) * 0.9}s;animation-duration:${7 + (i % 5) * 2}s"></i>`;
-  }).join('');
-  backdrop.innerHTML = `<img class="bg-art" src="${src}" alt="" draggable="false">
-    <div class="scene-particles ${particle === 'leaf' ? 'p-leaf' : 'p-dust'}">${dots}</div>`;
+  backdrop.innerHTML = `<img class="bg-art" src="${src}" alt="" draggable="false">${particleLayer(particle)}`;
 }
 
 /* ---------------- 보드 화면 렌더 ---------------- */
@@ -75,9 +71,8 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
   const st = STAGE_BY_N[stage] || STAGES[0];
   const zone = zoneOf(stage);
   const stats = playerStats();
-  /* 1번 스킨은 시안 클린 무대 배경, 2~20번은 각 스킨 테마 배경 장면 */
-  if (skin.id === DEFAULT_SKIN) applyPlainScene(backdrop, BOARD_UI.bg, 'leaf');
-  else applyScene(backdrop, skin);
+  /* 1~20번 스킨 전부, 시안과 같은 구도·화풍의 테마 배경 위에 무대를 세운다 */
+  applyScene(backdrop, skin);
 
   if (!run || opts.fresh || run.stage !== stage) {
     run = {
@@ -98,22 +93,40 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
   }
   if (!run.tiles) run.tiles = BAKED_TILES.slice();
 
-  /* HUD — 구역 리본 + 재화 (시안 상단 · 모든 스킨 공통) */
+  /* HUD — 구역 리본 + 재화 캡슐 (시안 상단 스타일 · 모든 스킨 공통)
+     배경 컷아웃을 겹쳐 쓰지 않고 캡슐을 직접 그려 숫자·아이콘이 뭉개지지 않게 한다. */
   hud.innerHTML = '';
   const stageBar = h('div', { class: 'top-bar' });
   const TRAIL = 8;
   const trailAt = Math.round(((run.pos || 0) / 16) * TRAIL);
   const trail = Array.from({ length: TRAIL }, (_, i) => `<i class="${i < trailAt ? 'done' : ''}${i === trailAt ? ' now' : ''}"></i>`).join('');
   stageBar.innerHTML = `
-    <div class="stage-ribbon baked-ribbon">
-      <img src="${BOARD_UI.ribbon}" alt="" draggable="false">
-      <span class="rb-num">${partOf(stage)}장</span>
+    <div class="stage-ribbon">
+      <span class="rb-badge">${partOf(stage)}장</span>
       <span class="rb-title">${st.name}</span>
-      <span class="rb-trail">${trail}<i class="goal">★</i></span>
+      <span class="rb-trail">
+        <svg class="rb-flag" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6.4 3.2v17.6" stroke="#7a5423" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          <path d="M7.2 4.2h10.6l-2.7 3.9 2.7 3.9H7.2z" fill="#5fc457" stroke="#337a2e" stroke-width="1.1" stroke-linejoin="round"/>
+          <circle cx="6.4" cy="3.1" r="1.5" fill="#ffe08a" stroke="#b0801e" stroke-width=".8"/>
+        </svg>
+        <span class="rb-dots">${trail}</span>
+        <svg class="rb-star" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 2.7l2.85 5.9 6.5.92-4.72 4.6 1.12 6.48L12 17.6l-5.75 3.02 1.12-6.48L2.65 9.52l6.5-.92z"
+                fill="#ffd451" stroke="#c8861a" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+      </span>
     </div>
-    <div class="b-pill coin"><img src="${BOARD_UI.pillCoin}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b></div>
-    <div class="b-pill dice"><img src="${BOARD_UI.pillDice}" alt="" draggable="false"><b class="pill-val">${run.lap}/${lapsOfRun()}</b></div>
+    <button class="b-pill coin" aria-label="가방 · 상점 열기">
+      <img class="pill-ico" src="${HUD_ICON.coin}" alt="" draggable="false">
+      <b class="pill-val">${nf(state.gold)}</b>
+    </button>
+    <div class="b-pill dice">
+      <img class="pill-ico" src="${HUD_ICON.dice}" alt="" draggable="false">
+      <b class="pill-val">${run.lap}/${lapsOfRun()}</b>
+    </div>
   `;
+  stageBar.querySelector('.b-pill.coin').addEventListener('click', () => openShop());
   hud.append(stageBar);
 
   /* 화면 */
@@ -209,45 +222,53 @@ export function renderBoard(root, hud, backdrop, opts = {}) {
   return screen;
 }
 
-/* 현재 스테이지에서 '지금' 맞닥뜨릴 대상 — 무대·전투가 같은 몬스터를 가리킨다
-   · 보스 스테이지: 그 스테이지의 보스
-   · 일반 스테이지: 스테이지의 잡몹 2종 (같은 조합이 전투에서도 나온다)
-   · 바퀴를 다 돌아 보스가 깨어난 뒤: 구역 보스 (보드 16번 칸의 문) */
+/* 현재 스테이지에서 '지금' 맞닥뜨릴 대상 — 무대·전투가 같은 조합을 가리킨다
+   · 보스 스테이지: 보스 + 잡몹들 (전부 무대에 세운다)
+   · 일반 스테이지: 스테이지 잡몹 2종
+   · 바퀴를 다 돌아 보스가 깨어난 뒤: 구역 보스 + 잡몹들 */
 function encounterOf(stage, r = run) {
   const st = STAGE_BY_N[stage] || STAGES[0];
-  if (st.boss) return { art: st.bossArt, name: st.bossName, boss: true, extra: 0, awake: true };
   const zone = zoneOf(st.n);
-  if (r && r.stage === st.n && r.lap > lapsOf(st.n)) {
-    return { art: zone.boss.v, name: zone.boss.name, boss: true, extra: 0, awake: true };
+  const minions = (st.enemies || []).map((v) => ({ art: v, name: monName(v), boss: false }));
+  if (st.boss) {
+    return { units: [{ art: st.bossArt, name: st.bossName, boss: true }, ...minions], boss: true, lv: st.recLevel };
   }
-  return {
-    art: st.enemies[0],
-    name: monName(st.enemies[0]),
-    boss: false,
-    extra: Math.max(0, st.enemies.length - 1),
-    awake: false,
-  };
+  if (r && r.stage === st.n && r.lap > lapsOf(st.n)) {
+    return { units: [{ art: zone.boss.v, name: zone.boss.name, boss: true }, ...minions], boss: true, lv: st.recLevel };
+  }
+  return { units: minions, boss: false, lv: st.recLevel };
 }
 
-function arenaIdle(stage) {
+/* 무대에 서는 개체 하나 — 마릿수가 많을수록 이름·HP는 미니 표시로 줄어든다 */
+function unitMarkup(u, i, count, lv) {
+  const named = count <= 2;
+  return `<div class="fighter enemy${u.boss ? ' boss' : ''}" data-i="${i}">
+    <div class="sprite ${u.boss ? 'boss' : ''}">${u.boss ? `<span class="crown-badge">${icon('i-crown')}</span>` : ''}<img src="${monArt(u.art)}" alt=""></div>
+    ${named ? `<div class="nm">${u.name}</div>` : ''}
+    <div class="hp-bar"><i style="width:100%"></i>${named ? `<div class="hp-txt">${u.boss ? 'BOSS' : `Lv.${lv}`}</div>` : ''}</div>
+  </div>`;
+}
+
+function arenaIdle(stage, forced) {
   const target = stage || (run ? run.stage : state.stageMax);
   const st = STAGE_BY_N[target] || STAGES[0];
   const enc = encounterOf(st.n);
   const name = CHAR_BY_ID[state.char]?.name || '용사';
   const stats = playerStats();
+  const units = (forced && forced.length ? forced : enc.units.length ? enc.units : [{ art: 'm-slime', name: '슬라임', boss: false }]);
+  const count = Math.min(4, units.length);
+  const named = units.length <= 2;
+  const label = named ? '' : `<div class="enemy-group-label">${units[0].name} 외 ${units.length - 1}마리</div>`;
+  const hasBoss = units.some((u) => u.boss);
   return `<div class="stage-floor"></div>
-  <div class="arena-fighters idle">
+  <div class="arena-fighters idle n${count}${hasBoss ? ' boss-in' : ''}">
     <div class="fighter hero">
       <div class="sprite"><img src="${charImg(state.char)}" alt=""></div>
       <div class="nm">${name}</div>
       <div class="hp-bar"><i style="width:100%"></i><div class="hp-txt">${Math.round(stats.hp)} / ${Math.round(stats.hp)}</div></div>
     </div>
-    <div class="fighter enemy">
-      <div class="sprite ${enc.boss ? 'boss' : ''}">${enc.boss ? `<span class="crown-badge">${icon('i-crown')}</span>` : ''}<img src="${monArt(enc.art)}" alt=""></div>
-      <div class="nm">${enc.name}</div>
-      ${enc.extra ? `<div class="lvchip">외 ${enc.extra}마리</div>` : ''}
-      <div class="hp-bar"><i style="width:100%"></i><div class="hp-txt">${enc.boss ? 'BOSS' : `Lv.${st.recLevel}`}</div></div>
-    </div>
+    <div class="enemy-group${hasBoss ? ' has-boss' : ''}">${units.map((u, i) => unitMarkup(u, i, units.length, st.recLevel)).join('')}</div>
+    ${label}
   </div>`;
 }
 
@@ -381,8 +402,8 @@ async function resolveTile() {
 
   switch (type) {
     case 'battle': {
-      /* 무대에 서 있는 몬스터와 같은 조합으로 싸운다 */
-      await startBattle(st.enemies.slice(0, 2), false);
+      /* 무대에 서 있는 몬스터와 정확히 같은 조합으로 싸운다 */
+      await startBattle(st.enemies.slice(), false);
       break;
     }
     case 'treasure': {
@@ -434,7 +455,7 @@ async function resolveTile() {
         addGold(10);
       } else {
         const enc = encounterOf(run.stage);
-        await startBattle([enc.art, st.enemies[0]], true);
+        await startBattle(enc.units.map((u) => u.art), true);
       }
       break;
     }
@@ -821,8 +842,7 @@ export function applySkin(id) {
   if (onBoard && boardEls && boardEls.board) {
     /* 보드 화면이면 배경·보드판·게이지 색을 즉시 갈아끼운다 */
     const backdrop = document.getElementById('backdrop');
-    if (id === DEFAULT_SKIN) applyPlainScene(backdrop, BOARD_UI.bg, 'leaf');
-    else applyScene(backdrop, skin);
+    applyScene(backdrop, skin);
     boardEls.board.dataset.skin = id;
     boardEls.board.dataset.layout = 'baked';
     addStyleVars(boardEls.board, skinVars(skin));
@@ -840,7 +860,7 @@ export const getRun = () => run;
 export async function debugFight(arts) {
   if (!run || !boardEls) return;
   const st = STAGE_BY_N[run.stage];
-  const list = Array.isArray(arts) && arts.length ? arts : (st ? st.enemies.slice(0, 2) : ['m-slime']);
+  const list = Array.isArray(arts) && arts.length ? arts : (st ? st.enemies.slice() : ['m-slime']);
   window.__skipMg = true;
   try {
     await startBattle(list, false);
@@ -858,8 +878,17 @@ export async function debugBoss() {
   window.__skipMg = true;
   try {
     const enc = encounterOf(run.stage);
-    await startBattle([enc.art, STAGE_BY_N[run.stage].enemies[0]], true);
+    await startBattle(enc.units.map((u) => u.art), true);
   } finally {
     window.__skipMg = false;
   }
+}
+
+/* 검수용(주소에 ?debug 가 있을 때만 노출) — 무대 몬스터 마릿수별 배치를 확인한다 */
+export function debugArena(n) {
+  if (!boardEls) return;
+  const pool = ['m-mushroom', 'm-wolf', 'm-slime', 'm-goblin'];
+  const units = pool.slice(0, Math.max(1, Math.min(4, n || 2)))
+    .map((v) => ({ art: v, name: monName(v), boss: false }));
+  boardEls.arena.innerHTML = arenaIdle(run ? run.stage : state.stageMax, units);
 }

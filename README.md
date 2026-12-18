@@ -1,6 +1,6 @@
 # 엘도니아 크로니클 (Eldonia Chronicle) · 정식 2단계
 
-> **현재 배포**: https://eldonia-chronicle.vercel.app · 캐시 버스터 `?v=20261218_4` (2026-12-18)
+> **현재 배포**: https://eldonia-chronicle.vercel.app · 캐시 버스터 `?v=20261218_5` (2026-12-18)
 > 2단계 구현 완료: 장비 315종 · 스킬 120종(3갈래 전직 + 초월) · 1~3부 74스테이지 13지역 · 아레나(1:1 / 1:1:1 · 랭킹 · 명예의 전당) · 마이룸(쿼터뷰 · 서버 유일 장식 10종 · 방명록 · 쪽지) · 보드 스킨 20종.
 > Vercel CLI 로그인이 없는 환경이라 **임시 배포(vercel deploy --temporary) → 브라우저 claim → 프로젝트 이름/도메인 정리** 순서로 올립니다(직전 배포본은 `eldonia-chronicle-prev` 프로젝트로 남겨 둠).
 

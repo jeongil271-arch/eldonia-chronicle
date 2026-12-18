@@ -2,23 +2,23 @@
    아레나 (2단계) — 비동기 1:1 / 1:1:1 · 랭크 · 주간 명예의 전당
    18단계: 브론즈3~1 · 실버3~1 · 골드3~1 · 플래티넘3~1 · 다이아3~1 · 마스터30 · 마스터10 · 그랜드마스터
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261218_4';
-import { sfx } from '../core/audio.js?v=20261218_4';
-import { state, persist, playerStats, addGold } from '../core/state.js?v=20261218_4';
-import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261218_4';
-import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261218_4';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_4';
-import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_4';
-import { toast, openModal, rewardCard, confirmModal } from '../core/ui.js?v=20261218_4';
-import { applyScene } from './board.js?v=20261218_4';
-import { openSettings } from './lobby.js?v=20261218_4';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261218_5';
+import { sfx } from '../core/audio.js?v=20261218_5';
+import { state, persist, playerStats, addGold } from '../core/state.js?v=20261218_5';
+import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261218_5';
+import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261218_5';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_5';
+import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_5';
+import { toast, openModal, rewardCard, confirmModal } from '../core/ui.js?v=20261218_5';
+import { applyScene } from './board.js?v=20261218_5';
+import { openSettings } from './lobby.js?v=20261218_5';
 import {
   myPower, myRank, myNextRank, rankProgress, rankGapText, fetchOpponents, simulateFight,
   applyResult, arenaReward, settleWeek, claimWeekly, myDeck,
-} from '../core/arena.js?v=20261218_4';
-import { api, weekKey, weekLabel } from '../net/api.js?v=20261218_4';
-import { g2, g2lv } from '../core/progress.js?v=20261218_4';
-import { openRoomOf } from './room2.js?v=20261218_4';
+} from '../core/arena.js?v=20261218_5';
+import { api, weekKey, weekLabel } from '../net/api.js?v=20261218_5';
+import { g2, g2lv } from '../core/progress.js?v=20261218_5';
+import { openRoomOf } from './room2.js?v=20261218_5';
 
 let tab = 'fight';        // fight | ladder | hall
 let mode = '1v1';

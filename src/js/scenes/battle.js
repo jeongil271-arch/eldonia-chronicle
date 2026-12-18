@@ -1,12 +1,12 @@
-import { h, icon, sleep, ri, rand, clamp, popText } from '../core/util.js?v=20261218_4';
-import { sfx } from '../core/audio.js?v=20261218_4';
-import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261218_4';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_4';
-import { monName } from '../data/stages.js?v=20261218_4';
-import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_4';
-import { playMinigame } from '../minigames/index.js?v=20261218_4';
-import { toast } from '../core/ui.js?v=20261218_4';
-import { monArt } from '../art.js?v=20261218_4';
+import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261218_5';
+import { sfx } from '../core/audio.js?v=20261218_5';
+import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261218_5';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_5';
+import { monName } from '../data/stages.js?v=20261218_5';
+import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_5';
+import { playMinigame } from '../minigames/index.js?v=20261218_5';
+import { toast } from '../core/ui.js?v=20261218_5';
+import { monArt } from '../art.js?v=20261218_5';
 
 /* 전투 연출과 턴 진행. run 객체를 직접 갱신한다. */
 export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSlot, stage, gimmick = 'none' }) {
@@ -22,47 +22,82 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
     h('div', { class: 'nm', text: (CHAR_BY_ID[state.char] || {}).name || '용사' }),
     h('div', { class: 'hp-bar' }, [heroHp, heroTxt]),
   ]);
-  const enemyBox = h('div', { class: 'fighter enemy' });
+  /* 출몰 마릿수만큼 개체를 전부 무대에 세운다 (2마리 · 3마리 · 보스+부하) */
+  const fighterRow = h('div', { class: 'arena-fighters' });
+  const enemyGroup = h('div', { class: 'enemy-group' });
+  const groupLabel = h('div', { class: 'enemy-group-label' });
   const badge = h('div', { class: 'mg-intro-badge', html: `${icon('i-dice')}<span>미니게임으로 필살기 준비!</span>` });
-  arena.append(fx, badge, h('div', { class: 'stage-floor' }), h('div', { class: 'arena-fighters' }, [heroFig, enemyBox]));
+  fighterRow.append(heroFig, enemyGroup, groupLabel);
+  arena.append(fx, badge, h('div', { class: 'stage-floor' }), fighterRow);
 
   const enemies = enemyDefs.map((def, i) => {
-    const lv = stage + ri(0, 2);
     const pf = stage > 50 ? 6.5 : stage > 26 ? 2.6 : 1;   // 2·3부 난이도 계수
-    const baseHp = (30 + stage * 8) * pf * (boss ? 1.85 : 1) * (i === 0 ? 1 : 0.8);
+    const bossUnit = boss && i === 0;
+    const baseHp = (30 + stage * 8) * pf * (bossUnit ? 1.85 : 1) * (i === 0 ? 1 : 0.8);
     return {
-      name: boss && i === 0 ? monName(def) : monName(def),
+      name: monName(def),
       art: def,
+      bossUnit,
       hp: Math.round(baseHp),
       maxHp: Math.round(baseHp),
-      atk: Math.round((4 + stage * 0.95) * pf * (boss ? 1.28 : 1)),
+      /* 부하가 둘 이상이면 뒤쪽 부하의 공격력을 낮춰 3마리 전투의 난이도 급등을 막는다 */
+      atk: Math.round((4 + stage * 0.95) * pf * (bossUnit ? 1.28 : 1) * (i >= 2 ? 0.7 : 1)),
       def: gimmick === 'armor' ? 0.35 : 0,
       eva: gimmick === 'tailwind' ? 0.15 : 0,
       alive: true,
     };
   });
 
+  if (enemies.some((e) => e.bossUnit)) enemyGroup.classList.add('has-boss');
   const enemyArt = (art) => `<img src="${monArt(art)}" alt="" draggable="false">`;
-  function renderEnemies() {
-    enemyBox.innerHTML = '';
-    const alive = enemies.filter((e) => e.alive);
-    const main = alive[0] || enemies[enemies.length - 1];
-    if (!main) return;
-    const sprite = h('div', { class: `sprite ${boss ? 'boss' : ''} ${main.alive === false ? 'down' : ''}` });
-    sprite.innerHTML = enemyArt(main.art);
-    if (boss) sprite.append(h('span', { class: 'crown-badge', html: icon('i-crown') }));
-    const bar = h('div', { class: 'hp-bar' }, [
-      h('i', { style: `width:${(main.hp / main.maxHp) * 100}%` }),
-      h('div', { class: 'hp-txt', text: `${Math.max(0, main.hp)} / ${main.maxHp}` }),
+
+  /* 개체별 DOM — 쓰러지면 그 개체만 기절 연출 후 퇴장한다 */
+  const nodes = enemies.map((e, i) => {
+    const sprite = h('div', { class: `sprite ${e.bossUnit ? 'boss' : ''}` });
+    sprite.innerHTML = enemyArt(e.art);
+    if (e.bossUnit) sprite.append(h('span', { class: 'crown-badge', html: icon('i-crown') }));
+    const bar = h('i', { style: 'width:100%' });
+    const barTxt = h('div', { class: 'hp-txt' });
+    const nm = h('div', { class: 'nm', text: e.name });
+    const root = h('div', { class: 'fighter enemy', dataset: { i } }, [
+      sprite, nm, h('div', { class: 'hp-bar' }, [bar, barTxt]),
     ]);
-    enemyBox.append(...[
-      sprite,
-      h('div', { class: 'nm', text: main.name || monName(main.art) }),
-      alive.length > 1 ? h('div', { class: 'lvchip', text: `외 ${alive.length - 1}마리` }) : null,
-      bar,
-    ].filter(Boolean));
-    enemyBox.classList.toggle('down', !main.alive);
-    enemyBox.dataset.hp = String(main.hp);
+    enemyGroup.append(root);
+    return { root, bar, barTxt, nm, e };
+  });
+
+  function layoutEnemies() {
+    const alive = enemies.filter((e) => e.alive);
+    /* 기절 연출이 끝나기 전(gone)까지는 자리를 지켜, 쓰러지는 순간 나머지가 덜컥 커지지 않게 한다 */
+    const visible = nodes.filter((n) => !n.root.classList.contains('gone'));
+    const count = Math.max(1, Math.min(4, visible.length));
+    fighterRow.classList.remove('n1', 'n2', 'n3', 'n4');
+    fighterRow.classList.add(`n${count}`);
+    /* 3마리 이상은 이름표 대신 통합 이름 + 개별 미니 HP바 */
+    const named = visible.length <= 2;
+    nodes.forEach((n) => {
+      n.nm.style.display = named ? '' : 'none';
+      n.barTxt.style.display = named ? '' : 'none';
+      n.root.classList.toggle('dead', !n.e.alive);
+      n.root.classList.toggle('target', n.e.alive && n.e === alive[0]);
+    });
+    if (named) {
+      groupLabel.textContent = '';
+      groupLabel.classList.add('hidden');
+    } else {
+      const main = alive[0] || enemies[0];
+      groupLabel.textContent = `${main.name} 외 ${alive.length - 1}마리`;
+      groupLabel.classList.remove('hidden');
+    }
+  }
+
+  function refresh() {
+    nodes.forEach((n) => {
+      const pct = Math.max(0, n.e.hp / n.e.maxHp) * 100;
+      n.bar.style.width = `${pct}%`;
+      n.barTxt.textContent = `${Math.max(0, Math.round(n.e.hp))} / ${n.e.maxHp}`;
+    });
+    layoutEnemies();
   }
   function syncPlayer() {
     const pct = clamp(run.hp / run.maxHp, 0, 1);
@@ -74,7 +109,7 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
   let cancelled = false;
   let ultReady = false;
   const cds = state.skills.slots.map(() => 0);
-  renderEnemies();
+  refresh();
   syncPlayer();
 
   /* 상태이상 */
@@ -98,8 +133,15 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
     e.hp -= val;
     popText(fx, `${crit ? '💥 ' : ''}${val}`, crit ? 'crit' : '');
     if (crit) sfx.crit(); else sfx.hit();
-    if (e.hp <= 0) { e.hp = 0; e.alive = false; }
-    renderEnemies();
+    if (e.hp <= 0) {
+      e.hp = 0; e.alive = false;
+      const n = nodes[enemies.indexOf(e)];
+      if (n) {
+        n.root.classList.add('ko');
+        setTimeout(() => { n.root.classList.add('gone'); layoutEnemies(); }, 560);
+      }
+    }
+    refresh();
     return val;
   }
 
