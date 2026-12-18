@@ -121,7 +121,7 @@
 }
 .arena-fighters.n2 { --sp: 104px; --hero: 118px; }
 .arena-fighters.n3 { --sp: 84px;  --hero: 96px; }
-.arena-fighters.n4 { --sp: 72px;  --hero: 88px; }
+.arena-fighters.n4 { --sp: 66px;  --hero: 82px; }
 .arena-fighters::after {
   content: "";
   position: absolute; left: 50%; bottom: 44%;
