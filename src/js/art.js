@@ -83,13 +83,13 @@ export const MONSTER_ART = {
   'm-count': `${A}boss_wind.webp`,
   'm-dukeGuard': `${A}boss_ice.webp`,
   'm-duke': `${A}boss_ice.webp`,
-  'm-demonking': `${A}boss_slime.webp`,
+  'm-demonking': `${A}boss_fire.webp`,
   'm-judgeGuard': `${A}boss_wind.webp`,
   'm-judge': `${A}boss_wind.webp`,
   'm-timekeeper': `${A}boss_ice.webp`,
   'm-archangelGuard': `${A}boss_earth.webp`,
   'm-archangel': `${A}boss_earth.webp`,
-  'm-god': `${A}boss_treeking.webp`,
+  'm-god': `${A}boss_wind.webp`,
 };
 
 export const monArt = (v) => MONSTER_ART[v] || `${A}mob_slime.webp`;
