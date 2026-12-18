@@ -3,19 +3,19 @@
    시안: downloads/myroom_opt1_isometric.png → assets/ui/myroom_hall.webp (방 영역 크롭)
    슬롯 배치: 진열장 2 · 중앙 단상 1 · 갑옷/트로피 2 · 벽면 1 · 바닥 1
    ========================================================= */
-import { h, icon, nf, pick } from '../core/util.js?v=20261218_3';
-import { sfx } from '../core/audio.js?v=20261218_3';
-import { state, persist, addGold } from '../core/state.js?v=20261218_3';
-import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_3';
-import { GEAR2_BY_ID } from '../data/gear2.js?v=20261218_3';
-import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261218_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_3';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261218_3';
-import { applyScene } from './board.js?v=20261218_3';
-import { openSettings } from './lobby.js?v=20261218_3';
-import { g2, g2lv } from '../core/progress.js?v=20261218_3';
-import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261218_3';
-import { RARITY2 } from '../data/gear2.js?v=20261218_3';
+import { h, icon, nf, pick } from '../core/util.js?v=20261218_4';
+import { sfx } from '../core/audio.js?v=20261218_4';
+import { state, persist, addGold } from '../core/state.js?v=20261218_4';
+import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_4';
+import { GEAR2_BY_ID } from '../data/gear2.js?v=20261218_4';
+import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261218_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_4';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261218_4';
+import { applyScene } from './board.js?v=20261218_4';
+import { openSettings } from './lobby.js?v=20261218_4';
+import { g2, g2lv } from '../core/progress.js?v=20261218_4';
+import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261218_4';
+import { RARITY2 } from '../data/gear2.js?v=20261218_4';
 
 /* ---------- 서버 유일 장식 10종 ---------- */
 export const UNIQUE_DECOR = [
@@ -150,7 +150,7 @@ export function renderRoom2(root, hud, backdrop) {
   const tap = h('button', { class: 'room-tap', html: `${icon('i-mail')}<span>방명록 ${room().guestbook.length} · TAP</span>` });
   tap.addEventListener('click', () => openGuestbook());
   stageEl.append(tap);
-  const corner = h('div', { class: 'room-corner', html: `${icon('i-crown')}<span>LV.10 · 방문 ${room().visits}</span>` });
+  const corner = h('div', { class: 'room-corner', html: `${icon('i-crown')}<span>LV.${state.adventure.lv} · 방문 ${room().visits}</span>` });
   stageEl.append(corner);
   page.append(stageEl);
 

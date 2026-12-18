@@ -1,8 +1,8 @@
 /* 14종 미니게임 · 4단계 난이도
    각 게임은 (host, tier, api) 를 받아 보드를 그리고, api.win/api.lose 로 끝낸다. */
-import { h, icon, pick, ri, shuffle, sleep, clamp } from '../core/util.js?v=20261218_3';
-import { openModal } from '../core/ui.js?v=20261218_3';
-import { sfx } from '../core/audio.js?v=20261218_3';
+import { h, icon, pick, ri, shuffle, sleep, clamp } from '../core/util.js?v=20261218_4';
+import { openModal } from '../core/ui.js?v=20261218_4';
+import { sfx } from '../core/audio.js?v=20261218_4';
 
 export const MG_KEYS = ['mine', 'math', 'pairs', 'seq', 'color', 'mole', 'simon', 'odd', 'arrow', 'luck3', 'beat', 'sudoku', 'shape', 'pipe'];
 
@@ -144,7 +144,7 @@ build.mine = (host, tier, api) => {
   const safe = total - cfg.mines;
   const need = Math.min(cfg.need, safe);
   for (let i = 0; i < total; i++) {
-    const btn = cellBtn('', () => {
+    const btn = cellBtn('?', () => {
       if (btn.disabled) return;
       if (mines.has(i)) {
         btn.classList.add('mine'); btn.textContent = '💣';
@@ -159,7 +159,6 @@ build.mine = (host, tier, api) => {
       api.note(`안전한 칸 ${opened} / ${need}`, 'ok');
       if (opened >= need) api.win(`${need}칸을 모두 열었어요`);
     });
-    cellBtn;
     cells.push(btn);
   }
   host.append(h('div', { class: 'mg-sub', text: `안전한 칸 ${need}개를 열면 성공 · 지뢰 ${cfg.mines}개` }), grid(cfg.n, cells));

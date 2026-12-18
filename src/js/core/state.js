@@ -1,11 +1,11 @@
-import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261218_3';
-import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261218_3';
-import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261218_3';
-import { CLASSES } from '../data/skills2.js?v=20261218_3';
-import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261218_3';
-import { DEFAULT_SKIN } from '../data/skins.js?v=20261218_3';
-import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261218_3';
-import { PART_INFO } from '../data/world.js?v=20261218_3';
+import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261218_4';
+import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261218_4';
+import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261218_4';
+import { CLASSES } from '../data/skills2.js?v=20261218_4';
+import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261218_4';
+import { DEFAULT_SKIN } from '../data/skins.js?v=20261218_4';
+import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261218_4';
+import { PART_INFO } from '../data/world.js?v=20261218_4';
 
 const KEY = 'eldonia-chronicle-save-v1';
 

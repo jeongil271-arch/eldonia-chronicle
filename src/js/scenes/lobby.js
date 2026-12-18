@@ -1,19 +1,19 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261218_3';
-import { sfx } from '../core/audio.js?v=20261218_3';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261218_4';
+import { sfx } from '../core/audio.js?v=20261218_4';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261218_3';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261218_3';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261218_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_3';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261218_3';
-import { RANKS } from '../data/expedition.js?v=20261218_3';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261218_3';
-import { playerStats } from '../core/state.js?v=20261218_3';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA } from '../art.js?v=20261218_3';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261218_3';
+} from '../core/state.js?v=20261218_4';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261218_4';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261218_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_4';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261218_4';
+import { RANKS } from '../data/expedition.js?v=20261218_4';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261218_4';
+import { playerStats } from '../core/state.js?v=20261218_4';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA } from '../art.js?v=20261218_4';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261218_4';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -118,16 +118,19 @@ export function renderLobby(root, hud, backdrop) {
     const done = zonesStages.filter((st) => stageCleared(st.n)).length;
     const locked = state.stageMax < z.from;
     const card = h('button', { class: `zone-card ${locked ? 'locked' : ''}`, dataset: { zone: z.id } });
+    const [c1, c2] = RIBBON_CSS[zi].split(',');
+    /* 카드 그림에 박힌 제목 대신 실제 구역명을 리본으로 덮는다 (월드맵·스테이지 목록과 같은 이름) */
+    const ribbonHTML = `<span class="z-ribbon" style="--rc1:${c1};--rc2:${c2}">${zi + 1}. ${z.name}</span>`;
     if (zi < 4) {
       card.innerHTML = `
         <img class="zc-art" src="${UIA}zone_card_${zi + 1}.webp" alt="" draggable="false">
+        ${ribbonHTML}
         ${locked ? `<span class="lock-ico">${icon('i-lock')}</span><span class="locked-tip">${z.from}에서 개방</span>` : ''}
         <span class="z-prog"><b>★</b>${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
     } else {
-      const [c1, c2] = RIBBON_CSS[zi].split(',');
       card.innerHTML = `
         <img class="zc-art flat" src="${LOBBY_UI.cardFire}" alt="" draggable="false">
-        <span class="z-ribbon" style="--rc1:${c1};--rc2:${c2}">5. 화염 심연</span>
+        ${ribbonHTML}
         ${locked ? `<span class="lock-ico">${icon('i-lock')}</span><span class="locked-tip">${z.from}에서 개방</span>` : ''}
         <span class="z-prog"><b>★</b>${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
     }
@@ -460,7 +463,7 @@ function openAttendance() {
   body.append(grid);
   const ready = attendReady();
   openModal({
-    title: '📅 7일 출석체크',
+    title: '7일 출석체크',
     sub: ready ? '오늘의 출석 보상을 받을 수 있어요' : '오늘은 이미 출석했어요',
     body,
     actions: [{
@@ -600,7 +603,7 @@ export function openSettings() {
       return row;
     })(),
   );
-  body.append(h('div', { class: 'rate-box', style: 'margin-top:10px', html: `《엘도니아 크로니클》 정식 1단계 · 웹+Capacitor 빌드<br>정식 2단계에서 309종 장비 · 120종 스킬 · 실시간 원정 · 비동기 PVP가 열립니다.` }));
+  body.append(h('div', { class: 'rate-box', style: 'margin-top:10px', html: `《엘도니아 크로니클》 2단계 빌드 · 웹+Capacitor<br>장비 315종 · 스킬 120종 · 74스테이지 13지역 · 아레나 · 마이룸이 모두 열려 있습니다.<br>다음 단계에서 실시간 원정 · 서버 연동 PVP · 마이룸 방문이 추가됩니다.` }));
   openModal({ title: '⚙️ 설정', body, actions: [{ label: '닫기', kind: 'ghost' }] });
 }
 

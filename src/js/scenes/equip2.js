@@ -2,23 +2,23 @@
    장비실 (2단계) — 장비 315종 · 분해/강화 · 전직/스킬 120종 · 도감
    시안 톤 유지: 나무·금테 패널, 시안 컷아웃 아이콘 + 등급 테두리
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261218_3';
-import { sfx } from '../core/audio.js?v=20261218_3';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261218_4';
+import { sfx } from '../core/audio.js?v=20261218_4';
 import {
   state, persist, addShards, spendShards, playerStats, gearHas, gearLv, addGear, codexCount, CODEX_TIERS,
   charOwned, charLevel,
-} from '../core/state.js?v=20261218_3';
+} from '../core/state.js?v=20261218_4';
 import {
   GEAR2, GEAR2_BY_ID, SLOTS2, RARITY2, RARITY2_ORDER, EQ2_MAX, EQ2_DRAW_COST, randomGear2,
   enhanceCost, enhanceRate, gear2StatText, gear2Power, gear2Mul,
-} from '../data/gear2.js?v=20261218_3';
-import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261218_3';
-import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261218_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_3';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261218_3';
-import { applyScene } from './board.js?v=20261218_3';
-import { openSettings } from './lobby.js?v=20261218_3';
-import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261218_3';
+} from '../data/gear2.js?v=20261218_4';
+import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261218_4';
+import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261218_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_4';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261218_4';
+import { applyScene } from './board.js?v=20261218_4';
+import { openSettings } from './lobby.js?v=20261218_4';
+import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261218_4';
 
 let tab = 'gear';         // gear | skill | codex
 export const setEquipTab = (t) => { tab = t; };
@@ -49,21 +49,29 @@ export function renderEquip2(root, hud, backdrop) {
   root.innerHTML = '';
   const page = h('div', { class: 'page eq2-page' });
 
+  /* 상단 제목 = 선택한 탭 (탭·제목·아래 내용이 항상 같은 상태를 가리킨다) */
+  const ti = TAB_INFO[tab] || TAB_INFO.gear;
   const head = h('div', { class: 'page-head' });
-  head.innerHTML = `${icon('i-sword')}<div><h2>장비실</h2><p>장비 ${GEAR2.length}종 · 스킬 ${SKILL2_COUNT}종 · 강화 +1~+${EQ2_MAX}</p></div>
+  head.innerHTML = `${icon(ti.ico)}<div><h2>${ti.label}</h2><p>장비실 · ${tabSub(tab)}</p></div>
     <div class="right"><span class="tag gold">강화석 ${nf(stones())}</span></div>`;
   page.append(head);
 
-  /* 시안 목재 탭바 재사용 */
-  const tabs = h('div', { class: 'eq-tabs' });
-  tabs.innerHTML = `
-    <img src="assets/ui/eq_tabs.webp" alt="" draggable="false">
-    <button class="eq-tab-hot ${tab === 'gear' ? 'on' : ''}" data-t="gear" style="left:2%;width:30%"></button>
-    <button class="eq-tab-hot ${tab === 'skill' ? 'on' : ''}" data-t="skill" style="left:34%;width:28%"></button>
-    <button class="eq-tab-hot ${tab === 'codex' ? 'on' : ''}" data-t="codex" style="left:64%;width:30%"></button>`;
-  tabs.querySelectorAll('.eq-tab-hot').forEach((b) => b.addEventListener('click', () => {
-    tab = b.dataset.t; sfx.tap(); rerender();
-  }));
+  /* 하위 탭 — 시안 톤(금테 + 목재) 탭바. 활성 탭은 금색으로 켜진다 */
+  const tabs = h('div', { class: 'eq-tabs2', role: 'tablist', 'aria-label': '장비실 하위 탭' });
+  Object.entries(TAB_INFO).forEach(([id, info]) => {
+    const on = tab === id;
+    const b = h('button', {
+      class: `eq-tab ${on ? 'on' : ''}`, role: 'tab', 'aria-selected': on ? 'true' : 'false', dataset: { t: id },
+    });
+    b.innerHTML = `${icon(info.ico)}<span>${info.label}</span>`;
+    b.addEventListener('click', () => {
+      if (tab === id) return;
+      tab = id; sfx.tap();
+      document.body.dataset.tab = id === 'codex' ? 'codex' : 'equip';
+      rerender();
+    });
+    tabs.append(b);
+  });
   page.append(tabs);
 
   if (tab === 'gear') page.append(gearTab());
@@ -73,7 +81,24 @@ export function renderEquip2(root, hud, backdrop) {
   root.append(page);
   const sb = document.getElementById('settingBtn');
   if (sb) sb.addEventListener('click', () => openSettings());
-  document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === 'equip'));
+  /* 하단 내비도 지금 보고 있는 화면을 가리킨다 (도감 탭 = 도감) */
+  const navTab = tab === 'codex' ? 'codex' : 'equip';
+  document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === navTab));
+}
+
+const TAB_INFO = {
+  gear: { label: '장비', ico: 'i-sword' },
+  skill: { label: '전직·스킬', ico: 'i-bolt' },
+  codex: { label: '도감', ico: 'i-book' },
+};
+
+function tabSub(t) {
+  if (t === 'skill') return `3갈래 전직 · 초월 3종 · 스킬 ${SKILL2_COUNT}종`;
+  if (t === 'codex') {
+    const max = CHARS.length + GEAR2.length + SKILL2_COUNT;
+    return `수집 ${codexCount()} / ${max} · ${Math.round((codexCount() / max) * 100)}%`;
+  }
+  return `장비 ${GEAR2.length}종 · 강화 +1~+${EQ2_MAX}`;
 }
 
 const rerender = () => renderEquip2(document.getElementById('view'), document.getElementById('hud'), document.getElementById('backdrop'));
@@ -82,14 +107,24 @@ const rerender = () => renderEquip2(document.getElementById('view'), document.ge
 function slotCell(slot) {
   const id = state.gear.equipped[slot.key];
   const g = GEAR2_BY_ID[id];
-  const el = h('button', { class: `eq2-slot ${g ? gr(g.rarity) : ''}` });
+  const el = h('button', {
+    class: `eq2-slot ${g ? `filled ${gr(g.rarity)}` : 'empty'}`,
+    'aria-label': `${slot.name} · ${g ? `${g.name} +${g2lv(id)}` : '비어 있음'}`,
+  });
+  /* 프레임은 안쪽 장비 그림을 지운 빈 슬롯 프레임을 쓴다 — 미장착 상태에서 장비가 비쳐 보이지 않게 */
   el.innerHTML = `
-    <img class="frame" src="assets/ui/eq_slot_${slot.key}.webp" alt="" draggable="false">
+    <img class="frame" src="assets/ui/eq_slot_${slot.key}_empty.webp" alt="" draggable="false">
     <span class="slot-badge">${icon(slot.ico)}<i>${slot.name}</i></span>
-    ${g ? `<span class="plus">+${g2lv(id)}</span><img class="art" src="${itemArt(g)}" alt="" draggable="false">`
-        : `<span class="empty-nm">비어 있음</span>`}`;
+    ${g
+      ? `<span class="art-wrap"><img class="art" src="${itemArt(g)}" alt="" draggable="false"></span><span class="plus">+${g2lv(id)}</span>`
+      : `<span class="empty-plus" aria-hidden="true">+</span><span class="empty-nm">비어 있음</span>`}`;
   el.addEventListener('click', () => {
-    if (!g) { toast('아래 목록에서 장비를 골라 장착하세요'); return; }
+    if (!g) {
+      slotFilter = slot.key; rarityFilter = 'all';
+      toast(`${slot.name} 목록에서 장비를 골라 장착하세요`);
+      rerender();
+      return;
+    }
     toggleEquip(id); sfx.tap(); rerender();
   });
   return el;

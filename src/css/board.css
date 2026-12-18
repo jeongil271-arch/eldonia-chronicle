@@ -92,11 +92,11 @@
 .arena-fighters::after {
   content: "";
   position: absolute; left: 50%; bottom: 44%;
-  width: 22px; height: 22px;
+  width: 14px; height: 14px;
   transform: translate(-50%, 50%);
   border-radius: 50%;
-  background: radial-gradient(circle, #fff 0%, rgba(255, 246, 200, .95) 22%, rgba(255, 214, 120, .55) 46%, transparent 72%);
-  box-shadow: 0 0 26px 8px rgba(255, 236, 160, .55);
+  background: radial-gradient(circle, #fff 0%, rgba(255, 246, 200, .9) 26%, rgba(255, 214, 120, .45) 52%, transparent 76%);
+  box-shadow: 0 0 14px 4px rgba(255, 236, 160, .4);
   pointer-events: none;
   animation: clashPulse 2.4s ease-in-out infinite;
 }
@@ -656,7 +656,18 @@
 }
 .baked-ribbon::before, .baked-ribbon::after { content: none; }
 .baked-ribbon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left center; filter: drop-shadow(0 3px 5px rgba(20, 10, 0, .4)); }
-.baked-ribbon .rb-num { display: none; }
+/* 리본 그림에 박힌 '1장' 배지를 현재 부(章) 배지로 덮는다 */
+.baked-ribbon .rb-num {
+  display: grid; place-items: center;
+  position: absolute; left: 2px; top: 9px;
+  width: 40px; height: 34px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #70471f, #3f2711);
+  color: #ffe6a8;
+  font-family: var(--font-title); font-size: 12px; font-weight: 400;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 150, .35), 0 1px 3px rgba(0, 0, 0, .45);
+  z-index: 2;
+}
 .baked-ribbon .rb-title {
   position: absolute; left: 24%; right: 8%; top: 12%; bottom: 42%;
   display: flex; align-items: center;
@@ -734,6 +745,17 @@
 }
 .tile-hot:active { background: rgba(255, 246, 210, .22); }
 .tile-hot.now { box-shadow: 0 0 0 2.5px rgba(255, 246, 200, .95), 0 0 16px 2px rgba(255, 210, 90, .9); }
+/* 보스(문) 칸 표식 — 보드판 그림 위에 왕관 배지를 얹어 '여기가 보스 칸'임을 알린다 */
+.tile-hot .boss-flag {
+  position: absolute; right: -2px; top: -4px;
+  width: 17px; height: 17px; display: grid; place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ffe89c, #e09a1e);
+  border: 1.5px solid #fff4cc;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+.tile-hot .boss-flag .ico { width: 11px; height: 11px; filter: brightness(.35) sepia(1) saturate(3) hue-rotate(-12deg); }
 
 /* 중앙 문장 덮개 (시안 문장 위 동적 게이지) */
 .board[data-layout="baked"] .medallion {

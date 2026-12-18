@@ -1,19 +1,19 @@
 /* =========================================================
    원정 (13지역) + 월드맵 (1~3부 74스테이지)
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261218_3';
-import { sfx } from '../core/audio.js?v=20261218_3';
-import { state, persist, addGold, addShards, grantItem, hasKey, grantKey } from '../core/state.js?v=20261218_3';
-import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261218_3';
-import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261218_3';
-import { ITEMS } from '../data/items.js?v=20261218_3';
-import { SKILLS2 } from '../data/skills2.js?v=20261218_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_3';
-import { sceneMarkup } from '../art.js?v=20261218_3';
-import { toast, openModal, rewardCard } from '../core/ui.js?v=20261218_3';
-import { applyScene } from './board.js?v=20261218_3';
-import { openSettings } from './lobby.js?v=20261218_3';
-import { charImg } from '../data/chars.js?v=20261218_3';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261218_4';
+import { sfx } from '../core/audio.js?v=20261218_4';
+import { state, persist, addGold, addShards, grantItem, hasKey, grantKey, spendShards } from '../core/state.js?v=20261218_4';
+import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261218_4';
+import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261218_4';
+import { ITEMS } from '../data/items.js?v=20261218_4';
+import { SKILLS2 } from '../data/skills2.js?v=20261218_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_4';
+import { sceneMarkup } from '../art.js?v=20261218_4';
+import { toast, openModal, rewardCard } from '../core/ui.js?v=20261218_4';
+import { applyScene } from './board.js?v=20261218_4';
+import { openSettings } from './lobby.js?v=20261218_4';
+import { charImg } from '../data/chars.js?v=20261218_4';
 
 let view = 'map';       // map | region
 
@@ -158,6 +158,7 @@ function PARTS_LOOP(wrap) {
 
 /* ============================ 원정 파견 ============================ */
 const ITEM_NAME = (id) => (ITEMS.find((i) => i.id === id) || { name: id }).name;
+const EXP_ACCEL_COST = 5;
 const fmtTime = (ms) => {
   const s = Math.ceil(ms / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -181,6 +182,19 @@ function regionView() {
     claim.disabled = left > 0;
     claim.addEventListener('click', () => claimExpedition());
     box.append(claim);
+    /* 가속 — 남은 시간을 별 조각으로 건너뛴다 */
+    if (left > 0) {
+      const accel = h('button', { class: 'btn ghost block', style: 'margin-top:6px', html: `⏩ 가속해서 바로 마치기 · 별 조각 ${EXP_ACCEL_COST}` });
+      accel.disabled = state.shards < EXP_ACCEL_COST;
+      accel.addEventListener('click', () => {
+        if (!spendShards(EXP_ACCEL_COST)) { toast('별 조각이 부족해요'); return; }
+        active.end = Date.now();
+        persist(); sfx.reward();
+        toast(`원정을 가속했어요 · 별 조각 <b>-${EXP_ACCEL_COST}</b>`);
+        rerender();
+      });
+      box.append(accel);
+    }
     wrap.append(box);
     if (left > 0) {
       const t = setInterval(() => {

@@ -1,11 +1,11 @@
 /* =========================================================
    아레나 (비동기 1:1 · 1:1:1) · 랭크 · 주간 명예의 전당
    ========================================================= */
-import { state, persist, playerStats, addGold, addShards } from './state.js?v=20261218_3';
-import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261218_3';
-import { api, weekKey, weekLabel } from '../net/api.js?v=20261218_3';
-import { CLASSES } from '../data/skills2.js?v=20261218_3';
-import { g2, g2lv } from './progress.js?v=20261218_3';
+import { state, persist, playerStats, addGold, addShards } from './state.js?v=20261218_4';
+import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261218_4';
+import { api, weekKey, weekLabel } from '../net/api.js?v=20261218_4';
+import { CLASSES } from '../data/skills2.js?v=20261218_4';
+import { g2, g2lv } from './progress.js?v=20261218_4';
 
 export const myPower = () => {
   const s = playerStats();
@@ -35,9 +35,11 @@ export function settleWeek() {
     return { settled: false };
   }
   if (state.arena.week === cur) return { settled: false };
+  const prevWeek = state.arena.week;
 
   const rank = myRank();
   const reward = {
+    gm: { gold: 30000, shards: 900 },
     grandmaster: { gold: 30000, shards: 900 },
     master: { gold: 18000, shards: 600 },
     dia: { gold: 9000, shards: 300 },
@@ -64,7 +66,7 @@ export function settleWeek() {
   state.arena.losses = 0;
   state.arena.streak = 0;
   persist();
-  return { settled: true, reward, label: weekLabel(state.arena.week) };
+  return { settled: true, reward, label: weekLabel(prevWeek) };
 }
 
 export function claimWeekly(index = 0) {
