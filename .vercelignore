@@ -1,0 +1,9 @@
+# 배포에 필요 없는 것들 (정적 사이트는 index.html + src/ + assets/ 만 필요)
+www/
+art-source/
+node_modules/
+android/
+.git/
+tools/
+*.md
+*.log
