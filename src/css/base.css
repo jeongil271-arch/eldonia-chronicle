@@ -333,14 +333,9 @@ svg.ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: 
     inset 0 -2px 0 rgba(190, 120, 20, .38),
     0 2px 5px rgba(150, 90, 10, .3);
 }
-.nav-item.on::before {
-  content: "";
-  position: absolute; left: 10%; top: 6%; width: 44%; height: 26%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 70%);
-  pointer-events: none;
-}
 .nav-item.on .nv-lb { color: #5a3210; }
+/* v8: 활성 탭 아이콘 위 광택 가로 막대(::before) 제거 — 아이콘과 글자만 보이게 */
+.nav-item.on::before, .nav-item.on::after { display: none; content: none; }
 
 /* ---------------- 버튼 ---------------- */
 .btn {

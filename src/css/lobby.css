@@ -15,17 +15,20 @@
   height: 40px;
   margin: 2px 4px 0;
 }
+/* v8: 알약은 에셋 원본 비율 그대로(높이 40px → 골드 135px · 별 조각 142px) 넓혀, 큰 숫자도 왼쪽 아이콘과 오른쪽 + 사이에 수납 */
 .lob-pill {
   position: relative;
-  height: 40px; min-width: 118px;
-  display: block;
+  height: 40px;
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center;
   filter: drop-shadow(0 3px 5px rgba(30, 16, 0, .35));
 }
-.lob-pill img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
+.lob-pill img { display: block; height: 100%; width: auto; }
 .lob-pill .pill-val {
-  position: absolute; left: 34%; right: 26%; top: 12%; bottom: 10%;
+  position: absolute; left: 24.5%; right: 20.5%; top: 12%; bottom: 10%;
   display: grid; place-items: center;
-  font-size: 15px; font-weight: 400;
+  font-size: 14px; font-weight: 400; line-height: 1;
+  white-space: nowrap;
   color: #fff;
   text-shadow: 0 2px 0 rgba(56, 28, 4, .9), 0 0 4px rgba(0, 0, 0, .35);
 }
@@ -162,6 +165,8 @@
   text-shadow: 0 2px 0 rgba(40, 18, 2, .95), 0 0 4px rgba(0, 0, 0, .4);
   white-space: nowrap;
 }
+/* v8: 이름표 방어력 숫자가 방패 아이콘 오른쪽 테두리에 닿지 않게 오른쪽으로 살짝 띄움 */
+.np-wrap .np-num + .np-num { padding-left: 44px; }
 
 /* 오른쪽 액션 레일 (뽑기·강화·합성 — 금화 버튼) */
 .action-rail {
@@ -264,20 +269,22 @@
 }
 .cta-main img { width: 100%; height: 100%; object-fit: contain; }
 .cta-main:active { transform: translateY(2px) scale(.99); filter: drop-shadow(0 2px 4px rgba(40, 18, 0, .5)) brightness(1.03); }
+/* v8: 보드 스킨 버튼은 모험 출발(66px)보다 아담하게 52×48 · 책 아이콘 둘레 여백만 */
 .cta-side {
-  width: 56px; height: 66px;
-  border-radius: 17px;
+  width: 52px; height: 48px;
+  border-radius: 14px;
   background: linear-gradient(180deg, #fff6df, #e8cfa0);
   border: 2.5px solid #b78338;
-  box-shadow: inset 0 2px 0 #fff, 0 5px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
   display: grid; place-items: center; color: #6a4318;
 }
-.cta-side .ico { width: 28px; height: 28px; }
+.cta-side .ico { width: 24px; height: 24px; }
 
 @media (max-height: 720px) {
   .zone-card { height: 128px; flex-basis: 78px; }
   .cta-main { height: 56px; }
-  .cta-side { height: 56px; }
+  .cta-side { width: 46px; height: 42px; }
+  .cta-side .ico { width: 21px; height: 21px; }
   .hero-char { width: min(52vw, 190px); }
   .np-wrap { width: 184px; height: 64px; }
 }
@@ -537,14 +544,14 @@
 }
 .cta-main:active { transform: translateY(2px) scale(.995); filter: drop-shadow(0 3px 6px rgba(40, 18, 0, .4)) brightness(1.03); }
 .cta-side {
-  width: 56px; height: 66px;
-  border-radius: 18px;
+  width: 52px; height: 48px;
+  border-radius: 14px;
   background: linear-gradient(180deg, #fff6df, #e8cfa0);
   border: 2.5px solid #b78338;
-  box-shadow: inset 0 2px 0 #fff, 0 5px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
   display: grid; place-items: center; color: #6a4318;
 }
-.cta-side .ico { width: 28px; height: 28px; }
+.cta-side .ico { width: 24px; height: 24px; }
 
 @media (max-height: 720px) {
   .action-rail { flex-direction: row; right: 6px; top: 4px; }
@@ -552,7 +559,9 @@
   .rail-btn img { width: 26px; height: 26px; }
   .hero-arrow { bottom: 96px; width: 36px; height: 46px; }
   .hero-char { width: min(52vw, 190px); }
-  .cta-main, .cta-side { height: 56px; }
+  .cta-main { height: 56px; }
+  .cta-side { width: 46px; height: 42px; }
+  .cta-side .ico { width: 21px; height: 21px; }
 }
 
 /* 캐릭터 선택 시트 */
