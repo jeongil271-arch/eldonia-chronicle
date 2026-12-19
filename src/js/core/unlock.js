@@ -10,14 +10,14 @@
    - 마이룸 서버 유일 장식 10종 보유(테스트 전시 가능)
    - 설정의 [일반 세이브로 초기화]로 언제든 일반 초기 상태로 복귀
    ========================================================= */
-import { state, persist } from './state.js?v=20261220_1';
-import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261220_1';
-import { GEAR2 } from '../data/gear2.js?v=20261220_1';
-import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261220_1';
-import { ITEM_IDS } from '../data/items.js?v=20261220_1';
-import { SKINS } from '../data/skins.js?v=20261220_1';
-import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261220_1';
-import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261220_1';
+import { state, persist, normalizeFieldSlots } from './state.js?v=20261220_2';
+import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261220_2';
+import { GEAR2 } from '../data/gear2.js?v=20261220_2';
+import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261220_2';
+import { ITEM_IDS } from '../data/items.js?v=20261220_2';
+import { SKINS } from '../data/skins.js?v=20261220_2';
+import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261220_2';
+import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261220_2';
 
 export const UNLOCK_GOLD = 9999999;
 export const UNLOCK_SHARDS = 99999;
@@ -72,6 +72,8 @@ export function applyTestUnlock() {
   if (!Array.isArray(state.skills.slots) || state.skills.slots.length < 4) {
     state.skills.slots = ['slash', 'heal', null, null];
   }
+  /* 원정탐험 전용 스킬 슬롯 3칸 — 없으면 기본 3종, 있으면 그대로 유지 */
+  normalizeFieldSlots(state.skills);
 
   /* 보드 스킨 20종 전부 보유 */
   state.skins = state.skins || {};

@@ -1,11 +1,11 @@
-import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261220_1';
-import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261220_1';
-import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261220_1';
-import { CLASSES } from '../data/skills2.js?v=20261220_1';
-import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261220_1';
-import { DEFAULT_SKIN } from '../data/skins.js?v=20261220_1';
-import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261220_1';
-import { PART_INFO } from '../data/world.js?v=20261220_1';
+import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261220_2';
+import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261220_2';
+import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261220_2';
+import { CLASSES } from '../data/skills2.js?v=20261220_2';
+import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261220_2';
+import { DEFAULT_SKIN } from '../data/skins.js?v=20261220_2';
+import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261220_2';
+import { PART_INFO } from '../data/world.js?v=20261220_2';
 
 const KEY = 'eldonia-chronicle-save-v1';
 
@@ -47,7 +47,7 @@ const defaultState = () => ({
     notes: [],           // 친구 쪽지 [{ id, to, from, text, at, read }]
     friends: [],
   },
-  skills: { owned: { slash: 1, heal: 1 }, slots: ['slash', 'heal', null, null] },
+  skills: { owned: { slash: 1, heal: 1 }, slots: ['slash', 'heal', null, null], fieldSlots: ['slash', 'heal', 'haste'] },
   codex: { chars: {}, gear: {}, skills: {} },
   skins: { owned: [DEFAULT_SKIN], current: DEFAULT_SKIN, seen: {} },
   keys: {},
@@ -113,7 +113,30 @@ function migrateSave(s) {
   if (s.stageMax > 26) s.part.unlocked[2] = true;
   if (s.stageMax > 50) s.part.unlocked[3] = true;
   if (!s.skills.slots) s.skills.slots = ['slash', 'heal', null, null];
+  normalizeFieldSlots(s.skills);
 }
+
+/* ---------------- 원정탐험 전용 스킬 슬롯 (3칸) ---------------- */
+export const FIELD_SLOT_COUNT = 3;
+export const FIELD_SLOT_DEFAULT = ['slash', 'heal', 'haste'];
+/* 기존 세이브에 fieldSlots가 없거나 깨져 있으면 기본 3개 스킬로 안전하게 채운다 */
+export function normalizeFieldSlots(skills = state.skills) {
+  if (!skills) return;
+  const arr = Array.isArray(skills.fieldSlots) ? skills.fieldSlots.slice(0, FIELD_SLOT_COUNT) : [];
+  const out = [];
+  for (let i = 0; i < FIELD_SLOT_COUNT; i++) {
+    const id = arr[i];
+    out.push(id && SKILL_BY_ID[id] ? id : null);
+  }
+  /* 비어 있는 칸은 기본 3개 스킬로 채운다 (이미 쓰고 있으면 건너뜀) */
+  for (let i = 0; i < FIELD_SLOT_COUNT; i++) {
+    if (!out[i]) out[i] = FIELD_SLOT_DEFAULT[i];
+  }
+  skills.fieldSlots = out;
+  return skills.fieldSlots;
+}
+
+/* 세이브 호환 — 스킬 데이터 SKILL_BY_ID는 skills.js(→skills2 재수출)에서 가져온다 */
 
 let saveTimer = null;
 export function persist(now = false) {
@@ -238,6 +261,33 @@ export function equipSkill(id, slot) {
 export function unequipSkill(slot) {
   state.skills.slots[slot] = null;
   persist();
+}
+
+/* 원정탐험 전용 슬롯 (3칸) — 보드/일반 전투 슬롯과 완전히 분리 저장 */
+export function equipFieldSkill(id, slot) {
+  if (!skillHas(id)) return false;
+  if (slot < 0 || slot >= FIELD_SLOT_COUNT) return false;
+  if (!Array.isArray(state.skills.fieldSlots) || state.skills.fieldSlots.length !== FIELD_SLOT_COUNT) {
+    normalizeFieldSlots(state.skills);
+  }
+  const cur = state.skills.fieldSlots.indexOf(id);
+  if (cur >= 0) state.skills.fieldSlots[cur] = null;
+  state.skills.fieldSlots[slot] = id;
+  normalizeFieldSlots(state.skills);
+  persist();
+  return true;
+}
+export function unequipFieldSkill(slot) {
+  if (!Array.isArray(state.skills.fieldSlots)) normalizeFieldSlots(state.skills);
+  if (slot < 0 || slot >= FIELD_SLOT_COUNT) return;
+  /* 직접 비운 칸은 null로 두지 않고 기본 스킬로 되돌리지 않기 위해 "비어 있음"을 유지한다 */
+  state.skills.fieldSlots[slot] = null;
+  persist();
+}
+/* 필드 슬롯 표시용 — null 칸은 기본 스킬로 대체 표시(필드에서는 기본 3종으로 동작) */
+export function fieldSlotSkillId(slot) {
+  const arr = Array.isArray(state.skills.fieldSlots) ? state.skills.fieldSlots : [];
+  return arr[slot] || FIELD_SLOT_DEFAULT[slot] || null;
 }
 
 /* ---------------- 도감 ---------------- */

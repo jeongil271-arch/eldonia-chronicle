@@ -237,13 +237,29 @@ body.field-active .toast-root { top: calc(env(safe-area-inset-top, 0px) + 170px)
 .fr-medal {
   width: 42px; height: 42px;
   border: 2.5px solid #e9c67e;
-  box-shadow: 0 0 0 1.5px #6d4a20, inset 0 2px 2px rgba(255, 255, 255, .4), inset 0 -4px 6px rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .42);
+  box-shadow: 0 0 0 1.5px #6d4a20, 0 0 10px -1px var(--gc, rgba(255, 220, 140, .5)), inset 0 2px 2px rgba(255, 255, 255, .4), inset 0 -4px 6px rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .42);
 }
 .fr-medal .fr-ico { width: 31px; height: 31px; }
 .fr-medal.sk0 { right: 61px; bottom: calc(env(safe-area-inset-bottom, 0px) + 118px); background: radial-gradient(circle at 42% 34%, #9be4f5 0%, #4fb2d8 45%, #2a7fa8 78%, #1c5a7e 100%); }
 .fr-medal.sk1 { right: 112px; bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); background: radial-gradient(circle at 42% 34%, #d4f79c 0%, #74c84f 45%, #3f9a35 78%, #286b2a 100%); }
 .fr-medal.sk2 { right: 115px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); background: radial-gradient(circle at 42% 34%, #b3f2ab 0%, #4eb864 45%, #2a8a4a 78%, #1b6536 100%); }
 .fr-medal:active { transform: scale(.94); }
+
+/* 장착한 원정탐험 스킬(3칸) — 스킬 메달 아트 + 속성 컬러 글로우 + 스킬명 */
+.fr-actions .fr-medal { overflow: visible; }
+.fr-medal .fr-skart {
+  width: 31px; height: 31px; object-fit: contain; border-radius: 50%; pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5));
+}
+.fr-skname {
+  position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%);
+  padding: 1px 5px 2px; border-radius: 7px; white-space: nowrap; pointer-events: none;
+  font-family: 'Jua', var(--font-title); font-size: 9.5px; letter-spacing: -.2px; line-height: 1.15;
+  color: #fff; background: rgba(28, 20, 12, .66); border: 1px solid rgba(255, 255, 255, .3);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .7);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .3);
+}
+.cooling > .fr-skart { opacity: .5; filter: grayscale(.45) drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 
 .fr-dodge {
   right: 15px; bottom: calc(env(safe-area-inset-bottom, 0px) + 108px);

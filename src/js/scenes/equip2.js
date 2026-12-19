@@ -2,29 +2,30 @@
    장비실 (2단계) — 장비 315종 · 분해/강화 · 전직/스킬 120종 · 도감
    시안 톤 유지: 나무·금테 패널, 시안 컷아웃 아이콘 + 등급 테두리
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261220_1';
-import { sfx } from '../core/audio.js?v=20261220_1';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261220_2';
+import { sfx } from '../core/audio.js?v=20261220_2';
 import {
   state, persist, addShards, spendShards, playerStats, gearHas, gearLv, addGear, codexCount, CODEX_TIERS,
-  charOwned, charLevel,
-} from '../core/state.js?v=20261220_1';
+  charOwned, charLevel, equipFieldSkill, FIELD_SLOT_COUNT,
+} from '../core/state.js?v=20261220_2';
 import {
   GEAR2, GEAR2_BY_ID, SLOTS2, RARITY2, RARITY2_ORDER, EQ2_MAX, EQ2_DRAW_COST, randomGear2,
   enhanceCost, enhanceRate, gear2StatText, gear2Power, gear2Mul,
-} from '../data/gear2.js?v=20261220_1';
-import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261220_1';
-import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261220_1';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_1';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261220_1';
-import { applyScene } from './board.js?v=20261220_1';
-import { openSettings } from './lobby.js?v=20261220_1';
-import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261220_1';
+} from '../data/gear2.js?v=20261220_2';
+import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261220_2';
+import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261220_2';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_2';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261220_2';
+import { applyScene } from './board.js?v=20261220_2';
+import { openSettings } from './lobby.js?v=20261220_2';
+import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261220_2';
 
 let tab = 'gear';         // gear | skill | codex
 export const setEquipTab = (t) => { tab = t; };
 let slotFilter = 'all';
 let rarityFilter = 'all';
 let skillSlotSel = 0;
+let skillTarget = 'normal';   // normal | field — 스킬 목록에서 누를 때 장착될 대상 슬롯
 let skillFilter = 'all';
 
 const RAR = RARITY2;
@@ -359,22 +360,54 @@ function skillTab() {
   cls.append(rst);
   wrap.append(cls);
 
-  /* 스킬 슬롯 */
+  /* 스킬 슬롯 (일반 4칸) */
+  const slotsHead = h('div', { class: 'sk-sec-head' });
+  slotsHead.innerHTML = `<b>일반 스킬 슬롯</b><span class="tag">보드 · 일반 전투 4칸</span>`;
+  wrap.append(slotsHead);
   const slots = h('div', { class: 'sk-slots' });
+  const fieldIds = (Array.isArray(state.skills.fieldSlots) && state.skills.fieldSlots.length === FIELD_SLOT_COUNT)
+    ? state.skills.fieldSlots
+    : ['slash', 'heal', 'haste'];
   state.skills.slots.forEach((id, i) => {
     const sk = id ? SKILLS2.find((s) => s.id === id) : null;
-    const el = h('button', { class: `sk-slot ${sk ? '' : 'empty'} ${skillSlotSel === i ? 'sel' : ''}` });
+    const on = skillTarget === 'normal' && skillSlotSel === i;
+    const el = h('button', { class: `sk-slot ${sk ? '' : 'empty'} ${on ? 'sel' : ''}`, 'aria-label': `일반 ${i + 1}번 슬롯 ${sk ? sk.name : '비어 있음'}` });
     el.innerHTML = sk
       ? `<img src="${sk.icon}" alt="" draggable="false"><span class="nm">${sk.name}</span><span class="lv">Lv.${state.skills.owned[id] || 1}</span>`
       : `<span class="nm">빈 슬롯 ${i + 1}</span>`;
     el.addEventListener('click', () => {
-      skillSlotSel = i;
+      skillTarget = 'normal'; skillSlotSel = i;
       if (sk) { state.skills.slots[i] = null; persist(); }
       rerender();
     });
     slots.append(el);
   });
   wrap.append(slots);
+
+  /* 원정탐험용 스킬 슬롯 3칸 (필드 전용 — 일반 슬롯과 별개) */
+  const fskHead = h('div', { class: 'sk-sec-head fsk' });
+  fskHead.innerHTML = `<b>⚔️ 원정탐험용 스킬 슬롯 (3칸)</b><span class="tag violet">원정 필드 전용</span>`;
+  wrap.append(fskHead);
+  const fslots = h('div', { class: 'sk-slots fsk-slots' });
+  fieldIds.forEach((id, i) => {
+    const sk = id ? SKILLS2.find((s) => s.id === id) : null;
+    const on = skillTarget === 'field' && skillSlotSel === i;
+    const el = h('button', { class: `sk-slot fsk-slot ${sk ? '' : 'empty'} ${on ? 'sel' : ''}`, 'aria-label': `원정탐험 ${i + 1}번 슬롯 ${sk ? sk.name : '비어 있음'}` });
+    el.innerHTML = sk
+      ? `<span class="fsk-badge">${i + 1}</span><img src="${sk.icon}" alt="" draggable="false"><span class="nm">${sk.name}</span><span class="lv">${ELEMENTS[sk.element]?.name || ''} · Lv.${state.skills.owned[id] || 1}</span>`
+      : `<span class="fsk-badge">${i + 1}</span><span class="nm">빈 슬롯 ${i + 1}</span>`;
+    el.addEventListener('click', () => {
+      skillTarget = 'field'; skillSlotSel = i; sfx.tap();
+      rerender();
+    });
+    fslots.append(el);
+  });
+  wrap.append(fslots);
+  const tgtBar = h('div', { class: `fsk-target ${skillTarget === 'field' ? 'f' : 'n'}` });
+  tgtBar.innerHTML = skillTarget === 'field'
+    ? `<span class="dot"></span>장착 대상: <b>원정탐험 ${skillSlotSel + 1}번 슬롯</b> — 아래 스킬을 누르면 여기에 장착됩니다`
+    : `<span class="dot"></span>장착 대상: <b>일반 ${skillSlotSel + 1}번 슬롯</b> — 원정탐험 칸을 누르면 대상을 바꿀 수 있어요`;
+  wrap.append(tgtBar);
 
   /* 필터 */
   const fr = h('div', { class: 'eq2-filters' });
@@ -399,16 +432,26 @@ function skillTab() {
     const owned = !!state.skills.owned[sk.id];
     const ok = canUseSkill(sk, state.cls);
     const lv = state.skills.owned[sk.id] || 0;
+    const nIdx = state.skills.slots.indexOf(sk.id);
+    const fIdx = fieldIds.indexOf(sk.id);
     const cell = h('button', { class: `sk-cell ${owned ? '' : 'locked'} ${ok ? '' : 'banned'}` });
     cell.innerHTML = `
       <img src="${sk.icon}" alt="" draggable="false">
       <span class="el" style="background:${ELEMENTS[sk.element].color}">${ELEMENTS[sk.element].name}</span>
       <span class="rar" style="background:${RAR[sk.rarity].color}"></span>
       <span class="nm">${sk.name}</span>
-      <span class="ds">${owned ? `Lv.${lv}` : (ok ? '미보유' : '직업 전용')}</span>`;
+      <span class="ds">${owned ? `Lv.${lv}` : (ok ? '미보유' : '직업 전용')}</span>
+      ${nIdx >= 0 ? `<span class="sk-eq n" title="일반 ${nIdx + 1}번 슬롯">일${nIdx + 1}</span>` : ''}
+      ${fIdx >= 0 ? `<span class="sk-eq f" title="원정탐험 ${fIdx + 1}번 슬롯">원${fIdx + 1}</span>` : ''}`;
     cell.addEventListener('click', () => {
       if (!owned) { toast(ok ? '스킬 뽑기에서 획득할 수 있어요' : `${sk.cls === 'all' ? '' : CLASSES[sk.cls]?.name + ' 전용 스킬입니다'}`); return; }
       if (!ok) { toast('이 직업은 사용할 수 없는 스킬입니다'); return; }
+      if (skillTarget === 'field') {
+        equipFieldSkill(sk.id, skillSlotSel);
+        sfx.tap(); rerender();
+        toast(`<b>${sk.name}</b> 을(를) 원정탐험 ${skillSlotSel + 1}번 슬롯에 장착`);
+        return;
+      }
       state.skills.slots[skillSlotSel] = sk.id;
       // 같은 스킬이 다른 슬롯에 있으면 비운다
       state.skills.slots = state.skills.slots.map((v, i) => (i !== skillSlotSel && v === sk.id ? null : v));

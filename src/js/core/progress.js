@@ -1,11 +1,11 @@
 /* =========================================================
    2단계 성장 시스템 — 강화석 · 장비 분해/강화 · 전직
    ========================================================= */
-import { state, persist, addGold } from './state.js?v=20261220_1';
+import { state, persist, addGold } from './state.js?v=20261220_2';
 import {
   GEAR2_BY_ID, RARITY2, EQ2_MAX, enhanceCost, enhanceRate, gear2StatText, gear2Power,
-} from '../data/gear2.js?v=20261220_1';
-import { CLASSES, SKILLS2, canUseSkill } from '../data/skills2.js?v=20261220_1';
+} from '../data/gear2.js?v=20261220_2';
+import { CLASSES, SKILLS2, canUseSkill } from '../data/skills2.js?v=20261220_2';
 
 /* ---------------- 강화석 ---------------- */
 export const stones = () => state.gear.stones || 0;
@@ -103,6 +103,9 @@ export function setClass(cls) {
   state.cls = cls;
   // 직업이 바뀌면 사용할 수 없는 스킬은 슬롯에서 내린다
   state.skills.slots = state.skills.slots.map((id) => (id && canUseSkill(SKILLS2.find((s) => s.id === id), cls) ? id : null));
+  if (Array.isArray(state.skills.fieldSlots)) {
+    state.skills.fieldSlots = state.skills.fieldSlots.map((id) => (id && canUseSkill(SKILLS2.find((s) => s.id === id), cls) ? id : null));
+  }
   persist();
   return { ok: true, cls };
 }
@@ -117,6 +120,9 @@ export function resetClass() {
   state.cls = parent || 'none';
   addGold(refund);
   state.skills.slots = state.skills.slots.map((id) => (id && canUseSkill(SKILLS2.find((s) => s.id === id), state.cls) ? id : null));
+  if (Array.isArray(state.skills.fieldSlots)) {
+    state.skills.fieldSlots = state.skills.fieldSlots.map((id) => (id && canUseSkill(SKILLS2.find((s) => s.id === id), state.cls) ? id : null));
+  }
   persist();
   return { ok: true, refund, cls: state.cls };
 }

@@ -225,6 +225,59 @@
 .sk-slot.empty { border-style: dashed; justify-content: center; }
 .sk-slot.empty .nm { color: #a08a68; }
 
+/* 원정탐험 전용 스킬 슬롯 3칸 */
+.sk-sec-head {
+  display: flex; align-items: center; gap: 6px; margin-top: 2px; padding: 4px 9px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 246, 226, .97), rgba(236, 216, 178, .97));
+  border: 1.5px solid #cda86c; box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
+}
+.sk-sec-head b { font-family: var(--font-title); font-size: 12.5px; color: #4a2b0e; letter-spacing: -.2px; }
+.sk-sec-head .tag { margin-left: auto; }
+.sk-sec-head.fsk {
+  background: linear-gradient(180deg, rgba(242, 240, 255, .97), rgba(208, 203, 242, .97));
+  border-color: #8f86d8;
+}
+.sk-sec-head.fsk b { color: #3b2a7a; }
+.fsk-slots { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.fsk-slot {
+  min-height: 74px; overflow: visible;
+  background: linear-gradient(180deg, rgba(240, 238, 255, .97), rgba(202, 198, 240, .97));
+  border: 2px solid #8f86d8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 2px 6px rgba(40, 30, 90, .22);
+}
+.fsk-slot.sel { box-shadow: 0 0 0 2.5px #ffd166, 0 0 12px rgba(255, 209, 102, .55), 0 2px 6px rgba(40, 30, 90, .22); }
+.fsk-slot.sel::after {
+  content: '장착 대상'; position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+  padding: 1px 5px; border-radius: 6px; white-space: nowrap;
+  font-size: 7.5px; font-weight: 900; color: #4a2602;
+  background: linear-gradient(180deg, #ffe89c, #f0b73c); border: 1px solid #8a5a18;
+}
+.fsk-slot img { width: 32px; height: 32px; object-fit: contain; }
+.fsk-slot .nm { color: #2f2463; }
+.fsk-slot .lv { color: #5f568f; }
+.fsk-slot.empty { border-style: dashed; border-color: #8f86d8; justify-content: center; }
+.fsk-slot.empty .nm { color: #7a72a8; }
+.fsk-badge {
+  position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 8px; font-weight: 900; color: #fff;
+  background: #5b4bb0; border: 1px solid #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+}
+.fsk-target {
+  display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 10px;
+  font-size: 9.5px; font-weight: 800; color: #4a2b0e; line-height: 1.3;
+  background: rgba(255, 246, 226, .92); border: 1.5px dashed #cda86c;
+}
+.fsk-target b { font-weight: 900; }
+.fsk-target.f { background: rgba(236, 232, 255, .95); border-color: #8f86d8; color: #2f2463; }
+.fsk-target .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #d9a94a; box-shadow: 0 0 0 1.5px #8a5a18; }
+.fsk-target.f .dot { background: #7c6cf0; box-shadow: 0 0 0 1.5px #40348e; }
+.sk-grid2 .sk-cell .sk-eq {
+  position: absolute; font-size: 6.5px; font-weight: 900; line-height: 1;
+  padding: 1px 2.5px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, .25);
+}
+.sk-grid2 .sk-cell .sk-eq.n { left: 2px; top: 15px; background: #ffe08a; color: #5a3a10; }
+.sk-grid2 .sk-cell .sk-eq.f { right: 2px; top: 14px; background: #a99cf5; color: #211a55; }
+
 .sk-grid2 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sk-grid2 .sk-cell {
   position: relative; padding: 5px 3px 4px; border-radius: 12px;
