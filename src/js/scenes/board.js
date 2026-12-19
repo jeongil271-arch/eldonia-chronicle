@@ -1,17 +1,17 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261219_1';
-import { sfx } from '../core/audio.js?v=20261219_1';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261219_1';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261219_1';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261219_1';
-import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261219_1';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261219_1';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261219_1';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261219_1';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261219_1';
-import { runBattle } from './battle.js?v=20261219_1';
-import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261219_1';
-import { enemySlots } from '../ui/arena.js?v=20261219_1';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261219_1';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261219_2';
+import { sfx } from '../core/audio.js?v=20261219_2';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261219_2';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261219_2';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261219_2';
+import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261219_2';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261219_2';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261219_2';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261219_2';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261219_2';
+import { runBattle } from './battle.js?v=20261219_2';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261219_2';
+import { enemySlots } from '../ui/arena.js?v=20261219_2';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261219_2';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -566,15 +566,15 @@ async function bossClear() {
     rows: [
       { ico: 'i-pawcoin', name: '골드', amt: `+${nf(rw.gold)}` },
       { ico: 'i-shard', name: '별 조각', amt: `+${nf(rw.shards)}` },
-      ...(wasFirst && stage === 10 ? [{ ico: 'i-check', name: '1부 사천왕의 첫 관문 돌파', amt: '대지 구역 개방 준비' }] : []),
+      ...(wasFirst && stage === 10 ? [{ ico: 'i-check', name: '1부 사천왕의 첫 관문 돌파', amt: '어둠의 던전 개방 준비' }] : []),
     ],
     button: next <= 26 ? '다음 스테이지로' : '로비로',
   });
   if (next > 26) { goLobby(); return; }
-  // 대지 구역 진입 열쇠 체크
+  // 어둠의 던전 진입 열쇠 체크
   if (next === 11 && !hasKey('compass')) {
     const go = await confirmModal({
-      title: '대지 구역은 봉인되어 있어요',
+      title: '어둠의 던전은 봉인되어 있어요',
       ico: 'i-compass',
       body: '11스테이지로 가려면 <b>정령의 나침반</b>이 필요합니다.<br>원정 탭의 <b>붉은 협곡</b>에서 얻을 수 있어요.<br><br>지금 원정으로 이동할까요?',
       ok: '원정으로 가기',

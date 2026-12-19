@@ -84,14 +84,14 @@ export const SKINS = [
   /* ---- 11~20 · 테마 스페셜 ---- */
   {
     id: 'icecrystal', no: 11, name: '빙결 수정', group: 'theme', price: 7200,
-    note: '서리 결정 발판 · 눈보라 배경의 빙결 구역 스킨',
+    note: '서리 결정 발판 · 눈보라 배경의 용의 계곡 스킨',
     board: { base: '#e6f6ff', base2: '#b9dcf2', frame: '#8fc9ec', frame2: '#3f7fae', ink: '#2e5f84' },
     tiles: { sword: '#ffb8c6', chest: '#ffe1a6', anvil: '#a8d4ec', heart: '#b8f0e0', luck: '#c8dcff', start: '#a6e4ff', boss: '#ffe9a0' },
     shape: 'hex', scene: { archetype: 'ice', tint: 'frost', particle: 'snow' }, medallion: 'crystal',
   },
   {
     id: 'lava', no: 12, name: '용암 화염', group: 'theme', price: 7200,
-    note: '검붉은 용암 발판 · 불티가 흩날리는 화염 구역 스킨',
+    note: '검붉은 용암 발판 · 불티가 흩날리는 작열 화산 스킨',
     board: { base: '#3a1a14', base2: '#200c08', frame: '#ff8a3d', frame2: '#8c2a0c', ink: '#ffe0c2' },
     tiles: { sword: '#ff9a6a', chest: '#ffcc6a', anvil: '#b8a89a', heart: '#ffb0a0', luck: '#e8a86a', start: '#ff9a4d', boss: '#ffd15c' },
     shape: 'square', scene: { archetype: 'lava', tint: 'ember', particle: 'ember' }, medallion: 'flame',

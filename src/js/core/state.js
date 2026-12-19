@@ -1,11 +1,11 @@
-import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261219_1';
-import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261219_1';
-import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261219_1';
-import { CLASSES } from '../data/skills2.js?v=20261219_1';
-import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261219_1';
-import { DEFAULT_SKIN } from '../data/skins.js?v=20261219_1';
-import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261219_1';
-import { PART_INFO } from '../data/world.js?v=20261219_1';
+import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261219_2';
+import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261219_2';
+import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261219_2';
+import { CLASSES } from '../data/skills2.js?v=20261219_2';
+import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261219_2';
+import { DEFAULT_SKIN } from '../data/skins.js?v=20261219_2';
+import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261219_2';
+import { PART_INFO } from '../data/world.js?v=20261219_2';
 
 const KEY = 'eldonia-chronicle-save-v1';
 
@@ -56,6 +56,7 @@ const defaultState = () => ({
   mail: { read: [], claimed: [] },
   stats: { runs: 0, wins: 0, minigames: 0, minigameWins: 0, rolls: 0, bosses: 0 },
   settings: { sfx: true, autoBattle: true, reduceMotion: false },
+  testUnlock: false,    // 테스트용 올언락 모드 적용 여부
   ebooks: {},
   createdAt: Date.now(),
 });
@@ -143,7 +144,9 @@ export function spendShards(n) {
 
 export const itemCount = (id) => state.items[id] || 0;
 export function grantItem(id, n = 1) {
-  state.items[id] = Math.min(ITEM_MAX, (state.items[id] || 0) + n);
+  const cur = state.items[id] || 0;
+  /* 일반 플레이는 ITEM_MAX(9) 상한 — 테스트 올언락으로 상한을 넘긴 수량은 깎지 않는다 */
+  state.items[id] = Math.min(Math.max(ITEM_MAX, cur), cur + n);
   persist();
   return state.items[id];
 }

@@ -13,19 +13,19 @@ export const PART_INFO = {
 
 export const ZONES = [
   /* ---------- 1부 · 대륙 5 ---------- */
-  { id: 'intro', part: 1, emoji: '🌿', name: '모험 입문', from: 1, to: 10, theme: 'forest',
+  { id: 'intro', part: 1, emoji: '🌿', name: '햇살 숲길', from: 1, to: 10, theme: 'forest',
     gimmick: 'none', boss: { name: '숲의 대왕', v: 'm-treeking' }, bossStage: 10,
     note: '기본 보드 · 주사위 감각을 익혀요', color: '#7fc86a', key: null },
-  { id: 'earth', part: 1, emoji: '⛰️', name: '대지 구역', from: 11, to: 14, theme: 'canyon',
+  { id: 'earth', part: 1, emoji: '⛰️', name: '어둠의 던전', from: 11, to: 14, theme: 'canyon',
     gimmick: 'armor', boss: { name: '대지천왕', v: 'm-golem' }, bossStage: 14,
     note: '적 방어력 상승 — 관통·고정 피해가 유리', color: '#d8a15a', key: 'compass' },
-  { id: 'wind', part: 1, emoji: '🌪️', name: '바람 구역', from: 15, to: 18, theme: 'sky',
+  { id: 'wind', part: 1, emoji: '🌪️', name: '별빛 탑', from: 15, to: 18, theme: 'sky',
     gimmick: 'tailwind', boss: { name: '바람천왕', v: 'm-wisp' }, bossStage: 18,
     note: '순풍 칸(주사위 2배) · 적 회피율 존재', color: '#7fd3c8', key: null },
-  { id: 'ice', part: 1, emoji: '❄️', name: '빙결 구역', from: 19, to: 22, theme: 'ice',
+  { id: 'ice', part: 1, emoji: '❄️', name: '용의 계곡', from: 19, to: 22, theme: 'ice',
     gimmick: 'chill', boss: { name: '빙결천왕', v: 'm-obknight' }, bossStage: 22,
     note: '한기(스킬 쿨타임 +1턴) · 치명타가 유리', color: '#8fc4e8', key: null },
-  { id: 'fire', part: 1, emoji: '🔥', name: '화염 구역', from: 23, to: 26, theme: 'fire',
+  { id: 'fire', part: 1, emoji: '🔥', name: '작열 화산', from: 23, to: 26, theme: 'fire',
     gimmick: 'burn', boss: { name: '화염천왕', v: 'm-firedragon' }, bossStage: 26,
     note: '화상(매 턴 지속 피해) · 회복·정화가 유리', color: '#ef8a5c', key: null },
 
@@ -189,7 +189,7 @@ export const GIMMICK_INFO = {
 
 /* ---------- 분기 열쇠 3종 ---------- */
 export const KEYS = {
-  compass:   { id: 'compass', name: '정령의 나침반', ico: 'i-compass', stage: 11, desc: '1부 대지 구역 진입 열쇠', color: '#7dd3ff' },
+  compass:   { id: 'compass', name: '정령의 나침반', ico: 'i-compass', stage: 11, desc: '1부 어둠의 던전 진입 열쇠', color: '#7dd3ff' },
   seal:      { id: 'seal', name: '마계 균열 봉인석', ico: 'i-shard', stage: 27, desc: '2부 마계 진입 열쇠', color: '#b48cff' },
   heavenkey: { id: 'heavenkey', name: '신계의 열쇠', ico: 'i-crown', stage: 51, desc: '3부 신계 진입 열쇠', color: '#ffe27a' },
 };

@@ -1,19 +1,20 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261219_1';
-import { sfx } from '../core/audio.js?v=20261219_1';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261219_2';
+import { sfx } from '../core/audio.js?v=20261219_2';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261219_1';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261219_1';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261219_1';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_1';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261219_1';
-import { RANKS } from '../data/expedition.js?v=20261219_1';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261219_1';
-import { playerStats } from '../core/state.js?v=20261219_1';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261219_1';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261219_1';
+} from '../core/state.js?v=20261219_2';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261219_2';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261219_2';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_2';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261219_2';
+import { RANKS } from '../data/expedition.js?v=20261219_2';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261219_2';
+import { playerStats } from '../core/state.js?v=20261219_2';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261219_2';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261219_2';
+import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261219_2';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -110,7 +111,7 @@ export function renderLobby(root, hud, backdrop) {
   /* ---------- 구역 카드 (시안 절단 4장 + 5번화염 조립) ---------- */
   const zoneRow = h('div', { class: 'zone-row' });
   const RIBBON_CSS = ['#67a94a,#3f7d2c', '#7a52b8,#4a2b7d', '#3f7db8,#24507d', '#b8433f,#7d2422', '#c8643c,#7d3a22'];
-  const CARD_LABEL = ['1. 숲의 시작', '2. 어둠의 던전', '3. 별빛 탑', '4. 용의 계곡'];
+  const CARD_LABEL = ['1. 햇살 숲길', '2. 어둠의 던전', '3. 별빛 탑', '4. 용의 계곡', '5. 작열 화산'];
   ZONES.filter((z) => z.part === 1).forEach((z, zi) => {
     const zonesStages = STAGES.filter((st) => st.n >= z.from && st.n <= z.to);
     const done = zonesStages.filter((st) => stageCleared(st.n)).length;
@@ -124,13 +125,13 @@ export function renderLobby(root, hud, backdrop) {
         <img class="zc-art" src="${UIA}zone_card_${zi + 1}.webp" alt="" draggable="false">
         ${ribbonHTML}
         ${locked ? `<span class="lock-ico">${icon('i-lock')}</span><span class="locked-tip">${z.from}에서 개방</span>` : ''}
-        <span class="z-prog"><b>★</b>${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
+        <span class="z-prog">${icon('i-arena', 'z-ico')}${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
     } else {
       card.innerHTML = `
         <img class="zc-art flat" src="${LOBBY_UI.cardFire}" alt="" draggable="false">
         ${ribbonHTML}
         ${locked ? `<span class="lock-ico">${icon('i-lock')}</span><span class="locked-tip">${z.from}에서 개방</span>` : ''}
-        <span class="z-prog"><b>★</b>${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
+        <span class="z-prog">${icon('i-arena', 'z-ico')}${locked ? `${z.from}~${z.to}` : `${done}/${zonesStages.length}`}</span>`;
     }
     card.addEventListener('click', () => {
       if (locked) { toast(`${z.from}스테이지에 진입하면 열려요`); return; }
@@ -551,12 +552,37 @@ export function openSettings() {
       return row;
     })(),
     (() => {
+      const on = isTestUnlocked();
+      const row = h('div', { class: 'setting-row' });
+      row.innerHTML = `<div class="meta">🧪 테스트 올언락<small>${on
+        ? '현재 올언락 켜짐 · 골드 9,999,999 · 별 조각 99,999'
+        : '골드·신수 14종·장비 315종·스킬 120종·스킨 20종·74스테이지·열쇠·장식 10종 전부 개방'}</small></div>`;
+      const b = h('button', { class: 'btn xs gold-btn', text: '🧪 테스트 올언락 켜기' });
+      b.addEventListener('click', () => {
+        applyTestUnlock();
+        sfx.win();
+        toast('🧪 <b>테스트 올언락</b> 적용! 모든 기능이 열렸어요');
+        document.querySelectorAll('.modal-wrap').forEach((m) => m.remove());
+        window.__refreshHud && window.__refreshHud();
+      });
+      row.append(b);
+      return row;
+    })(),
+    (() => {
       const row = h('div', { class: 'setting-row', style: 'border-bottom:0' });
-      row.innerHTML = `<div class="meta">처음부터<small>저장된 진행을 지우고 새로 시작합니다</small></div>`;
-      const b = h('button', { class: 'btn xs danger', text: '초기화' });
+      row.innerHTML = `<div class="meta">일반 세이브로 초기화<small>올언락·진행을 모두 지우고 일반 초기 상태로 돌아갑니다</small></div>`;
+      const b = h('button', { class: 'btn xs danger', text: '일반 세이브로 초기화' });
       b.addEventListener('click', async () => {
-        const ok = await confirmModal({ title: '정말 초기화할까요?', ico: 'i-lock', body: '모든 진행·재화·보유 신수가 사라집니다.', ok: '초기화', danger: true });
-        if (ok) { window.__resetGame && window.__resetGame(); }
+        const ok = await confirmModal({
+          title: '일반 세이브로 초기화할까요?', ico: 'i-lock',
+          body: '테스트 올언락과 모든 진행·재화·보유 신수가 사라지고,<br>처음 시작 상태(골드 3,200 · 별 조각 140 · 만두냥·구름멍)로 돌아갑니다.',
+          ok: '초기화', cancel: '취소', danger: true,
+        });
+        if (ok) {
+          document.querySelectorAll('.modal-wrap').forEach((m) => m.remove());
+          window.__resetGame && window.__resetGame();
+          toast('일반 세이브로 초기화했어요');
+        }
       });
       row.append(b);
       return row;

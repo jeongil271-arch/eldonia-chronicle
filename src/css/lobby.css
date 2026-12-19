@@ -232,6 +232,10 @@
   color: #fff;
   text-shadow: 0 1px 2px #000;
 }
+.zone-card .z-prog .z-ico {
+  width: 13px; height: 13px; flex: 0 0 auto;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6));
+}
 .zone-card .z-prog b { color: #ffd45e; font-size: 11px; text-shadow: 0 1px 2px #59340a; }
 .zone-card.locked .zc-art { filter: grayscale(.65) brightness(.8); }
 .zone-card .lock-ico {
@@ -261,18 +265,19 @@
 .cta-main img { width: 100%; height: 100%; object-fit: contain; }
 .cta-main:active { transform: translateY(2px) scale(.99); filter: drop-shadow(0 2px 4px rgba(40, 18, 0, .5)) brightness(1.03); }
 .cta-side {
-  width: 48px; height: 52px;
-  border-radius: 15px;
+  width: 56px; height: 66px;
+  border-radius: 17px;
   background: linear-gradient(180deg, #fff6df, #e8cfa0);
   border: 2.5px solid #b78338;
   box-shadow: inset 0 2px 0 #fff, 0 5px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
   display: grid; place-items: center; color: #6a4318;
 }
-.cta-side .ico { width: 26px; height: 26px; }
+.cta-side .ico { width: 28px; height: 28px; }
 
 @media (max-height: 720px) {
   .zone-card { height: 128px; flex-basis: 78px; }
   .cta-main { height: 56px; }
+  .cta-side { height: 56px; }
   .hero-char { width: min(52vw, 190px); }
   .np-wrap { width: 184px; height: 64px; }
 }
@@ -513,10 +518,12 @@
 }
 
 /* ---------------- 메인 CTA (시안 버튼 이미지 1장만 — CSS 버튼 겹침 제거) ---------------- */
-.cta-wrap { display: flex; gap: 7px; align-items: stretch; }
+/* 두 버튼은 항상 같은 높이·세로 중앙 정렬 (align-items: center) */
+.cta-wrap { display: flex; gap: 7px; align-items: center; padding: 4px 10px 8px; }
 .cta-main {
   flex: 1;
-  min-height: 60px;
+  height: 66px;
+  min-height: 0;
   background: none;
   border: 0;
   box-shadow: none;
@@ -530,7 +537,8 @@
 }
 .cta-main:active { transform: translateY(2px) scale(.995); filter: drop-shadow(0 3px 6px rgba(40, 18, 0, .4)) brightness(1.03); }
 .cta-side {
-  width: 56px; border-radius: 18px;
+  width: 56px; height: 66px;
+  border-radius: 18px;
   background: linear-gradient(180deg, #fff6df, #e8cfa0);
   border: 2.5px solid #b78338;
   box-shadow: inset 0 2px 0 #fff, 0 5px 0 -1px #a97e42, 0 8px 16px rgba(0, 0, 0, .34);
@@ -544,6 +552,7 @@
   .rail-btn img { width: 26px; height: 26px; }
   .hero-arrow { bottom: 96px; width: 36px; height: 46px; }
   .hero-char { width: min(52vw, 190px); }
+  .cta-main, .cta-side { height: 56px; }
 }
 
 /* 캐릭터 선택 시트 */

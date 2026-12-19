@@ -1,15 +1,17 @@
-import { $, $$, h, icon, sleep } from './core/util.js?v=20261219_1';
-import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261219_1';
-import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261219_1';
-import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261219_1';
-import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261219_1';
-import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261219_1';
-import { renderWorld2 } from './scenes/world2.js?v=20261219_1';
-import { renderArena2 } from './scenes/arena2.js?v=20261219_1';
-import { renderRoom2 } from './scenes/room2.js?v=20261219_1';
-import { MG_INFO, playMinigame } from './minigames/index.js?v=20261219_1';
-import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261219_1';
-import { LOBBY_UI } from './art.js?v=20261219_1';
+import { $, $$, h, icon, sleep } from './core/util.js?v=20261219_2';
+import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261219_2';
+import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261219_2';
+import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261219_2';
+import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261219_2';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261219_2';
+import { renderWorld2 } from './scenes/world2.js?v=20261219_2';
+import { renderArena2 } from './scenes/arena2.js?v=20261219_2';
+import { renderRoom2 } from './scenes/room2.js?v=20261219_2';
+import { MG_INFO, playMinigame } from './minigames/index.js?v=20261219_2';
+import { toast } from './core/ui.js?v=20261219_2';
+import { applyTestUnlock } from './core/unlock.js?v=20261219_2';
+import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261219_2';
+import { LOBBY_UI } from './art.js?v=20261219_2';
 
 const TABS = [
   { id: 'lobby', label: '로비' },
@@ -93,6 +95,14 @@ window.__applySettings = () => {
 };
 window.__resetGame = () => {
   resetState();
+  /* ?unlock=1 로 들어온 상태에서 초기화해도 새로고침 시 올언락이 다시 켜지지 않게 주소에서 제거 */
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has('unlock')) {
+      u.searchParams.delete('unlock');
+      history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+    }
+  } catch { /* ignore */ }
   navigate('lobby');
 };
 window.__MG_INFO = MG_INFO;
@@ -111,10 +121,15 @@ window.__playMinigame = playMinigame;
 
 function boot() {
   load();
+  const q = new URLSearchParams(location.search);
+  const unlockParam = q.get('unlock');
+  const unlockByUrl = unlockParam === '1' || unlockParam === 'true';
+  if (unlockByUrl) applyTestUnlock();
   initAudio();
   setSfx(state.settings.sfx);
   buildNav();
   navigate('lobby');
+  if (unlockByUrl) setTimeout(() => toast('🧪 <b>테스트 올언락</b> 모드로 접속했어요 · 설정에서 일반 세이브로 초기화할 수 있어요'), 500);
   document.addEventListener('pointerdown', () => { initAudio(); resumeAudio(); }, { once: true });
   // 첫 방문 안내
   if (!state.mail.read.length) {
