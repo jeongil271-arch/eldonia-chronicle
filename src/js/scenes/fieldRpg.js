@@ -467,8 +467,10 @@ export function startFieldRpg(region) {
 
   /* ---- 초기 몬스터 ---- */
   const pool = FIELD_POOL[theme] || FIELD_POOL.forest;
+  /* 첫 화면(시안 구도)에 몬스터가 보이도록 가까운 스폰 지점부터 배치 */
+  const nearPts = [...S.spawnPoints].sort((a, b) => Math.hypot(a.x - S.player.x, a.y - S.player.y) - Math.hypot(b.x - S.player.x, b.y - S.player.y));
   for (let i = 0; i < 10; i++) {
-    const sp = S.spawnPoints[(i * 3 + 2) % S.spawnPoints.length];
+    const sp = i < 6 ? nearPts[i % Math.max(1, Math.min(6, nearPts.length))] : S.spawnPoints[(i * 3 + 2) % S.spawnPoints.length];
     spawnMonster(pool[i % pool.length], sp.x + (Math.random() - 0.5) * 40, sp.y + (Math.random() - 0.5) * 40, false);
   }
   /* ---- 앰비언트 파티클 ---- */
@@ -556,6 +558,13 @@ function buildWorld() {
   /* 길 중심선 샘플 */
   const pp = pathPoints();
   S_.pathPts = pp;
+  /* 시작 지점 — 길 위 2/3 지점(개울·나무다리가 화면에 함께 보이는 곳) */
+  {
+    const si = Math.floor(pp.length * 0.67);
+    S_.spawnTile = { x: Math.floor(pp[si][0] / TILE), y: Math.floor(pp[si][1] / TILE) };
+    S_.player.x = (S_.spawnTile.x + 0.5) * TILE;
+    S_.player.y = (S_.spawnTile.y + 0.5) * TILE;
+  }
   const distToPath = (x, y) => {
     let best = 1e9, bi = 0;
     for (let i = 0; i < pp.length; i += 2) {
@@ -616,10 +625,8 @@ function buildWorld() {
     }
   }
 
-  /* 4) 시작 지점 — 길 위 좌하단 */
+  /* 4) 시작 지점 타일이 물이면 길로 보정 */
   const spTile = S_.spawnTile;
-  S_.player.x = (spTile.x + 0.5) * TILE;
-  S_.player.y = (spTile.y + 0.5) * TILE;
   if (getTile(spTile.x, spTile.y) === 2) setTile(spTile.x, spTile.y, 1);
 
   /* 5) 도달 가능 영역 BFS */
@@ -682,7 +689,7 @@ function buildWorld() {
   }
 
   /* 7) 보물상자 3개 — 길가 풀밭 */
-  const chestT = [0.18, 0.5, 0.8];
+  const chestT = [0.22, 0.64, 0.72];
   for (const f of chestT) {
     const pi = Math.floor(f * (pp.length - 4)) + 2;
     const [px, py] = pp[pi];
