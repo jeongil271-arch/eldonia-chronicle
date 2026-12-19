@@ -162,6 +162,12 @@ export const LOBBY_UI = {
   bg: `${UIA}bg_lobby.webp`,              /* v6: 시안 배경에서 좌우 화살표를 제거한 배경 */
   pillGold: `${UIA}pill_gold.webp`,
   pillStar: `${UIA}pill_star.webp`,
+  /* v9: 알약·이름표를 깨끗한 CSS 박스로 새로 그리며 쓰는 선명한 아이콘 (기존 절단 에셋에서 아이콘만 오림) */
+  icoGold: `${UIA}hud_ico_gold.webp`,
+  icoStar: `${UIA}hud_ico_star.webp`,
+  npPaw: `${UIA}np_ico_paw.webp`,
+  npSword: `${UIA}np_ico_sword.webp`,
+  npShield: `${UIA}np_ico_shield.webp`,
   gear: `${UIA}btn_gear.webp`,
   profile: `${UIA}profile_card_v6.webp`,  /* v6: 모서리 정리본 */
   attend: `${UIA}quick_attend.webp`,

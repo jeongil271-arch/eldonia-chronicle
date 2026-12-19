@@ -1,20 +1,20 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261219_3';
-import { sfx } from '../core/audio.js?v=20261219_3';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261219_4';
+import { sfx } from '../core/audio.js?v=20261219_4';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261219_3';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261219_3';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261219_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_3';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261219_3';
-import { RANKS } from '../data/expedition.js?v=20261219_3';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261219_3';
-import { playerStats } from '../core/state.js?v=20261219_3';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261219_3';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261219_3';
-import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261219_3';
+} from '../core/state.js?v=20261219_4';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261219_4';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261219_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_4';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261219_4';
+import { RANKS } from '../data/expedition.js?v=20261219_4';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261219_4';
+import { playerStats } from '../core/state.js?v=20261219_4';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261219_4';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261219_4';
+import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261219_4';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -45,8 +45,8 @@ export function renderLobby(root, hud, backdrop) {
   hud.innerHTML = '';
   const top = h('div', { class: 'lob-top' });
   top.innerHTML = `
-    <button class="lob-pill" id="goldPill" aria-label="골드"><img src="${LOBBY_UI.pillGold}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b></button>
-    <button class="lob-pill" id="shardPill" aria-label="별 조각"><img src="${LOBBY_UI.pillStar}" alt="" draggable="false"><b class="pill-val">${nf(state.shards)}</b></button>
+    <button class="lob-pill pill-gold" id="goldPill" aria-label="골드"><img class="pill-ico" src="${LOBBY_UI.icoGold}" alt="" draggable="false"><b class="pill-val">${nf(state.gold)}</b><i class="pill-plus" aria-hidden="true"></i></button>
+    <button class="lob-pill pill-star" id="shardPill" aria-label="별 조각"><img class="pill-ico" src="${LOBBY_UI.icoStar}" alt="" draggable="false"><b class="pill-val">${nf(state.shards)}</b><i class="pill-plus" aria-hidden="true"></i></button>
     <span class="hud-spacer"></span>
     <button class="lob-gear" id="settingBtn" aria-label="설정"><img src="${LOBBY_UI.gear}" alt="" draggable="false"></button>
   `;
@@ -88,17 +88,19 @@ export function renderLobby(root, hud, backdrop) {
     <div class="hero-glow"></div>
     <img class="hero-char" src="${charImg(state.char)}" alt="${ch.name}">
     <div class="np-wrap">
-      <img class="np-frame" src="${LOBBY_UI.nameplate}" alt="" draggable="false">
-      <span class="np-over">
-        <span class="np-row1">
+      <div class="np-plate">
+        <div class="np-top">
+          <img class="np-ico np-ico-paw" src="${LOBBY_UI.npPaw}" alt="" draggable="false">
           <b class="np-name">${ch.name}</b>
           <span class="np-stars">${Array.from({ length: 6 }, (_, i) => `<span class="st ${i < tier.stars ? '' : 'off'}">★</span>`).join('')}</span>
-        </span>
-        <span class="np-row2">
-          <b class="np-num">${nf(stats.atk)}</b>
-          <b class="np-num">${nf(stats.hp)}</b>
-        </span>
-      </span>
+        </div>
+        <div class="np-bot">
+          <img class="np-ico np-ico-sword" src="${LOBBY_UI.npSword}" alt="" draggable="false">
+          <b class="np-num np-atk">${nf(stats.atk)}</b>
+          <img class="np-ico np-ico-shield" src="${LOBBY_UI.npShield}" alt="" draggable="false">
+          <b class="np-num np-def">${nf(stats.hp)}</b>
+        </div>
+      </div>
     </div>
     <div class="action-rail">
       <button class="rail-btn" data-rail="gacha" aria-label="뽑기"><img src="${MEDAL.dice}" alt=""></button>

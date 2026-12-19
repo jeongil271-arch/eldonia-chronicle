@@ -15,23 +15,58 @@
   height: 40px;
   margin: 2px 4px 0;
 }
-/* v8: 알약은 에셋 원본 비율 그대로(높이 40px → 골드 135px · 별 조각 142px) 넓혀, 큰 숫자도 왼쪽 아이콘과 오른쪽 + 사이에 수납 */
+/* v9: 인페인팅 흔적이 남아 있던 알약 그림(pill_gold/pill_star)을 쓰지 않고,
+   깨끗한 CSS 둥근 갈색 알약 + 선명한 아이콘(골드 발바닥/무지개 별) + 흰 숫자 + 갈색 원형 + 로 그린다 */
 .lob-pill {
   position: relative;
   height: 40px;
   flex: 0 0 auto;
   display: inline-flex; align-items: center;
-  filter: drop-shadow(0 3px 5px rgba(30, 16, 0, .35));
+  padding: 0 4px 0 1px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5b3d24 0%, #4b3019 46%, #3d2716 100%);
+  border: 2px solid #c59a52;
+  box-shadow: 0 0 0 1px rgba(70, 40, 12, .9), inset 0 2px 0 rgba(255, 226, 170, .3), inset 0 -3px 4px rgba(0, 0, 0, .45), 0 3px 6px rgba(30, 16, 0, .42);
+  overflow: hidden;
 }
-.lob-pill img { display: block; height: 100%; width: auto; }
+.lob-pill.pill-gold { width: 138px; }
+.lob-pill.pill-star { width: 142px; }
+.lob-pill .pill-ico {
+  flex: 0 0 auto; display: block;
+  width: 34px; height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .45));
+}
 .lob-pill .pill-val {
-  position: absolute; left: 24.5%; right: 20.5%; top: 12%; bottom: 10%;
-  display: grid; place-items: center;
+  flex: 1 1 auto; min-width: 0;
+  display: block;
+  text-align: center;
   font-size: 14px; font-weight: 400; line-height: 1;
   white-space: nowrap;
   color: #fff;
   text-shadow: 0 2px 0 rgba(56, 28, 4, .9), 0 0 4px rgba(0, 0, 0, .35);
 }
+.lob-pill .pill-plus {
+  position: relative;
+  flex: 0 0 auto;
+  width: 24px; height: 24px;
+  box-sizing: border-box;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #8a6238, #6a4622 60%, #4c3015);
+  border: 1.5px solid #d9b06a;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, .55), 0 1px 2px rgba(0, 0, 0, .45);
+}
+.lob-pill .pill-plus::before,
+.lob-pill .pill-plus::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff1d0; border-radius: 1px;
+  box-shadow: 0 1px 0 rgba(60, 30, 4, .8);
+}
+.lob-pill .pill-plus::before { width: 12px; height: 3px; }
+.lob-pill .pill-plus::after { width: 3px; height: 12px; }
 .lob-gear { width: 38px; height: 38px; display: block; filter: drop-shadow(0 3px 5px rgba(30, 16, 0, .35)); }
 .lob-gear img { width: 100%; height: 100%; object-fit: contain; }
 
@@ -131,7 +166,8 @@
   50% { transform: translateY(-6px) scale(1.015); }
 }
 
-/* 이름판 (v6: 플레이트만 오린 자산 — 발 아래 정중앙 · 6성까지 프레임 안쪽) */
+/* 이름판 (v9: 인페인팅 얼룩이 남은 nameplate_v6.webp 대신 깨끗한 CSS 2단 명판 —
+   위 크림색 / 아래 브라운 / 바깥 우드·골드 테두리 · 발 아래 정중앙 · 6성) */
 .np-wrap {
   position: absolute; left: 50%; bottom: 4px;
   transform: translateX(-50%);
@@ -139,34 +175,50 @@
   width: 200px; height: 69.5px;
   filter: drop-shadow(0 5px 9px rgba(30, 16, 0, .45));
 }
-.np-wrap .np-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
-.np-wrap .np-over { position: absolute; inset: 0; }
-.np-wrap .np-row1 {
-  position: absolute; left: 18.2%; right: 4.2%; top: 6.5%; bottom: 49.5%;
-  display: flex; align-items: center; justify-content: space-between; gap: 3px;
+.np-wrap .np-plate {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 15px;
+  border: 2px solid #c08a3e;
+  box-shadow: 0 0 0 1px rgba(92, 56, 16, .9), inset 0 1px 0 rgba(255, 255, 255, .65);
+  overflow: hidden;
 }
+.np-wrap .np-top {
+  flex: 1 1 50%; min-height: 0;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 7px 0 6px;
+  background: linear-gradient(180deg, #fbf0d8 0%, #f5e2bd 55%, #ead2a6 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .8);
+  border-bottom: 1.5px solid #a97a3e;
+}
+.np-wrap .np-bot {
+  flex: 1 1 50%; min-height: 0;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 10px 0 7px;
+  background: linear-gradient(180deg, #5a3d24 0%, #4c3119 55%, #3e2816 100%);
+  box-shadow: inset 0 1px 0 rgba(190, 140, 80, .55), inset 0 -2px 3px rgba(0, 0, 0, .4);
+}
+.np-wrap .np-ico { flex: 0 0 auto; display: block; object-fit: contain; }
+.np-wrap .np-top .np-ico { width: 20px; height: 20px; filter: drop-shadow(0 1px 1px rgba(80, 44, 10, .35)); }
+.np-wrap .np-bot .np-ico { width: 18px; height: 18px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
 .np-wrap .np-name {
+  flex: 1 1 auto;
   font-family: 'Jua', var(--font-title);
   font-size: 13.5px; color: #4a2c10; font-weight: 400; letter-spacing: -.3px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.np-wrap .np-stars { display: flex; gap: 0; flex: 0 0 auto; }
+.np-wrap .np-stars { display: flex; gap: 0; flex: 0 0 auto; margin-left: auto; }
 .np-wrap .st { font-size: 11px; color: #f2a71c; text-shadow: 0 1px 0 #a86a00; line-height: 1; }
-.np-wrap .st.off { color: #c9b48e; text-shadow: none; }
-.np-wrap .np-row2 {
-  position: absolute; left: 7%; right: 7%; top: 52%; bottom: 6%;
-  display: flex; align-items: center; justify-content: space-between;
-}
+.np-wrap .st.off { color: #c2b08d; text-shadow: none; }
 .np-wrap .np-num {
-  flex: 1 1 0; text-align: center;
+  flex: 1 1 0; min-width: 0; text-align: center;
   font-family: 'Jua', var(--font-title);
-  font-size: 14px; font-weight: 400;
+  font-size: 14px; font-weight: 400; letter-spacing: -.3px;
   color: #ffd45e;
   text-shadow: 0 2px 0 rgba(40, 18, 2, .95), 0 0 4px rgba(0, 0, 0, .4);
   white-space: nowrap;
 }
-/* v8: 이름표 방어력 숫자가 방패 아이콘 오른쪽 테두리에 닿지 않게 오른쪽으로 살짝 띄움 */
-.np-wrap .np-num + .np-num { padding-left: 44px; }
 
 /* 오른쪽 액션 레일 (뽑기·강화·합성 — 금화 버튼) */
 .action-rail {
@@ -256,18 +308,19 @@
 }
 
 /* ---------- 모험 출발 ---------- */
+/* v9: 버튼 그림 좌우의 빈 여백을 없애고 두 버튼을 한 덩어리로 가운데 정렬 (보드 스킨을 모험 출발 바로 옆으로) */
 .cta-wrap {
   flex: 0 0 auto;
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
   padding: 4px 10px 8px;
 }
 .cta-main {
-  flex: 1;
+  flex: 0 0 auto;
   height: 66px;
   display: block;
   filter: drop-shadow(0 6px 10px rgba(40, 18, 0, .5));
 }
-.cta-main img { width: 100%; height: 100%; object-fit: contain; }
+.cta-main img { display: block; height: 100%; width: auto; object-fit: contain; }
 .cta-main:active { transform: translateY(2px) scale(.99); filter: drop-shadow(0 2px 4px rgba(40, 18, 0, .5)) brightness(1.03); }
 /* v8: 보드 스킨 버튼은 모험 출발(66px)보다 아담하게 52×48 · 책 아이콘 둘레 여백만 */
 .cta-side {
@@ -525,10 +578,10 @@
 }
 
 /* ---------------- 메인 CTA (시안 버튼 이미지 1장만 — CSS 버튼 겹침 제거) ---------------- */
-/* 두 버튼은 항상 같은 높이·세로 중앙 정렬 (align-items: center) */
-.cta-wrap { display: flex; gap: 7px; align-items: center; padding: 4px 10px 8px; }
+/* 두 버튼은 세로 중앙 정렬(align-items: center) · v9: 가운데 정렬 + gap 10px로 한 덩어리 */
+.cta-wrap { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 4px 10px 8px; }
 .cta-main {
-  flex: 1;
+  flex: 0 0 auto;
   height: 66px;
   min-height: 0;
   background: none;

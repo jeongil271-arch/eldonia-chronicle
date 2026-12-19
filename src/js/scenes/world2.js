@@ -1,19 +1,19 @@
 /* =========================================================
    원정 (13지역) + 월드맵 (1~3부 74스테이지)
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261219_3';
-import { sfx } from '../core/audio.js?v=20261219_3';
-import { state, persist, addGold, addShards, grantItem, hasKey, grantKey, spendShards } from '../core/state.js?v=20261219_3';
-import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261219_3';
-import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261219_3';
-import { ITEMS } from '../data/items.js?v=20261219_3';
-import { SKILLS2 } from '../data/skills2.js?v=20261219_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_3';
-import { sceneMarkup } from '../art.js?v=20261219_3';
-import { toast, openModal, rewardCard } from '../core/ui.js?v=20261219_3';
-import { applyScene } from './board.js?v=20261219_3';
-import { openSettings } from './lobby.js?v=20261219_3';
-import { charImg } from '../data/chars.js?v=20261219_3';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261219_4';
+import { sfx } from '../core/audio.js?v=20261219_4';
+import { state, persist, addGold, addShards, grantItem, hasKey, grantKey, spendShards } from '../core/state.js?v=20261219_4';
+import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261219_4';
+import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261219_4';
+import { ITEMS } from '../data/items.js?v=20261219_4';
+import { SKILLS2 } from '../data/skills2.js?v=20261219_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_4';
+import { sceneMarkup } from '../art.js?v=20261219_4';
+import { toast, openModal, rewardCard } from '../core/ui.js?v=20261219_4';
+import { applyScene } from './board.js?v=20261219_4';
+import { openSettings } from './lobby.js?v=20261219_4';
+import { charImg } from '../data/chars.js?v=20261219_4';
 
 let view = 'map';       // map | region
 
