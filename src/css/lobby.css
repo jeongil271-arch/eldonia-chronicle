@@ -46,17 +46,17 @@
 }
 .prof-card .prof-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
 .prof-card .prof-ava {
-  position: absolute; left: 1.8%; top: 4.5%;
-  width: 31.5%; height: 91%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 32%, #fffdf4, #f6e3ba 70%, #e3cc88);
-  display: grid; place-items: end center;
+  position: absolute; left: 7.6%; top: 18.2%;
+  width: 28.3%; height: 68%;
+  border-radius: 15px;
+  background: radial-gradient(circle at 50% 30%, #fff9e2, #f8e2a8 68%, #ecc973);
   overflow: hidden;
   z-index: 1;
+  display: block;
 }
-.prof-card .prof-ava img { width: 100%; height: 100%; object-fit: contain; }
+.prof-card .prof-ava img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; display: block; }
 .prof-card .prof-over {
-  position: absolute; left: 34%; right: 3%; top: 12%; bottom: 10%;
+  position: absolute; left: 40.5%; right: 3%; top: 12%; bottom: 10%;
   display: flex; flex-direction: column; justify-content: center; gap: 2px;
   text-align: left;
 }
@@ -128,41 +128,39 @@
   50% { transform: translateY(-6px) scale(1.015); }
 }
 
-/* 배경에 그려진 화살표 위 핫스팟 */
-.hero-hotspot {
-  position: absolute; z-index: 6;
-  width: 48px; height: 60px;
-  background: transparent;
-  border: 0;
-}
-.hero-hotspot:active { background: rgba(255, 246, 210, .18); border-radius: 12px; }
-
-/* 이름판 (시안 절단 프레임 + 동적 글씨) */
+/* 이름판 (v6: 플레이트만 오린 자산 — 발 아래 정중앙 · 6성까지 프레임 안쪽) */
 .np-wrap {
-  position: absolute; left: 50%; bottom: 6px;
+  position: absolute; left: 50%; bottom: 4px;
   transform: translateX(-50%);
   z-index: 4;
-  width: 218px; height: 66px;
+  width: 200px; height: 69.5px;
   filter: drop-shadow(0 5px 9px rgba(30, 16, 0, .45));
 }
-.np-wrap .np-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.np-wrap .np-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .np-wrap .np-over { position: absolute; inset: 0; }
 .np-wrap .np-row1 {
-  position: absolute; left: 14%; right: 8%; top: 10%; height: 44%;
-  display: flex; align-items: center; justify-content: center; gap: 7px;
+  position: absolute; left: 18.2%; right: 4.2%; top: 6.5%; bottom: 49.5%;
+  display: flex; align-items: center; justify-content: space-between; gap: 3px;
 }
-.np-wrap .np-name { font-size: 16px; color: #4a2c10; font-weight: 400; white-space: nowrap; }
-.np-wrap .np-stars { display: flex; gap: 0; }
-.np-wrap .st { font-size: 12px; color: #f2a71c; text-shadow: 0 1px 0 #a86a00; line-height: 1; }
-.np-wrap .st.off { color: #b09268; text-shadow: none; }
+.np-wrap .np-name {
+  font-family: 'Jua', var(--font-title);
+  font-size: 13.5px; color: #4a2c10; font-weight: 400; letter-spacing: -.3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.np-wrap .np-stars { display: flex; gap: 0; flex: 0 0 auto; }
+.np-wrap .st { font-size: 11px; color: #f2a71c; text-shadow: 0 1px 0 #a86a00; line-height: 1; }
+.np-wrap .st.off { color: #c9b48e; text-shadow: none; }
 .np-wrap .np-row2 {
-  position: absolute; left: 12%; right: 10%; bottom: 6%; height: 40%;
-  display: flex; align-items: center; justify-content: space-around;
+  position: absolute; left: 7%; right: 7%; top: 52%; bottom: 6%;
+  display: flex; align-items: center; justify-content: space-between;
 }
 .np-wrap .np-num {
-  font-size: 15px; font-weight: 400;
+  flex: 1 1 0; text-align: center;
+  font-family: 'Jua', var(--font-title);
+  font-size: 14px; font-weight: 400;
   color: #ffd45e;
   text-shadow: 0 2px 0 rgba(40, 18, 2, .95), 0 0 4px rgba(0, 0, 0, .4);
+  white-space: nowrap;
 }
 
 /* 오른쪽 액션 레일 (뽑기·강화·합성 — 금화 버튼) */
@@ -276,7 +274,7 @@
   .zone-card { height: 128px; flex-basis: 78px; }
   .cta-main { height: 56px; }
   .hero-char { width: min(52vw, 190px); }
-  .np-wrap { width: 196px; height: 60px; }
+  .np-wrap { width: 184px; height: 64px; }
 }
 /* ---------------- 로비 · 풀스크린 오픈 구도 ---------------- */
 .lobby {

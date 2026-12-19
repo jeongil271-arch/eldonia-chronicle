@@ -1,16 +1,17 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261218_5';
-import { sfx } from '../core/audio.js?v=20261218_5';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261218_5';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261218_5';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261218_5';
-import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261218_5';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261218_5';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261218_5';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_5';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261218_5';
-import { runBattle } from './battle.js?v=20261218_5';
-import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer } from '../art.js?v=20261218_5';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261218_5';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261219_1';
+import { sfx } from '../core/audio.js?v=20261219_1';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261219_1';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261219_1';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261219_1';
+import { CHARS, CHAR_BY_ID, charImg } from '../data/chars.js?v=20261219_1';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261219_1';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261219_1';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261219_1';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261219_1';
+import { runBattle } from './battle.js?v=20261219_1';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261219_1';
+import { enemySlots } from '../ui/arena.js?v=20261219_1';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261219_1';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -239,11 +240,13 @@ function encounterOf(stage, r = run) {
   return { units: minions, boss: false, lv: st.recLevel };
 }
 
-/* 무대에 서는 개체 하나 — 마릿수가 많을수록 이름·HP는 미니 표시로 줄어든다 */
-function unitMarkup(u, i, count, lv) {
+/* 무대에 서는 개체 하나 — 마릿수가 많을수록 이름·HP는 미니 표시로 줄어든다.
+   자리(slot)에 따라 앞줄·뒷줄 위치와 크기가 잡히고, 시선이 반대인 그림은 좌우 반전한다. */
+function unitMarkup(u, i, count, lv, slot) {
   const named = count <= 2;
-  return `<div class="fighter enemy${u.boss ? ' boss' : ''}" data-i="${i}">
-    <div class="sprite ${u.boss ? 'boss' : ''}">${u.boss ? `<span class="crown-badge">${icon('i-crown')}</span>` : ''}<img src="${monArt(u.art)}" alt=""></div>
+  const flip = monFacingClass(u.art);
+  return `<div class="fighter enemy${u.boss ? ' boss' : ''}" data-i="${i}" data-slot="${slot}">
+    <div class="sprite ${u.boss ? 'boss' : ''}">${u.boss ? `<span class="crown-badge">${icon('i-crown')}</span>` : ''}<img class="${flip}" src="${monArt(u.art)}" alt=""></div>
     ${named ? `<div class="nm">${u.name}</div>` : ''}
     <div class="hp-bar"><i style="width:100%"></i>${named ? `<div class="hp-txt">${u.boss ? 'BOSS' : `Lv.${lv}`}</div>` : ''}</div>
   </div>`;
@@ -255,19 +258,20 @@ function arenaIdle(stage, forced) {
   const enc = encounterOf(st.n);
   const name = CHAR_BY_ID[state.char]?.name || '용사';
   const stats = playerStats();
-  const units = (forced && forced.length ? forced : enc.units.length ? enc.units : [{ art: 'm-slime', name: '슬라임', boss: false }]);
+  const units = (forced && forced.length ? forced : enc.units.length ? enc.units : [{ art: 'm-slime', name: '슬라임', boss: false }]).slice(0, 4);
   const count = Math.min(4, units.length);
   const named = units.length <= 2;
   const label = named ? '' : `<div class="enemy-group-label">${units[0].name} 외 ${units.length - 1}마리</div>`;
   const hasBoss = units.some((u) => u.boss);
+  const slots = enemySlots(units);
   return `<div class="stage-floor"></div>
   <div class="arena-fighters idle n${count}${hasBoss ? ' boss-in' : ''}">
     <div class="fighter hero">
-      <div class="sprite"><img src="${charImg(state.char)}" alt=""></div>
+      <div class="sprite"><img class="${heroFacingClass(state.char)}" src="${charImg(state.char)}" alt=""></div>
       <div class="nm">${name}</div>
       <div class="hp-bar"><i style="width:100%"></i><div class="hp-txt">${Math.round(stats.hp)} / ${Math.round(stats.hp)}</div></div>
     </div>
-    <div class="enemy-group${hasBoss ? ' has-boss' : ''}">${units.map((u, i) => unitMarkup(u, i, units.length, st.recLevel)).join('')}</div>
+    <div class="enemy-group${hasBoss ? ' has-boss' : ''}">${units.map((u, i) => unitMarkup(u, i, units.length, st.recLevel, slots[i])).join('')}</div>
     ${label}
   </div>`;
 }

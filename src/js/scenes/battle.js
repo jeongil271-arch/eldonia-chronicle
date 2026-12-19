@@ -1,12 +1,13 @@
-import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261218_5';
-import { sfx } from '../core/audio.js?v=20261218_5';
-import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261218_5';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261218_5';
-import { monName } from '../data/stages.js?v=20261218_5';
-import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261218_5';
-import { playMinigame } from '../minigames/index.js?v=20261218_5';
-import { toast } from '../core/ui.js?v=20261218_5';
-import { monArt } from '../art.js?v=20261218_5';
+import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261219_1';
+import { sfx } from '../core/audio.js?v=20261219_1';
+import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261219_1';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261219_1';
+import { monName } from '../data/stages.js?v=20261219_1';
+import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261219_1';
+import { playMinigame } from '../minigames/index.js?v=20261219_1';
+import { toast } from '../core/ui.js?v=20261219_1';
+import { monArt, heroFacingClass, monFacingClass } from '../art.js?v=20261219_1';
+import { enemySlots } from '../ui/arena.js?v=20261219_1';
 
 /* 전투 연출과 턴 진행. run 객체를 직접 갱신한다. */
 export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSlot, stage, gimmick = 'none' }) {
@@ -14,7 +15,7 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
   const arena = arenaSlot;
   arena.innerHTML = '';
   const fx = h('div', { class: 'fx-layer' });
-  const heroSprite = h('div', { class: 'sprite' }, [h('img', { src: charImg(state.char), alt: '' })]);
+  const heroSprite = h('div', { class: 'sprite' }, [h('img', { src: charImg(state.char), alt: '', class: heroFacingClass(state.char) })]);
   const heroHp = h('i', { style: 'width:100%' });
   const heroTxt = h('div', { class: 'hp-txt' });
   const heroFig = h('div', { class: 'fighter hero' }, [
@@ -49,7 +50,7 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
   });
 
   if (enemies.some((e) => e.bossUnit)) enemyGroup.classList.add('has-boss');
-  const enemyArt = (art) => `<img src="${monArt(art)}" alt="" draggable="false">`;
+  const enemyArt = (art) => `<img class="${monFacingClass(art)}" src="${monArt(art)}" alt="" draggable="false">`;
 
   /* 개체별 DOM — 쓰러지면 그 개체만 기절 연출 후 퇴장한다 */
   const nodes = enemies.map((e, i) => {
@@ -73,6 +74,10 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
     const count = Math.max(1, Math.min(4, visible.length));
     fighterRow.classList.remove('n1', 'n2', 'n3', 'n4');
     fighterRow.classList.add(`n${count}`);
+    /* 남은 개체 순서대로 삼각/대각 포진 자리를 다시 잡는다 (쓰러지면 뒤·옆이 앞으로) */
+    const slots = enemySlots(visible.map((n) => n.e));
+    nodes.forEach((n) => { n.root.dataset.slot = ''; });
+    visible.forEach((n, i) => { n.root.dataset.slot = slots[i] || ''; });
     /* 3마리 이상은 이름표 대신 통합 이름 + 개별 미니 HP바 */
     const named = visible.length <= 2;
     nodes.forEach((n) => {

@@ -1,19 +1,19 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261218_5';
-import { sfx } from '../core/audio.js?v=20261218_5';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261219_1';
+import { sfx } from '../core/audio.js?v=20261219_1';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261218_5';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261218_5';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261218_5';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261218_5';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261218_5';
-import { RANKS } from '../data/expedition.js?v=20261218_5';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261218_5';
-import { playerStats } from '../core/state.js?v=20261218_5';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA } from '../art.js?v=20261218_5';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261218_5';
+} from '../core/state.js?v=20261219_1';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul } from '../data/chars.js?v=20261219_1';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261219_1';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_1';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261219_1';
+import { RANKS } from '../data/expedition.js?v=20261219_1';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261219_1';
+import { playerStats } from '../core/state.js?v=20261219_1';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261219_1';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261219_1';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -53,7 +53,7 @@ export function renderLobby(root, hud, backdrop) {
   prof.innerHTML = `
     <button class="prof-card" id="profCard" aria-label="신수 선택">
       <img class="prof-frame" src="${LOBBY_UI.profile}" alt="" draggable="false">
-      <span class="prof-ava"><img src="${charImg(state.char)}" alt=""></span>
+      <span class="prof-ava"><img src="${charFace(state.char)}" alt="" draggable="false"></span>
       <span class="prof-over">
         <span class="prof-name">${ch.name}<i class="lv">Lv.${lv}</i></span>
         <span class="prof-bar"><i style="width:${Math.min(100, ((charCards(state.char) || 0) / Math.max(1, cardsNeeded(state.char))) * 100)}%"></i></span>
@@ -64,7 +64,7 @@ export function renderLobby(root, hud, backdrop) {
       <button class="quick" data-open="attend" aria-label="출석체크"><img src="${LOBBY_UI.attend}" alt="출석체크" draggable="false">${badge(attendReady() ? 1 : 0)}</button>
       <button class="quick" data-open="event" aria-label="이벤트"><img src="${LOBBY_UI.event}" alt="이벤트" draggable="false"></button>
       <button class="quick" data-open="mail" aria-label="우편함"><img src="${LOBBY_UI.mail}" alt="우편함" draggable="false">${badge(unreadMail())}</button>
-      <button class="quick room-quick" data-open="room" aria-label="마이룸"><span>MY<br>ROOM</span></button>
+      <button class="quick room-quick" data-open="room" aria-label="마이룸"><img src="${LOBBY_UI.room}" alt="마이룸" draggable="false"></button>
     </div>
   `;
   hud.append(top, prof);
@@ -99,8 +99,6 @@ export function renderLobby(root, hud, backdrop) {
         </span>
       </span>
     </div>
-    <button class="hero-hotspot left" aria-label="이전 신수"></button>
-    <button class="hero-hotspot right" aria-label="다음 신수"></button>
     <div class="action-rail">
       <button class="rail-btn" data-rail="gacha" aria-label="뽑기"><img src="${MEDAL.dice}" alt=""></button>
       <button class="rail-btn" data-rail="upgrade" aria-label="강화"><img src="${MEDAL.clover}" alt=""></button>
@@ -163,46 +161,7 @@ export function renderLobby(root, hud, backdrop) {
       if (k === 'fuse') openFuse();
     });
   });
-  const cycle = (dir) => {
-    const list = CHARS.filter((c) => charOwned(c.id));
-    if (list.length < 2) { toast('보유한 신수가 하나뿐이에요 · 뽑기로 늘려 보세요'); return; }
-    const idx = list.findIndex((c) => c.id === state.char);
-    const next = list[(idx + dir + list.length) % list.length];
-    state.char = next.id;
-    persist();
-    sfx.tap();
-    renderLobby(root, hud, backdrop);
-  };
-  hero.querySelector('.hero-hotspot.left').addEventListener('click', () => cycle(-1));
-  hero.querySelector('.hero-hotspot.right').addEventListener('click', () => cycle(1));
   hero.querySelector('.hero-char').addEventListener('click', () => openCharSelect(root, hud, backdrop));
-
-  /* 배경 일러스트 속 화살표 위치에 핫스팟을 맞춘다 (시안 좌표 → 화면 좌표) */
-  window.__alignLobbyHotspots = () => {
-    const bd = document.querySelector('#backdrop .bg-art');
-    const lhs = document.querySelectorAll('.hero-hotspot');
-    if (!bd || !lhs.length) return;
-    const rc = bd.getBoundingClientRect();
-    const ARROWS = {
-      left: [95, 378, 181, 482],    // bg_lobby.webp(756x1344) 좌표
-      right: [585, 438, 684, 554],
-    };
-    const put = (el, [ax0, ay0, ax1, ay1]) => {
-      el.style.left = `${rc.left + (ax0 / 756) * rc.width}px`;
-      el.style.top = `${rc.top + (ay0 / 1344) * rc.height}px`;
-      el.style.width = `${((ax1 - ax0) / 756) * rc.width}px`;
-      el.style.height = `${((ay1 - ay0) / 1344) * rc.height}px`;
-    };
-    put(lhs[0], ARROWS.left);
-    put(lhs[1], ARROWS.right);
-  };
-  requestAnimationFrame(() => window.__alignLobbyHotspots());
-  if (!window.__lobbyHotBound) {
-    window.__lobbyHotBound = true;
-    window.addEventListener('resize', () => {
-      if (document.body.dataset.tab === 'lobby' && window.__alignLobbyHotspots) window.__alignLobbyHotspots();
-    });
-  }
 
   window.__persist = persist;
   window.__setActiveNav ? window.__setActiveNav('lobby') : refreshActiveNav('lobby');

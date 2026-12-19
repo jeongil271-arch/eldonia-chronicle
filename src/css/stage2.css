@@ -595,17 +595,6 @@
 .room-stage.guest .guest-badge { position: absolute; left: 50%; top: 6%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(20, 12, 4, .6); border: 1.5px solid rgba(247, 197, 82, .7); color: #ffe6b8; font-size: 9px; font-weight: 900; }
 .room-stage.guest .guest-badge .ico { width: 13px; height: 13px; }
 
-/* 로비 MY ROOM 버튼 */
-.quick.room-quick {
-  background: linear-gradient(180deg, #ffe7a8, #e8b34a);
-  border: 2px solid #a2701a;
-  box-shadow: inset 0 1px 0 #fff8d8, 0 3px 8px rgba(0, 0, 0, .3);
-}
-.quick.room-quick span {
-  font-family: var(--font-title); font-size: 8.5px; line-height: 1.05;
-  color: #5a2c02; text-align: center; letter-spacing: .2px;
-}
-
 /* 좁은 화면 보정 */
 @media (max-width: 380px) {
   .eq2-grid { grid-template-columns: repeat(3, 1fr); }

@@ -113,18 +113,19 @@
 /* ---------------- 보드 · 전투 무대 (시안: 숲 오솔길 바닥에 발을 던는다) ---------------- */
 .arena-fighters {
   position: relative; z-index: 2;
-  --sp: 148px;    /* 적 스프라이트 기준 크기 (마릿수에 따라 자동 축소) */
-  --hero: 148px;
-  display: flex; align-items: flex-end; justify-content: space-between;
+  --sp: 148px;    /* 적 스프라이트 기준 크기 */
+  --hero: 92px;   /* 아군 크기 (마릿수에 따라 조금씩 줄어든다) */
+  display: flex; align-items: flex-end; justify-content: flex-start;
   padding: 0 4px 2px;
   gap: 2px;
 }
-.arena-fighters.n2 { --sp: 104px; --hero: 118px; }
-.arena-fighters.n3 { --sp: 84px;  --hero: 96px; }
-.arena-fighters.n4 { --sp: 66px;  --hero: 82px; }
+.arena-fighters.n1 { --hero: 100px; }
+.arena-fighters.n2 { --hero: 96px; }
+.arena-fighters.n3 { --hero: 86px; }
+.arena-fighters.n4 { --hero: 78px; }
 .arena-fighters::after {
   content: "";
-  position: absolute; left: 50%; bottom: 44%;
+  position: absolute; left: 36%; bottom: 40%;
   width: 14px; height: 14px;
   transform: translate(-50%, 50%);
   border-radius: 50%;
@@ -138,9 +139,9 @@
   50% { opacity: 1; transform: translate(-50%, 50%) scale(1.12); }
 }
 .fighter { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; width: auto; min-width: 0; }
-.fighter.hero { flex: 0 0 auto; }
-.fighter::after {
-  /* 발밑 접지 그림자 */
+.fighter.hero { flex: 0 0 auto; --sp: var(--hero); }
+.fighter.hero::after {
+  /* 발밑 접지 그림자 (아군) */
   content: "";
   position: absolute; left: 50%; bottom: 26px;
   width: 74%; height: 15px;
@@ -163,6 +164,8 @@
   width: 100%; height: 100%;
   object-fit: contain;
 }
+/* 대치 구도: 시선이 반대인 그림만 좌우 반전 (아군 → 오른쪽 · 적 → 왼쪽) */
+.fighter .sprite img.face-right, .fighter .sprite img.face-left { transform: scaleX(-1); }
 .fighter .sprite::after {
   content: ""; position: absolute; left: 50%; bottom: -3px;
   width: 62%; height: 12px;
@@ -657,9 +660,10 @@
   .dice-btn { height: 48px; border-radius: 16px; font-size: 21px; }
   .dice-btn .medal-dice { width: 32px; height: 32px; }
   .corner-btn { width: 44px; height: 44px; border-radius: 13px; }
-  .arena-fighters.n1 { --sp: 124px; --hero: 124px; }
-  .arena-fighters.n2 { --sp: 94px; --hero: 104px; }
-  .arena-fighters.n3 { --sp: 76px; --hero: 88px; }
+  .arena-fighters.n1 { --hero: 86px; }
+  .arena-fighters.n2 { --hero: 84px; }
+  .arena-fighters.n3 { --hero: 74px; }
+  .arena-fighters.n4 { --hero: 68px; }
   .medallion .med-lap { font-size: 16px; }
 }
 @media (max-height: 680px) {
@@ -826,31 +830,39 @@
 /* =========================================================
    무대 · 출몰 마릿수만큼 전부 세운다 (보드 idle · 전투 공통)
    ========================================================= */
+/* ---- v6 삼각/대각 포진: 자리별 위치(--fx) · 높이(--fy) · 크기(--sp) ---- */
 .enemy-group {
-  position: relative;
-  flex: 1 1 auto; min-width: 0;
-  display: flex; align-items: flex-end; justify-content: flex-end;
-  gap: 1px;
+  position: absolute; inset: 0;
+  display: block;
 }
-.enemy-group .fighter.enemy { flex: 0 0 auto; }
-/* 3마리: 가운데 개체를 살짝 뒤(위)로 올려 부채꼴로 세운다 */
-.arena-fighters.n3 .enemy-group { gap: 3px; }
-.arena-fighters.n3 .enemy-group .fighter.enemy { z-index: 2; }
-/* 가운데 개체만 그림을 뒤(위)로 올린다 — 이름·HP바는 한 줄에 정렬된다 */
-.arena-fighters.n3 .enemy-group .fighter.enemy:nth-child(2) { z-index: 1; }
-.arena-fighters.n3 .enemy-group .fighter.enemy:nth-child(2) .sprite { transform: translateY(-18px) scale(.92); }
-/* 보스 + 부하 2: 보스를 가운데 세우고 부하는 양옆 뒤쪽으로 */
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(1) { order: 2; z-index: 3; }
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(1) .sprite { transform: translateY(-6px); }
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(2) { order: 1; z-index: 1; }
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(2) .sprite { transform: translateY(-18px) scale(.88); }
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(3) { order: 3; z-index: 1; }
-.arena-fighters.n3 .enemy-group.has-boss .fighter.enemy:nth-child(3) .sprite { transform: translateY(-14px) scale(.9); }
-/* 4마리: 짝수 번째 그림을 살짝 뒤로 */
-.arena-fighters.n4 .enemy-group { gap: 2px; }
-.arena-fighters.n4 .enemy-group .fighter.enemy:nth-child(odd) { z-index: 2; }
-.arena-fighters.n4 .enemy-group .fighter.enemy:nth-child(even) { z-index: 1; }
-.arena-fighters.n4 .enemy-group .fighter.enemy:nth-child(even) .sprite { transform: translateY(-14px) scale(.93); }
+.arena-fighters .fighter.enemy {
+  position: absolute;
+  left: var(--fx, 70%);
+  bottom: var(--fy, 2px);
+  width: var(--sp);
+  margin-left: calc(var(--sp) * -0.5);
+  z-index: var(--fz, 2);
+  transition: left .28s ease, bottom .28s ease;
+}
+/* 1마리 */
+.arena-fighters .fighter.enemy[data-slot="n1c"]    { --fx: 68%; --fy: 6px;  --sp: 116px; --fz: 2; }
+/* 2마리: 앞(주 대상) · 뒤(대각) */
+.arena-fighters .fighter.enemy[data-slot="n2a"]    { --fx: 56%; --fy: 0px;  --sp: 96px;  --fz: 3; }
+.arena-fighters .fighter.enemy[data-slot="n2b"]    { --fx: 84%; --fy: 28px; --sp: 78px;  --fz: 2; }
+/* 3마리: 가운데 앞 · 양쪽 뒤 (보스는 가운데 앞) */
+.arena-fighters .fighter.enemy[data-slot="n3boss"] { --fx: 65%; --fy: 0px;  --sp: 82px;  --fz: 3; }
+.arena-fighters .fighter.enemy[data-slot="n3l"]    { --fx: 46%; --fy: 20px; --sp: 66px;  --fz: 2; }
+.arena-fighters .fighter.enemy[data-slot="n3c"]    { --fx: 66%; --fy: 0px;  --sp: 82px;  --fz: 3; }
+.arena-fighters .fighter.enemy[data-slot="n3r"]    { --fx: 86%; --fy: 26px; --sp: 66px;  --fz: 2; }
+/* 4마리: 앞(낮게) · 뒤(스프라이트만 위로 올린 지그재그) — HP바는 한 줄에 나란히 겹치지 않게 */
+.arena-fighters .fighter.enemy[data-slot="n4a"]    { --fx: 36%;   --fy: 0px; --sp: 58px; --fz: 3; }
+.arena-fighters .fighter.enemy[data-slot="n4b"]    { --fx: 53.5%; --fy: 0px; --sp: 48px; --fz: 2; }
+.arena-fighters .fighter.enemy[data-slot="n4c"]    { --fx: 71%;   --fy: 0px; --sp: 58px; --fz: 3; }
+.arena-fighters .fighter.enemy[data-slot="n4d"]    { --fx: 88.5%; --fy: 0px; --sp: 48px; --fz: 2; }
+.arena-fighters .fighter.enemy[data-slot="n4b"] .sprite,
+.arena-fighters .fighter.enemy[data-slot="n4d"] .sprite { transform: translateY(-22px); }
+.arena-fighters .fighter.enemy[data-slot="n4b"].target::before,
+.arena-fighters .fighter.enemy[data-slot="n4d"].target::before { top: -35px; }
 
 /* 3마리 이상은 통합 이름 표시 */
 .enemy-group-label {
@@ -903,10 +915,28 @@
   30%  { transform: translateY(3px) rotate(-7deg) scale(.98); opacity: 1; }
   100% { transform: translateY(16px) rotate(-24deg) scale(.84); opacity: 0; }
 }
-/* 보스는 한 줌 크게 — 부하와 섞여도 한눈에 보인다 */
-.fighter.enemy.boss .sprite { width: calc(var(--sp, 148px) * 1.1); height: calc(var(--sp, 148px) * 1.1); }
+/* 보스도 같은 자리 기준 크기 — 옆 몬스터와 체급이 어긋나지 않게 별도 확대를 두지 않는다 */
 .fighter.enemy.ko .nm, .fighter.enemy.ko .hp-bar, .fighter.enemy.ko .crown-badge { opacity: 0; transition: opacity .18s ease; }
 .fighter.enemy.gone { display: none; }
 .fighter.enemy.dead .sprite,
 .fighter.enemy.dead .nm,
 .fighter.enemy.dead .hp-bar { opacity: .45; filter: grayscale(.9); }
+
+/* 짧은 화면(360x660 등) 무대 포진 크기 보정 — 자리별 규칙 뒤에 와야 이긴다 */
+@media (max-height: 760px) {
+  .arena-fighters .fighter.enemy[data-slot="n1c"]    { --sp: 94px; }
+  .arena-fighters .fighter.enemy[data-slot="n2a"]    { --sp: 78px; }
+  .arena-fighters .fighter.enemy[data-slot="n2b"]    { --sp: 64px; --fy: 22px; }
+  .arena-fighters .fighter.enemy[data-slot="n3boss"] { --sp: 68px; }
+  .arena-fighters .fighter.enemy[data-slot="n3l"]    { --sp: 56px; --fy: 16px; }
+  .arena-fighters .fighter.enemy[data-slot="n3c"]    { --sp: 68px; }
+  .arena-fighters .fighter.enemy[data-slot="n3r"]    { --sp: 56px; --fy: 20px; }
+  .arena-fighters .fighter.enemy[data-slot="n4a"]    { --sp: 50px; }
+  .arena-fighters .fighter.enemy[data-slot="n4b"]    { --sp: 42px; }
+  .arena-fighters .fighter.enemy[data-slot="n4c"]    { --sp: 50px; }
+  .arena-fighters .fighter.enemy[data-slot="n4d"]    { --sp: 42px; }
+  .arena-fighters .fighter.enemy[data-slot="n4b"] .sprite,
+  .arena-fighters .fighter.enemy[data-slot="n4d"] .sprite { transform: translateY(-16px); }
+  .arena-fighters .fighter.enemy[data-slot="n4b"].target::before,
+  .arena-fighters .fighter.enemy[data-slot="n4d"].target::before { top: -29px; }
+}

@@ -159,22 +159,37 @@ export function sceneMarkup(archetype, particle = 'dust') {
 export const UIA = 'assets/ui/';
 
 export const LOBBY_UI = {
-  bg: `${UIA}bg_lobby.webp`,
+  bg: `${UIA}bg_lobby.webp`,              /* v6: 시안 배경에서 좌우 화살표를 제거한 배경 */
   pillGold: `${UIA}pill_gold.webp`,
   pillStar: `${UIA}pill_star.webp`,
   gear: `${UIA}btn_gear.webp`,
-  profile: `${UIA}profile_card.webp`,
+  profile: `${UIA}profile_card_v6.webp`,  /* v6: 모서리 정리본 */
   attend: `${UIA}quick_attend.webp`,
   event: `${UIA}quick_event.webp`,
   mail: `${UIA}quick_mail.webp`,
-  nameplate: `${UIA}nameplate.webp`,
+  room: `${UIA}quick_room.webp`,          /* v6: 확정 시안의 동그란 마이룸 아이콘 */
+  nameplate: `${UIA}nameplate_v6.webp`,   /* v6: 플레이트만 오려 정중앙 정렬 가능하게 */
   cta: `${UIA}cta_main.webp`,
-  navBar: `${UIA}nav_bar.webp`,
-  navPill: `${UIA}nav_pill_lobby.webp`,
-  navEquip: `${UIA}nav_equip.webp`,
-  navCodex: `${UIA}nav_codex.webp`,
+  /* v6: 5칸 입체 크림/우드 탭바 아이콘 (확정 시안에서 추출) */
+  navIcons: {
+    lobby: `${UIA}nav_ico_lobby.webp`,
+    equip: `${UIA}nav_ico_equip.webp`,
+    expedition: `${UIA}nav_ico_expedition.webp`,
+    arena: `${UIA}nav_ico_arena.webp`,
+    codex: `${UIA}nav_ico_codex.webp`,
+  },
   cardFire: `${A}card_fire.webp`,
 };
+
+/* 프로필 아바타용 얼굴 클로즈업 크롭 (assets/chars/face_<id>.webp · tools/make_v6_assets.py) */
+export const charFace = (id) => `assets/chars/face_${id || 'dumplingcat'}.webp`;
+
+/* 대치 구도용 시선 방향 — 왼쪽 아군은 오른쪽을, 오른쪽 적은 왼쪽을 바라본다.
+   기본 그림의 시선이 반대인 것만 좌우 반전(scaleX(-1))한다. */
+export const HERO_FACING_FLIP = new Set(['cactusdino', 'dumplingcat', 'goldenphoenix']);
+export const MON_FACING_FLIP = new Set(['m-mushroom', 'm-bat', 'm-emberbat']);
+export const heroFacingClass = (charId) => (HERO_FACING_FLIP.has(charId) ? ' face-right' : '');
+export const monFacingClass = (artId) => (MON_FACING_FLIP.has(artId) ? ' face-left' : '');
 
 export const BOARD_UI = {
   bg: `${UIA}bg_board.webp`,

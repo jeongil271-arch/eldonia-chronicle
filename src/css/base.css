@@ -32,7 +32,7 @@
   --r-md: 16px;
   --r-lg: 22px;
   --hud-h: 58px;
-  --nav-h: 60px;
+  --nav-h: 68px;
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
   --font-title: "Jua", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
 }
@@ -272,56 +272,75 @@ svg.ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: 
 .view::-webkit-scrollbar { display: none; }
 .view.fixed { overflow: hidden; padding-bottom: 4px; display: flex; flex-direction: column; }
 
-/* ---------------- 하단 내비 ---------------- */
+/* ---------------- 하단 내비 (v6: 입체 크림/우드 5칸 탭바) ---------------- */
 .nav {
   position: relative;
   z-index: 9;
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  align-items: center;
-  height: calc(60px + env(safe-area-inset-bottom, 0px));
-  padding: 0 2px calc(env(safe-area-inset-bottom, 0px));
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-.nav-bg {
-  position: absolute; left: 0; bottom: 0;
-  width: 100%;
-  height: calc(60px + env(safe-area-inset-bottom, 0px));
-  object-fit: fill;
-  z-index: 0;
-  pointer-events: none;
+  align-items: stretch;
+  height: auto;
+  margin: 0 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 3px;
+  border-radius: 17px;
+  background: linear-gradient(180deg, #fff9e9 0%, #f9ecd3 46%, #efd9b0 100%);
+  border: 1.5px solid #c5924e;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .92),
+    inset 0 -2px 0 rgba(170, 110, 40, .28),
+    0 3px 0 #9c6b32,
+    0 7px 14px rgba(0, 0, 0, .4);
 }
 .nav-item {
   position: relative;
   z-index: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  height: 100%;
-  border-radius: 14px;
-  color: #8a6634;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: -.3px;
+  height: 50px;
+  min-width: 0;
+  border-radius: 13px;
   transition: transform .12s ease;
 }
-.nav-item .ico { width: 25px; height: 25px; opacity: .85; }
-.nav-item span { font-family: 'Jua', var(--font-title); font-weight: 400; color: #7a4a16; }
-.nav-item .sprite { height: 78%; width: auto; max-width: 92%; object-fit: contain; }
-.nav-item .pill-img { width: 104%; height: auto; max-height: none; object-fit: contain; margin-top: 2px; }
-.nav-item:active { transform: scale(.94); }
-/* 활성 골드 필 (시안의 로비 필과 같은 톤) */
+/* 칸 사이 구분선 */
+.nav-item + .nav-item::after {
+  content: "";
+  position: absolute; left: 0; top: 20%; bottom: 20%;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(150, 100, 40, 0), rgba(150, 100, 40, .32) 20%, rgba(150, 100, 40, .32) 80%, rgba(150, 100, 40, 0));
+  pointer-events: none;
+}
+.nav-item.on::after, .nav-item.on + .nav-item::after { display: none; }
+.nav-item .nv-ico {
+  height: 26px; width: auto; max-width: 76%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(90, 50, 10, .28));
+  pointer-events: none;
+}
+.nav-item .nv-lb {
+  font-family: 'Jua', var(--font-title); font-weight: 400;
+  font-size: 11px; line-height: 1; letter-spacing: -.2px;
+  color: #6a3f16;
+  text-shadow: 0 1px 0 rgba(255, 250, 232, .9);
+  pointer-events: none;
+}
+.nav-item:active { transform: scale(.95); }
+/* 활성 칸: 시안의 금색 필 (위쪽 광택 + 아래쪽 입체 그림자) */
+.nav-item.on {
+  background: linear-gradient(180deg, #fff4c8 0%, #ffe193 38%, #f7bf4c 76%, #e9a636 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #d39428,
+    inset 0 2px 0 rgba(255, 255, 255, .88),
+    inset 0 -2px 0 rgba(190, 120, 20, .38),
+    0 2px 5px rgba(150, 90, 10, .3);
+}
 .nav-item.on::before {
   content: "";
-  position: absolute; left: 7%; right: 7%; top: 8%; bottom: 6%;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffdf8e, #f2b13c);
-  border: 2px solid #c8871e;
-  box-shadow: inset 0 2px 0 rgba(255, 253, 230, .9), 0 3px 7px rgba(120, 70, 10, .35);
-  z-index: -1;
+  position: absolute; left: 10%; top: 6%; width: 44%; height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
 }
-.nav-item.on .ico, .nav-item.on span { color: #6a3a08; filter: drop-shadow(0 1px 0 rgba(255,240,190,.8)); }
+.nav-item.on .nv-lb { color: #5a3210; }
 
 /* ---------------- 버튼 ---------------- */
 .btn {

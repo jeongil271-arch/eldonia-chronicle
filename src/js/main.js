@@ -1,55 +1,47 @@
-import { $, $$, h, icon, sleep } from './core/util.js?v=20261218_5';
-import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261218_5';
-import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261218_5';
-import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261218_5';
-import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261218_5';
-import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261218_5';
-import { renderWorld2 } from './scenes/world2.js?v=20261218_5';
-import { renderArena2 } from './scenes/arena2.js?v=20261218_5';
-import { renderRoom2 } from './scenes/room2.js?v=20261218_5';
-import { MG_INFO, playMinigame } from './minigames/index.js?v=20261218_5';
-import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261218_5';
-import { LOBBY_UI } from './art.js?v=20261218_5';
+import { $, $$, h, icon, sleep } from './core/util.js?v=20261219_1';
+import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261219_1';
+import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261219_1';
+import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261219_1';
+import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261219_1';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261219_1';
+import { renderWorld2 } from './scenes/world2.js?v=20261219_1';
+import { renderArena2 } from './scenes/arena2.js?v=20261219_1';
+import { renderRoom2 } from './scenes/room2.js?v=20261219_1';
+import { MG_INFO, playMinigame } from './minigames/index.js?v=20261219_1';
+import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261219_1';
+import { LOBBY_UI } from './art.js?v=20261219_1';
 
 const TABS = [
-  { id: 'lobby', label: '로비', ico: 'i-home' },
-  { id: 'equip', label: '장비실', ico: 'i-helm', sprite: () => LOBBY_UI.navEquip },
-  { id: 'expedition', label: '원정', ico: 'i-compass' },
-  { id: 'arena', label: '아레나', ico: 'i-arena' },
-  { id: 'codex', label: '도감', ico: 'i-book', sprite: () => LOBBY_UI.navCodex },
+  { id: 'lobby', label: '로비' },
+  { id: 'equip', label: '장비실' },
+  { id: 'expedition', label: '원정' },
+  { id: 'arena', label: '아레나' },
+  { id: 'codex', label: '도감' },
 ];
 
 let current = 'lobby';
 
-/* 시안 하단 바: 바탕 이미지 + 항목 스프라이트 (로비 활성 = 시안 골드 필) */
-function navItemHTML(t, on) {
-  if (t.id === 'lobby' && on) return `<img class="pill-img" src="${LOBBY_UI.navPill}" alt="로비" draggable="false">`;
-  if (t.sprite) return `<img class="sprite" src="${t.sprite()}" alt="${t.label}" draggable="false">`;
-  return `${icon(t.ico)}<span>${t.label}</span>`;
+/* 시안 하단 바: 입체 크림/우드 5칸 탭바 (시안 추출 아이콘 + Jua 라벨, 활성 칸은 금색 필) */
+function navItemHTML(t) {
+  return `<img class="nv-ico" src="${LOBBY_UI.navIcons[t.id]}" alt="" draggable="false"><span class="nv-lb">${t.label}</span>`;
 }
 
 function buildNav() {
   const nav = $('#nav');
-  nav.innerHTML = `<img class="nav-bg" src="${LOBBY_UI.navBar}" alt="" draggable="false">`;
+  nav.innerHTML = '';
   TABS.forEach((t) => {
     const b = h('button', { class: 'nav-item', dataset: { tab: t.id }, 'aria-label': t.label });
-    b.innerHTML = navItemHTML(t, false);
+    b.innerHTML = navItemHTML(t);
     b.addEventListener('click', () => {
       resumeAudio();
-      if (t.id === 'lobby') navigate('lobby');
-      else navigate(t.id);
+      navigate(t.id);
     });
     nav.append(b);
   });
 }
 
 function setActiveNav(tab) {
-  $$('.nav-item').forEach((b) => {
-    const t = TABS.find((x) => x.id === b.dataset.tab);
-    const on = b.dataset.tab === tab;
-    b.classList.toggle('on', on);
-    b.innerHTML = navItemHTML(t, on);
-  });
+  $$('.nav-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
 }
 
 export function navigate(tab, opts = {}) {
