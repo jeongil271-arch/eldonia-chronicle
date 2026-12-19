@@ -1,19 +1,20 @@
 /* =========================================================
    원정 (13지역) + 월드맵 (1~3부 74스테이지)
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261219_4';
-import { sfx } from '../core/audio.js?v=20261219_4';
-import { state, persist, addGold, addShards, grantItem, hasKey, grantKey, spendShards } from '../core/state.js?v=20261219_4';
-import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261219_4';
-import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261219_4';
-import { ITEMS } from '../data/items.js?v=20261219_4';
-import { SKILLS2 } from '../data/skills2.js?v=20261219_4';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261219_4';
-import { sceneMarkup } from '../art.js?v=20261219_4';
-import { toast, openModal, rewardCard } from '../core/ui.js?v=20261219_4';
-import { applyScene } from './board.js?v=20261219_4';
-import { openSettings } from './lobby.js?v=20261219_4';
-import { charImg } from '../data/chars.js?v=20261219_4';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261220_1';
+import { sfx } from '../core/audio.js?v=20261220_1';
+import { state, persist, addGold, addShards, grantItem, hasKey, grantKey, spendShards } from '../core/state.js?v=20261220_1';
+import { ZONES, STAGES, STAGE_BY_N, PART_INFO, TOTAL_STAGES, zoneOf, isBossStage, partOf, capOfStage } from '../data/world.js?v=20261220_1';
+import { REGIONS, DURATIONS, KEYS } from '../data/world.js?v=20261220_1';
+import { ITEMS } from '../data/items.js?v=20261220_1';
+import { SKILLS2 } from '../data/skills2.js?v=20261220_1';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_1';
+import { sceneMarkup } from '../art.js?v=20261220_1';
+import { toast, openModal, rewardCard } from '../core/ui.js?v=20261220_1';
+import { applyScene } from './board.js?v=20261220_1';
+import { openSettings } from './lobby.js?v=20261220_1';
+import { charImg } from '../data/chars.js?v=20261220_1';
+import { startFieldRpg } from './fieldRpg.js?v=20261220_1';
 
 let view = 'map';       // map | region
 
@@ -221,7 +222,7 @@ function regionView() {
     list.forEach((r) => {
       const locked = state.stageMax < r.unlock;
       const keyLock = r.key && !hasKey(r.key);
-      const card = h('div', { class: `region2 ${locked ? 'locked' : ''}` });
+      const card = h('div', { class: `region2 has-field ${locked ? 'locked' : ''}` });
       card.innerHTML = `
         <div class="thumb scene-${r.theme}">${sceneMarkup(r.theme, r.theme === 'fire' ? 'ember' : r.theme === 'ice' ? 'snow' : 'leaf')}</div>
         <div class="veil"></div>
@@ -235,12 +236,18 @@ function regionView() {
       go.disabled = locked || keyLock || !!state.expedition.active;
       go.addEventListener('click', () => chooseDuration(r));
       card.append(go);
+      /* 평면 액션 RPG 필드 탐험 — 이 지역을 직접 돌아다니며 몬스터를 사냥한다 */
+      const fj = h('button', { class: 'field-go', html: `${icon('i-sword')}<span>필드 탐험 시작</span>`, 'aria-label': `${r.name} 필드 탐험 시작` });
+      /* 분기 열쇠가 없어도 스테이지가 열려 있으면 필드에는 들어갈 수 있다 — 열쇠는 필드 완료 보상으로 획득 */
+      fj.disabled = locked;
+      fj.addEventListener('click', () => { sfx.tap(); view = 'region'; startFieldRpg(r); });
+      card.append(fj);
       grid.append(card);
     });
     sec.append(grid);
     wrap.append(sec);
   });
-  wrap.append(h('div', { class: 'rate-box', html: `원정은 15초 ~ 10분까지 보낼 수 있고 길수록 보상이 커집니다.<br>2부 <b>어둠의 옥좌</b>는 마계 균열 봉인석, 3부 <b>신의 옥좌</b>는 신계의 열쇠가 필요합니다.` }));
+  wrap.append(h('div', { class: 'rate-box', html: `지역 카드의 <b>필드 탐험 시작</b>을 누르면 평면 필드에서 조이스틱·공격·스킬로 직접 몬스터를 사냥합니다(처치 20마리 목표).<br>원정 파견은 15초 ~ 10분까지 보낼 수 있고 길수록 보상이 커집니다 · 2부 <b>어둠의 옥좌</b>는 마계 균열 봉인석, 3부 <b>신의 옥좌</b>는 신계의 열쇠가 필요합니다.` }));
   return wrap;
 }
 

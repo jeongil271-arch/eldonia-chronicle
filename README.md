@@ -1,6 +1,7 @@
 # 엘도니아 크로니클 (Eldonia Chronicle) · 정식 2단계
 
-> **현재 배포**: https://eldonia-chronicle.vercel.app · 캐시 버스터 `?v=20261219_4` (2026-12-19)
+> **현재 배포**: https://eldonia-chronicle.vercel.app · 캐시 버스터 `?v=20261220_1` (2026-12-20)
+> v10: 원정 탭에 **평면 액션 RPG 필드 탐험** 추가(확정 시안 `downloads/world_rpg_preview.png` 그대로 구현) — 13지역 카드마다 `⚔ 필드 탐험 시작` 버튼, HTML5 Canvas(60fps) 필드(잔디·흙길·개울/나무다리·나무·바위·덤불·꽃·보물상자), 지역 테마 5종(forest·canyon·sky·ice·fire)과 `monArt` 몬스터, 상단 좌 초상화+HP 바+실시간 미니맵, 상단 중앙 `지역명 · N지역` 크림 배너+`처치 X/20`, 상단 우 골드 알약+빨간 `나가기`, 좌하 가상 조이스틱(터치/마우스 + WASD/방향키), 우하 기본 공격(부채꼴 검기·CRIT! 플로팅)·회피 대시·스킬 메달 3개(쿨타임), 몬스터 배회/추격/공격(무적·넉백), 처치 20마리 목표+보스(`BOSS_AT 9`), 보물상자(근접·공격 개방), 클리어 보상 팝업(골드·별 조각·소모품·지역 열쇠 드랍). 1지역 이름을 `햇살 숲길`로 정렬. 기존 원정 파견·월드맵·열쇠 3종 구조와 다른 화면(로비·보드·장비실·아레나·마이룸)은 그대로 보존.
 > v9: 상단 골드·별 조각 알약을 인페인팅 흔적이 있던 그림(`pill_gold`·`pill_star`) 대신 깨끗한 CSS 둥근 갈색 알약(`linear-gradient(#5b3d24, #3d2716)` + 골드/우드 테두리)으로 새로 그리고, 선명한 아이콘(`hud_ico_gold.webp`·`hud_ico_star.webp`)·흰 숫자·갈색 원형 `+` 버튼을 배치 · 이름표도 얼룩진 `nameplate_v6.webp` 대신 깨끗한 CSS 2단 명판(위 크림 `#fbf0d8~#ead2a6` / 아래 브라운 `#5a3d24~#3e2816` + 우드·골드 테두리)으로 다시 그려 발바닥·이름·별 6개 / 검·공격력·방패·방어력(`np_ico_paw`·`np_ico_sword`·`np_ico_shield.webp`)을 표시 · 하단 `보드 스킨` 버튼을 `모험 출발` 바로 옆으로(gap 10px · 두 버튼 한 덩어리 가운데 정렬, 버튼 크기·그림은 그대로).
 > v8: 상단 골드·별 조각 알약을 에셋 원본 비율(135px·142px)로 넓히고 숫자 칸(24.5%~79.5%)·폰트 14px로 정리해 `9,999,999`·`99,999`도 `+` 버튼을 침범하지 않음 · `보드 스킨` 버튼 52×48(짧은 화면 46×42)로 축소·세로 중앙 정렬 유지 · 하단 탭바 활성 탭 광택 막대 제거(`.nav-item.on::before` 삭제 + `nav_ico_lobby.webp` 위 가로 잔여물 제거·재절단 90×88) · 이름표 방어력 숫자 방패 겹침 해소(`padding-left: 44px`).
 > v7: 1부 구역명 A안(햇살 숲길 · 어둠의 던전 · 별빛 탑 · 용의 계곡 · 작열 화산) · 구역 카드 하단 별→교차검 아이콘 · `모험 출발`·`보드 스킨` 버튼 높이/세로 중앙 정렬 · 테스트용 한시적 올언락 모드(`?unlock=1` / 설정 토글 · `일반 세이브로 초기화`).
@@ -78,13 +79,13 @@ eldonia-chronicle/
 ├─ assets/art/                고화질 일러스트 에셋(WebP) — 배경 5 · 구역 카드 5 · 몬스터/보스 10 · 메달 아이콘 8 · 타일 아이콘 7 · 원목 텍스처
 ├─ art-source/                위 일러스트의 PNG 원본(생성 결과물 · 앱 번들 미포함)
 └─ src/
-   ├─ css/                    base(디자인 시스템) · lobby · board · battle · panels · minigames
+   ├─ css/                    base(디자인 시스템) · lobby · board · battle · panels · minigames · stage2 · fieldRpg
    └─ js/
       ├─ main.js              부트스트랩 · 5탭 라우터 · 전역 훅
       ├─ art.js               일러스트 에셋 매핑(배경·카드·몬스터·메달·타일) + 입자 레이어
       ├─ data/                chars(확률) · stages(1부 26) · skins(보드 20종) · items · gear · skills · expedition
       ├─ core/                util(색 계산 포함) · state(저장·재화·성장) · ui(모달·토스트) · audio(WebAudio)
-      ├─ scenes/              lobby · board · battle · panels(장비/원정/아레나/도감)
+      ├─ scenes/              lobby · board · battle · panels(장비/원정/아레나/도감) · world2 · fieldRpg(평면 RPG 필드 탐험)
       ├─ minigames/index.js   미니게임 14종 × 4단계
       └─ ui/skinpreview.js    스킨 미리보기 미니 보드
 ```

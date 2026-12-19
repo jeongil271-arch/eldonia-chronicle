@@ -203,7 +203,7 @@ export const DURATIONS = [
 
 export const REGIONS = [
   /* 대륙 5 */
-  { id: 'moss', part: 1, name: '이끼 숲', emoji: '🌿', theme: 'forest', unlock: 1, focus: '골드 · 생명의 물약', rewards: { gold: 90, shards: 8, item: 'potion' }, key: null },
+  { id: 'moss', part: 1, name: '햇살 숲길', emoji: '🌿', theme: 'forest', unlock: 1, focus: '골드 · 생명의 물약', rewards: { gold: 90, shards: 8, item: 'potion' }, key: null },
   { id: 'canyon', part: 1, name: '붉은 협곡', emoji: '⛰️', theme: 'canyon', unlock: 11, focus: '강화 골드 · 정령의 나침반', rewards: { gold: 150, shards: 12, item: 'fury' }, key: 'compass' },
   { id: 'skyline', part: 1, name: '구름 능선', emoji: '🌪️', theme: 'sky', unlock: 15, focus: '별 조각 · 주사위 지정권', rewards: { gold: 130, shards: 22, item: 'dice_pick' }, key: null },
   { id: 'frost', part: 1, name: '서리 호수', emoji: '❄️', theme: 'ice', unlock: 19, focus: '별 조각 · 정화의 물약', rewards: { gold: 160, shards: 26, item: 'purify' }, key: null },
