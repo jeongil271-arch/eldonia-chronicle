@@ -940,3 +940,23 @@
   .arena-fighters .fighter.enemy[data-slot="n4b"].target::before,
   .arena-fighters .fighter.enemy[data-slot="n4d"].target::before { top: -29px; }
 }
+
+/* v12: 전설·초월 아군 체급 확대 — 스프라이트 하단(발바닥) 기준선 고정으로 위·옆으로 확대.
+   일반 신수(--cs 없음)는 기존 규격 그대로다. 짧은 화면에서는 무대 밖으로 잘리지 않게 상한을 둔다. */
+.fighter.hero .sprite {
+  /* 왼쪽 끝에 선 아군이 확대되며 화면 밖으로 잘리지 않도록 살짝 안쪽(오른쪽)으로 민다 */
+  transform: translateX(calc(10px * (var(--cs, 1) - 1))) scale(var(--cs, 1));
+  transform-origin: 50% 100%;
+}
+.fighter.hero::after {
+  width: calc(74% * var(--cs, 1));
+  height: calc(15px * var(--cs, 1));
+}
+@media (max-height: 760px) {
+  .fighter.hero .sprite { transform: translateX(calc(8px * (min(var(--cs, 1), 1.12) - 1))) scale(min(var(--cs, 1), 1.12)); }
+  .fighter.hero::after { width: calc(74% * min(var(--cs, 1), 1.12)); height: calc(15px * min(var(--cs, 1), 1.12)); }
+}
+@media (max-height: 680px) {
+  .fighter.hero .sprite { transform: none; }
+  .fighter.hero::after { width: 74%; height: 15px; }
+}

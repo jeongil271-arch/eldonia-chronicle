@@ -27,6 +27,19 @@ export const CHAR_TIER = {
   transcendent: { base: 2.20, per: 0.20, label: '초월 신수', stars: 6 },
 };
 
+/* v12: 표시 배율 — 로비·보드 전투·원정 필드·아레나 공통 (발바닥 기준선 고정).
+   일반 1.0 · 전설 신수 1.32~1.35 · 초월 신수 1.48 — 같은 화면에서 체급 차이가 확실히 보이도록. */
+export const CHAR_DISPLAY_SCALE = {
+  crystaldragon: 1.32, thundertiger: 1.34, goldenphoenix: 1.35,
+  nebuladragon: 1.48,
+};
+export const charScale = (id) => {
+  const v = CHAR_DISPLAY_SCALE[id];
+  if (v) return v;
+  const tier = (CHAR_BY_ID[id] || {}).tier;
+  return tier === 'legend' ? 1.34 : tier === 'transcendent' ? 1.48 : 1;
+};
+
 export const CHAR_MAX_LV = 5;
 export const CHAR_CARD_NEED = { 1: 2, 2: 4, 3: 6, 4: 10 };
 

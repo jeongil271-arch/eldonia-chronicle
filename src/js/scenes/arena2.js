@@ -2,23 +2,23 @@
    아레나 (2단계) — 비동기 1:1 / 1:1:1 · 랭크 · 주간 명예의 전당
    18단계: 브론즈3~1 · 실버3~1 · 골드3~1 · 플래티넘3~1 · 다이아3~1 · 마스터30 · 마스터10 · 그랜드마스터
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261220_2';
-import { sfx } from '../core/audio.js?v=20261220_2';
-import { state, persist, playerStats, addGold } from '../core/state.js?v=20261220_2';
-import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261220_2';
-import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261220_2';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_2';
-import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261220_2';
-import { toast, openModal, rewardCard, confirmModal } from '../core/ui.js?v=20261220_2';
-import { applyScene } from './board.js?v=20261220_2';
-import { openSettings } from './lobby.js?v=20261220_2';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261220_3';
+import { sfx } from '../core/audio.js?v=20261220_3';
+import { state, persist, playerStats, addGold } from '../core/state.js?v=20261220_3';
+import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261220_3';
+import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261220_3';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_3';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261220_3';
+import { toast, openModal, rewardCard, confirmModal } from '../core/ui.js?v=20261220_3';
+import { applyScene } from './board.js?v=20261220_3';
+import { openSettings } from './lobby.js?v=20261220_3';
 import {
   myPower, myRank, myNextRank, rankProgress, rankGapText, fetchOpponents, simulateFight,
   applyResult, arenaReward, settleWeek, claimWeekly, myDeck,
-} from '../core/arena.js?v=20261220_2';
-import { api, weekKey, weekLabel } from '../net/api.js?v=20261220_2';
-import { g2, g2lv } from '../core/progress.js?v=20261220_2';
-import { openRoomOf } from './room2.js?v=20261220_2';
+} from '../core/arena.js?v=20261220_3';
+import { api, weekKey, weekLabel } from '../net/api.js?v=20261220_3';
+import { g2, g2lv } from '../core/progress.js?v=20261220_3';
+import { openRoomOf } from './room2.js?v=20261220_3';
 
 let tab = 'fight';        // fight | ladder | hall
 let mode = '1v1';
@@ -108,7 +108,7 @@ function fightView() {
   const deck = myDeck();
   const deckEl = h('div', { class: 'deck-card' });
   deckEl.innerHTML = `
-    <img class="pc" src="${charImg(state.char)}" alt="" draggable="false">
+    <img class="pc" style="--cs:${charScale(state.char)}" src="${charImg(state.char)}" alt="" draggable="false">
     <div class="dm">
       <div class="nm">${deck.name} · ${deck.cls}</div>
       <div class="sub">Lv.${deck.lv} · 전투력 ${nf(deck.power)}</div>

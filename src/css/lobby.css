@@ -684,3 +684,18 @@
 .fuse-card.missing img { filter: grayscale(1) opacity(.35); }
 .fuse-card .nm { font-size: 9px; font-weight: 900; color: #5b3a17; }
 .fuse-plus { font-size: 18px; font-weight: 900; color: #b98a44; text-align: center; }
+
+/* v12: 전설·초월 신수 체급 확대 — 발바닥 기준선(하단) 유지, 상단 HUD·하단 이름표 침범 없음.
+   일반(만두냥 등)은 --cs가 붙지 않아 기존 규격 그대로다. */
+.hero-char.scaled {
+  width: calc(min(62vw, 244px) * var(--cs, 1));
+  max-height: 88%;
+  margin-bottom: 46px;
+}
+@media (max-height: 720px) {
+  .hero-char.scaled {
+    width: calc(min(52vw, 190px) * min(var(--cs, 1), 1.06));
+    max-height: 78%;
+    margin-bottom: 50px;
+  }
+}

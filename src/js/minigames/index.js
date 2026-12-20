@@ -1,8 +1,8 @@
 /* 14종 미니게임 · 4단계 난이도
    각 게임은 (host, tier, api) 를 받아 보드를 그리고, api.win/api.lose 로 끝낸다. */
-import { h, icon, pick, ri, shuffle, sleep, clamp } from '../core/util.js?v=20261220_2';
-import { openModal } from '../core/ui.js?v=20261220_2';
-import { sfx } from '../core/audio.js?v=20261220_2';
+import { h, icon, pick, ri, shuffle, sleep, clamp } from '../core/util.js?v=20261220_3';
+import { openModal } from '../core/ui.js?v=20261220_3';
+import { sfx } from '../core/audio.js?v=20261220_3';
 
 export const MG_KEYS = ['mine', 'math', 'pairs', 'seq', 'color', 'mole', 'simon', 'odd', 'arrow', 'luck3', 'beat', 'sudoku', 'shape', 'pipe'];
 

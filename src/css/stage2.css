@@ -441,7 +441,8 @@
   background: linear-gradient(180deg, rgba(255, 246, 226, .97), rgba(232, 210, 170, .97));
   border: 2px solid #b78338;
 }
-.deck-card .pc { width: 56px; height: 56px; object-fit: contain; }
+/* v12: 전설·초월 신수는 아레나 내 덱 카드에서도 체급이 크게 보인다 */
+.deck-card .pc { width: calc(56px * var(--cs, 1)); height: calc(56px * var(--cs, 1)); flex: 0 0 auto; align-self: center; object-fit: contain; }
 .deck-card .dm { flex: 1; min-width: 0; }
 .deck-card .nm { font-family: var(--font-title); font-size: 13px; color: #4a2b0e; }
 .deck-card .sub { font-size: 9.5px; color: #8a6b46; font-weight: 800; }

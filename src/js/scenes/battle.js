@@ -1,13 +1,13 @@
-import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261220_2';
-import { sfx } from '../core/audio.js?v=20261220_2';
-import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261220_2';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261220_2';
-import { monName } from '../data/stages.js?v=20261220_2';
-import { charImg, CHAR_BY_ID } from '../data/chars.js?v=20261220_2';
-import { playMinigame } from '../minigames/index.js?v=20261220_2';
-import { toast } from '../core/ui.js?v=20261220_2';
-import { monArt, heroFacingClass, monFacingClass } from '../art.js?v=20261220_2';
-import { enemySlots } from '../ui/arena.js?v=20261220_2';
+import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261220_3';
+import { sfx } from '../core/audio.js?v=20261220_3';
+import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261220_3';
+import { SKILL_BY_ID, skillCd, ELEMENTS } from '../data/skills.js?v=20261220_3';
+import { monName } from '../data/stages.js?v=20261220_3';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261220_3';
+import { playMinigame } from '../minigames/index.js?v=20261220_3';
+import { toast } from '../core/ui.js?v=20261220_3';
+import { monArt, heroFacingClass, monFacingClass } from '../art.js?v=20261220_3';
+import { enemySlots } from '../ui/arena.js?v=20261220_3';
 
 /* 전투 연출과 턴 진행. run 객체를 직접 갱신한다. */
 export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSlot, stage, gimmick = 'none' }) {
@@ -18,7 +18,7 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
   const heroSprite = h('div', { class: 'sprite' }, [h('img', { src: charImg(state.char), alt: '', class: heroFacingClass(state.char) })]);
   const heroHp = h('i', { style: 'width:100%' });
   const heroTxt = h('div', { class: 'hp-txt' });
-  const heroFig = h('div', { class: 'fighter hero' }, [
+  const heroFig = h('div', { class: 'fighter hero', style: `--cs:${charScale(state.char)}` }, [
     heroSprite,
     h('div', { class: 'nm', text: (CHAR_BY_ID[state.char] || {}).name || '용사' }),
     h('div', { class: 'hp-bar' }, [heroHp, heroTxt]),
@@ -150,10 +150,35 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
     return val;
   }
 
-  function fxFor(kind) {
-    const el = h('div', { class: `fx fx-${kind}` });
+  /* v12: 스킬 등급(일반·희귀 1 / 영웅 2 / 전설 3 / 초월 4) 연출 — 보드 전투도 같은 격차를 보여준다 */
+  const FX_RANK = { common: 1, rare: 1, hero: 2, legend: 3, myth: 4 };
+  function fxFor(kind, rank = 1, elKey = null) {
+    const col = elKey ? (ELEMENTS[elKey]?.color || '#ffe58a') : '#ffe58a';
+    const el = h('div', { class: `fx fx-${kind} fx-r${rank}`, style: `--c:${col}` });
     fx.append(el);
-    setTimeout(() => el.remove(), 700);
+    setTimeout(() => el.remove(), 900);
+    if (rank >= 2) {
+      const ring = h('div', { class: 'fx fx-ringwave', style: `--c:${col}` });
+      fx.append(ring); setTimeout(() => ring.remove(), 900);
+    }
+    if (rank >= 3) {
+      const mc = h('div', { class: 'fx fx-magic', style: `--c:${col}` });
+      const au = h('div', { class: 'fx fx-aura', style: `--c:${col}` });
+      fx.append(mc, au);
+      setTimeout(() => { mc.remove(); au.remove(); }, 1200);
+      arena.classList.add('shake');
+      setTimeout(() => arena.classList.remove('shake'), 340);
+    }
+    if (rank >= 4) {
+      const dim = h('div', { class: 'fx fx-cine' });
+      const fl = h('div', { class: 'fx fx-flash', style: `--c:${col}` });
+      fx.append(dim, fl);
+      setTimeout(() => { dim.remove(); fl.remove(); }, 1500);
+      arena.classList.remove('shake');
+      void arena.offsetWidth;
+      arena.classList.add('shake-strong');
+      setTimeout(() => arena.classList.remove('shake-strong'), 520);
+    }
   }
 
   async function castSkill(slot) {
@@ -162,7 +187,10 @@ export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSl
     if (!s) return;
     const lv = state.skills.owned[id] || 1;
     cds[slot] = skillCd(s, lv, statuses.has('chill'));
-    fxFor(s.fx === 'lightning' ? 'bolt' : s.fx === 'meteor' ? 'meteor' : s.fx === 'ice' ? 'ice' : s.type === '회복' || s.fx === 'heal' ? 'heal' : s.type === '보조' ? 'burst' : 'slash');
+    const fxRank = FX_RANK[s.rarity] || 1;
+    fxFor(s.fx === 'lightning' ? 'bolt' : s.fx === 'meteor' ? 'meteor' : s.fx === 'ice' ? 'ice' : s.type === '회복' || s.fx === 'heal' ? 'heal' : s.type === '보조' ? 'burst' : 'slash', fxRank, s.element);
+    if (fxRank >= 4) { setTimeout(() => fxFor('burst', fxRank, s.element), 140); setTimeout(() => fxFor('nova', fxRank, s.element), 300); }
+    if (fxRank >= 3) setTimeout(() => fxFor('burst', fxRank, s.element), 160);
     if (s.type === '회복') {
       run.hp = Math.min(run.maxHp, run.hp + run.maxHp * 0.22);
       popText(fx, `+${Math.round(run.maxHp * 0.22)}`, 'heal');
