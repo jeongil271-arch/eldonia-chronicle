@@ -3,19 +3,19 @@
    시안: downloads/myroom_opt1_isometric.png → assets/ui/myroom_hall.webp (방 영역 크롭)
    슬롯 배치: 진열장 2 · 중앙 단상 1 · 갑옷/트로피 2 · 벽면 1 · 바닥 1
    ========================================================= */
-import { h, icon, nf, pick } from '../core/util.js?v=20261220_3';
-import { sfx } from '../core/audio.js?v=20261220_3';
-import { state, persist, addGold } from '../core/state.js?v=20261220_3';
-import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261220_3';
-import { GEAR2_BY_ID } from '../data/gear2.js?v=20261220_3';
-import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261220_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_3';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261220_3';
-import { applyScene } from './board.js?v=20261220_3';
-import { openSettings } from './lobby.js?v=20261220_3';
-import { g2, g2lv } from '../core/progress.js?v=20261220_3';
-import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261220_3';
-import { RARITY2 } from '../data/gear2.js?v=20261220_3';
+import { h, icon, nf, pick } from '../core/util.js?v=20261221_1';
+import { sfx } from '../core/audio.js?v=20261221_1';
+import { state, persist, addGold } from '../core/state.js?v=20261221_1';
+import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261221_1';
+import { GEAR2_BY_ID, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear2.js?v=20261221_1';
+import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261221_1';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261221_1';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261221_1';
+import { applyScene } from './board.js?v=20261221_1';
+import { openSettings } from './lobby.js?v=20261221_1';
+import { g2, g2lv } from '../core/progress.js?v=20261221_1';
+import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261221_1';
+import { RARITY2 } from '../data/gear2.js?v=20261221_1';
 
 /* ---------- 서버 유일 장식 10종 ---------- */
 export const UNIQUE_DECOR = [
@@ -82,7 +82,7 @@ function slotContent(key) {
   }
   if (v.t === 'gear') {
     const g = GEAR2_BY_ID[v.id];
-    return g ? { kind: 'gear', img: `assets/ui/gart_${g.slot}_${['myth', 'transcend'].includes(g.rarity) ? 'legend' : g.rarity}.webp`, name: g.name, sub: `+${v.lv}`, rarity: g.rarity } : null;
+    return g ? { kind: 'gear', img: gear2Art(g), name: g.name, sub: `+${v.lv}`, rarity: g.rarity, unique: g.unique } : null;
   }
   if (v.t === 'decor') {
     const d = UNIQUE_DECOR.find((x) => x.id === v.id);
@@ -138,7 +138,7 @@ export function renderRoom2(root, hud, backdrop) {
       el.innerHTML = c.kind === 'char'
         ? `<img class="slot-char" src="${c.img}" alt="" draggable="false"><span class="slot-tag">${c.name}</span>`
         : c.kind === 'gear'
-          ? `<span class="slot-case"><img src="${c.img}" alt="" draggable="false"></span><span class="slot-tag">${c.sub}</span>`
+          ? `<span class="slot-case ${c.unique ? 'r-unique' : ''}"><img src="${c.img}" alt="" draggable="false"></span><span class="slot-tag">${c.unique ? '✦ 유일 · ' : ''}${c.sub}</span>`
           : `<span class="slot-decor" style="--c:${c.color}">${c.emoji}</span><span class="slot-tag">${c.name}</span>`;
     } else {
       el.innerHTML = `<span class="plus-ico">+</span><span class="slot-lb">${s.label}</span>`;
@@ -223,8 +223,8 @@ function candidatesFor(type) {
     Object.keys(state.gear.owned).filter((id) => GEAR2_BY_ID[id]).forEach((id) => {
       const g = GEAR2_BY_ID[id];
       out.push({
-        t: 'gear', id, lv: g2lv(id), label: g.name, sub: `+${g2lv(id)} · ${RARITY2[g.rarity].name}`,
-        img: `assets/ui/gart_${g.slot}_${['myth', 'transcend'].includes(g.rarity) ? 'legend' : g.rarity}.webp`,
+        t: 'gear', id, lv: g2lv(id), label: g.name, sub: `+${g2lv(id)} · ${gear2RarityLabel(g)}`,
+        img: gear2Art(g), cls: gear2RarityClass(g), unique: g.unique,
         order: g.order,
       });
     });
@@ -266,7 +266,7 @@ function openSlotList(slot) {
   const cur = room().slots[slot.key];
   cands.forEach((c) => {
     const on = cur && cur.id === c.id;
-    const el = h('button', { class: `sp-cell ${on ? 'on' : ''}` });
+    const el = h('button', { class: `sp-cell ${on ? 'on' : ''} ${c.t === 'gear' ? c.cls : ''}` });
     el.innerHTML = c.t === 'decor'
       ? `<span class="sp-emoji" style="--c:${c.color}">${c.emoji}</span><span class="nm">${c.label}</span><span class="sub">${c.sub}</span>`
       : `<img src="${c.img}" alt="" draggable="false"><span class="nm">${c.label}</span><span class="sub">${c.sub}</span>`;

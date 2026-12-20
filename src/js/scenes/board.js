@@ -1,17 +1,17 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261220_3';
-import { sfx } from '../core/audio.js?v=20261220_3';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261220_3';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261220_3';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261220_3';
-import { CHARS, CHAR_BY_ID, charImg, charScale } from '../data/chars.js?v=20261220_3';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261220_3';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText } from '../data/gear.js?v=20261220_3';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261220_3';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261220_3';
-import { runBattle } from './battle.js?v=20261220_3';
-import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261220_3';
-import { enemySlots } from '../ui/arena.js?v=20261220_3';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261220_3';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261221_1';
+import { sfx } from '../core/audio.js?v=20261221_1';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261221_1';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261221_1';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261221_1';
+import { CHARS, CHAR_BY_ID, charImg, charScale } from '../data/chars.js?v=20261221_1';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261221_1';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear.js?v=20261221_1';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261221_1';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261221_1';
+import { runBattle } from './battle.js?v=20261221_1';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261221_1';
+import { enemySlots } from '../ui/arena.js?v=20261221_1';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261221_1';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -688,8 +688,8 @@ async function openForge() {
       const cost = gearUpgradeCost(g.rarity, lv);
       const row = h('div', { class: 'shop-row' });
       row.innerHTML = `
-        <span style="width:28px">${icon(g.slot === 'weapon' ? 'i-sword' : g.slot === 'armor' ? 'i-helm' : 'i-clover')}</span>
-        <div class="meta"><div class="nm">${g.name} <span class="tag" style="background:${RARITY[g.rarity].color}33;color:${RARITY[g.rarity].color}">+${lv}</span></div>
+        <span class="rw-gear ${gear2RarityClass(g)}"><img src="${gear2Art(g)}" alt="" draggable="false"></span>
+        <div class="meta"><div class="nm">${g.name} <span class="tag" style="background:${RARITY[g.rarity].color}33;color:${RARITY[g.rarity].color}">+${lv}</span>${g.unique ? ' <span class="uniq-inline">✦ 유일</span>' : ''}</div>
         <div class="ds">${gearStatText(g, lv)}</div></div>
         <button class="btn xs ${lv >= 15 ? 'ghost' : 'primary'}" ${lv >= 15 ? 'disabled' : ''}>${lv >= 15 ? '최대' : `${nf(cost)}G`}</button>`;
       row.querySelector('button').addEventListener('click', () => {

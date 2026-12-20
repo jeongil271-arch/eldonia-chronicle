@@ -2,23 +2,24 @@
    장비실 (2단계) — 장비 315종 · 분해/강화 · 전직/스킬 120종 · 도감
    시안 톤 유지: 나무·금테 패널, 시안 컷아웃 아이콘 + 등급 테두리
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261220_3';
-import { sfx } from '../core/audio.js?v=20261220_3';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261221_1';
+import { sfx } from '../core/audio.js?v=20261221_1';
 import {
   state, persist, addShards, spendShards, playerStats, gearHas, gearLv, addGear, codexCount, CODEX_TIERS,
   charOwned, charLevel, equipFieldSkill, FIELD_SLOT_COUNT,
-} from '../core/state.js?v=20261220_3';
+} from '../core/state.js?v=20261221_1';
 import {
   GEAR2, GEAR2_BY_ID, SLOTS2, RARITY2, RARITY2_ORDER, EQ2_MAX, EQ2_DRAW_COST, randomGear2,
   enhanceCost, enhanceRate, gear2StatText, gear2Power, gear2Mul,
-} from '../data/gear2.js?v=20261220_3';
-import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261220_3';
-import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261220_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261220_3';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261220_3';
-import { applyScene } from './board.js?v=20261220_3';
-import { openSettings } from './lobby.js?v=20261220_3';
-import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261220_3';
+  gear2Art, gear2RarityClass, gear2RarityLabel, GEAR2_UNIQUE_COUNT, GEAR2_UNIQUE_LIST, GEAR_ELEMENTS,
+} from '../data/gear2.js?v=20261221_1';
+import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261221_1';
+import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261221_1';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261221_1';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261221_1';
+import { applyScene } from './board.js?v=20261221_1';
+import { openSettings } from './lobby.js?v=20261221_1';
+import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261221_1';
 
 let tab = 'gear';         // gear | skill | codex
 export const setEquipTab = (t) => { tab = t; };
@@ -29,9 +30,12 @@ let skillTarget = 'normal';   // normal | field — 스킬 목록에서 누를 �
 let skillFilter = 'all';
 
 const RAR = RARITY2;
-const gr = (r) => `r-${r}`;                       // 등급 테두리 클래스
-const cellArt = (g) => `assets/ui/gear_${g.slot}_${['myth', 'transcend'].includes(g.rarity) ? 'legend' : g.rarity}.webp`;
-const itemArt = (g) => `assets/ui/gart_${g.slot}_${['myth', 'transcend'].includes(g.rarity) ? 'legend' : g.rarity}.webp`;
+const gr = (g) => gear2RarityClass(g);            // 등급 테두리 (+ 유일 오라)
+const cellArt = (g) => gear2Art(g);               // v13 장비 일러스트(투명 256px, 부위·종류·속성·등급별 104종)
+const itemArt = (g) => gear2Art(g);
+const uniqFx = (g) => (g.unique ? '<i class="uq-fx" aria-hidden="true"></i>' : '');
+const rarLabel = (g) => gear2RarityLabel(g);
+const rarClass = (g) => (g.unique ? 'uniq' : '');
 
 function hudBar() {
   return `<div class="hud-row">
@@ -99,7 +103,7 @@ function tabSub(t) {
     const max = CHARS.length + GEAR2.length + SKILL2_COUNT;
     return `수집 ${codexCount()} / ${max} · ${Math.round((codexCount() / max) * 100)}%`;
   }
-  return `장비 ${GEAR2.length}종 · 강화 +1~+${EQ2_MAX}`;
+  return `장비 ${GEAR2.length}종(유일 ${GEAR2_UNIQUE_COUNT}) · 강화 +1~+${EQ2_MAX}`;
 }
 
 const rerender = () => renderEquip2(document.getElementById('view'), document.getElementById('hud'), document.getElementById('backdrop'));
@@ -109,7 +113,7 @@ function slotCell(slot) {
   const id = state.gear.equipped[slot.key];
   const g = GEAR2_BY_ID[id];
   const el = h('button', {
-    class: `eq2-slot ${g ? `filled ${gr(g.rarity)}` : 'empty'}`,
+    class: `eq2-slot ${g ? `filled ${gr(g)}` : 'empty'}`,
     'aria-label': `${slot.name} · ${g ? `${g.name} +${g2lv(id)}` : '비어 있음'}`,
   });
   /* 프레임은 안쪽 장비 그림을 지운 빈 슬롯 프레임을 쓴다 — 미장착 상태에서 장비가 비쳐 보이지 않게 */
@@ -117,7 +121,7 @@ function slotCell(slot) {
     <img class="frame" src="assets/ui/eq_slot_${slot.key}_empty.webp" alt="" draggable="false">
     <span class="slot-badge">${icon(slot.ico)}<i>${slot.name}</i></span>
     ${g
-      ? `<span class="art-wrap"><img class="art" src="${itemArt(g)}" alt="" draggable="false"></span><span class="plus">+${g2lv(id)}</span>`
+      ? `<span class="art-wrap"><img class="art" src="${itemArt(g)}" alt="" draggable="false"></span><span class="plus">+${g2lv(id)}</span>${g.unique ? '<span class="uniq-tag">유일</span>' : ''}${uniqFx(g)}`
       : `<span class="empty-plus" aria-hidden="true">+</span><span class="empty-nm">비어 있음</span>`}`;
   el.addEventListener('click', () => {
     if (!g) {
@@ -166,8 +170,8 @@ function gearTab() {
   });
   wrap.append(fRow);
   const rRow = h('div', { class: 'eq2-filters' });
-  [['all', '전체 등급'], ...RARITY2_ORDER.map((r) => [r, RAR[r].name])].forEach(([k, label]) => {
-    const b = h('button', { class: `chip r ${rarityFilter === k ? 'on' : ''}`, text: label, style: k !== 'all' ? `--c:${RAR[k].color}` : '' });
+  [['all', '전체 등급'], ...RARITY2_ORDER.map((r) => [r, RAR[r].name]), ['unique', '✦ 유일']].forEach(([k, label]) => {
+    const b = h('button', { class: `chip r ${rarityFilter === k ? 'on' : ''}`, text: label, style: `--c:${k === 'all' ? '#f0ae35' : k === 'unique' ? '#ffd166' : RAR[k].color}` });
     b.addEventListener('click', () => { rarityFilter = k; rerender(); });
     rRow.append(b);
   });
@@ -177,7 +181,7 @@ function gearTab() {
   const headBar = h('div', { class: 'eq2-listhead' });
   const list = owned
     .map((id) => GEAR2_BY_ID[id])
-    .filter((g) => (slotFilter === 'all' || g.slot === slotFilter) && (rarityFilter === 'all' || g.rarity === rarityFilter))
+    .filter((g) => (slotFilter === 'all' || g.slot === slotFilter) && (rarityFilter === 'all' || (rarityFilter === 'unique' ? g.unique : g.rarity === rarityFilter)))
     .sort((a, b) => (b.order - a.order) || (g2lv(b.id) - g2lv(a.id)));
   headBar.innerHTML = `<span>보유 장비 <b>${owned.length}</b> / ${GEAR2.length}</span>
     <span class="tag">${list.length}종 표시</span>`;
@@ -189,14 +193,14 @@ function gearTab() {
   const grid = h('div', { class: 'eq2-grid' });
   list.forEach((g) => {
     const eq = state.gear.equipped[g.slot] === g.id;
-    const card = h('button', { class: `eq2-card ${gr(g.rarity)} ${eq ? 'on' : ''}` });
+    const card = h('button', { class: `eq2-card ${gr(g)} ${eq ? 'on' : ''}` });
     card.innerHTML = `
       <span class="eq2-cell"><img src="${cellArt(g)}" alt="" draggable="false"></span>
       <span class="eq2-art"><img src="${itemArt(g)}" alt="" draggable="false"></span>
       ${eq ? '<span class="eq2-on">장착</span>' : ''}
       <span class="eq2-plus">+${g2lv(g.id)}</span>
       <span class="eq2-nm">${g.name}</span>
-      <span class="eq2-rt" style="color:${RAR[g.rarity].color}">${RAR[g.rarity].name}</span>`;
+      <span class="eq2-rt ${rarClass(g)}" ${g.unique ? '' : `style="color:${RAR[g.rarity].color}"`}>${g.unique ? '✦ ' : ''}${rarLabel(g)}</span>${uniqFx(g)}`;
     card.addEventListener('click', () => openGearSheet(g.id));
     grid.append(card);
   });
@@ -229,16 +233,20 @@ function openGearSheet(id) {
   const nextText = lv < EQ2_MAX ? gear2StatText(g, lv + 1) : '-';
 
   const body = h('div');
+  const slotName = SLOTS2.find((s) => s.key === g.slot).name;
+  const elTxt = g.el && GEAR_ELEMENTS[g.el] ? ` · ${GEAR_ELEMENTS[g.el].name}` : '';
+  const rtxt = g.unique ? `유일 · ${r.name}` : r.name;
   body.innerHTML = `
-    <div class="eq2-sheet ${gr(g.rarity)}">
-      <div class="eq2-sheet-art">
+    <div class="eq2-sheet ${gr(g)}">
+      <div class="eq2-sheet-art ${gr(g)}">
         <img src="${cellArt(g)}" alt="" draggable="false">
         <img class="art" src="${itemArt(g)}" alt="" draggable="false">
-        <span class="eq2-plus">+${lv}</span>
+        <span class="eq2-plus">+${lv}</span>${uniqFx(g)}
       </div>
       <div class="eq2-sheet-meta">
-        <div class="nm" style="color:#4a2b0e">${g.name}</div>
-        <div class="sub">${r.name} · ${SLOTS2.find((s) => s.key === g.slot).name} · 전투력 ${nf(gear2Power(g, lv))}</div>
+        <div class="nm ${rarClass(g)}" ${g.unique ? '' : 'style="color:#4a2b0e"'}>${g.name}</div>
+        ${g.unique ? '<div class="eq2-uniq-note">✦ 유일템 · 서버에 단 하나뿐인 최상위 장비 ✦</div>' : ''}
+        <div class="sub">${rtxt}${elTxt} · ${slotName} · 전투력 ${nf(gear2Power(g, lv))}</div>
         <div class="eq2-bar"><i style="width:${(lv / EQ2_MAX) * 100}%"></i></div>
         <div class="sub">+${lv} / +${EQ2_MAX}</div>
       </div>
@@ -284,7 +292,7 @@ function openGearSheet(id) {
       },
     },
   ];
-  const modal = openModal({ title: '장비 상세', sub: `${r.name} · ${SLOTS2.find((s) => s.key === g.slot).name}`, body, actions: acts });
+  const modal = openModal({ title: '장비 상세', sub: `${g.unique ? '유일 · ' : ''}${r.name} · ${slotName}`, body, actions: acts });
 }
 
 function drawGear(times) {
@@ -302,7 +310,7 @@ function drawGear(times) {
     sub: best ? `최고 등급 · ${RAR[best.rarity].name}` : '',
     rows: Object.entries(counts).slice(0, 10).map(([id, n]) => {
       const g = GEAR2_BY_ID[id];
-      return { ico: `<img src="${cellArt(g)}" alt="" style="width:26px;height:26px;object-fit:contain">`, name: g.name, amt: `×${n}` };
+      return { ico: `<span class="rw-gear ${gr(g)}"><img src="${itemArt(g)}" alt="" draggable="false"></span>`, name: g.name, amt: `×${n}` };
     }),
     button: '확인',
   });
@@ -558,12 +566,16 @@ function codexTab() {
     const own = all.filter((g) => g2has(g.id)).length;
     return { r, all: all.length, own };
   });
+  const uOwn = GEAR2_UNIQUE_LIST.filter((g) => g2has(g.id)).length;
   byR.innerHTML = `<div class="panel-head">${icon('i-sword')}<span>장비 315종 수집</span>
     <span class="tag" style="margin-left:auto">${GEAR2.filter((g) => g2has(g.id)).length}/${GEAR2.length}</span></div>
     <div class="panel-body"><div class="codex-rarity">${counts.map((c) => `
       <div class="cr-row"><span class="dot" style="background:${RAR[c.r].color}"></span>
       <span class="nm">${RAR[c.r].name}</span><span class="num">${c.own}/${c.all}</span>
-      <span class="bar"><i style="width:${(c.own / c.all) * 100}%;background:${RAR[c.r].color}"></i></span></div>`).join('')}</div></div>`;
+      <span class="bar"><i style="width:${(c.own / c.all) * 100}%;background:${RAR[c.r].color}"></i></span></div>`).join('')}
+      <div class="cr-row uniq"><span class="dot uniq"></span>
+      <span class="nm">✦ 유일</span><span class="num">${uOwn}/${GEAR2_UNIQUE_COUNT}</span>
+      <span class="bar"><i style="width:${(uOwn / GEAR2_UNIQUE_COUNT) * 100}%;background:linear-gradient(90deg,#ffd166,#ff8ad8,#7ef2ff)"></i></span></div></div></div>`;
   wrap.append(byR);
 
   /* 스킬 수집 */
@@ -612,17 +624,17 @@ function codexTab() {
   all.innerHTML = `<div class="panel-head">${icon('i-chest')}<span>장비 도감 · 315종</span></div>`;
   const body = h('div', { class: 'panel-body' });
   const gf = h('div', { class: 'eq2-filters' });
-  [['all', '전체'], ...RARITY2_ORDER.map((r) => [r, RAR[r].name])].forEach(([k, label]) => {
-    const b = h('button', { class: `chip r ${rarityFilter === k ? 'on' : ''}`, text: label, style: k !== 'all' ? `--c:${RAR[k].color}` : '' });
+  [['all', '전체'], ...RARITY2_ORDER.map((r) => [r, RAR[r].name]), ['unique', '✦ 유일']].forEach(([k, label]) => {
+    const b = h('button', { class: `chip r ${rarityFilter === k ? 'on' : ''}`, text: label, style: `--c:${k === 'all' ? '#f0ae35' : k === 'unique' ? '#ffd166' : RAR[k].color}` });
     b.addEventListener('click', () => { rarityFilter = k; rerender(); });
     gf.append(b);
   });
   body.append(gf);
   const listWrap = h('div', { class: 'codex-gear' });
-  GEAR2.filter((g) => rarityFilter === 'all' || g.rarity === rarityFilter).forEach((g) => {
+  GEAR2.filter((g) => rarityFilter === 'all' || (rarityFilter === 'unique' ? g.unique : g.rarity === rarityFilter)).forEach((g) => {
     const owned = g2has(g.id);
-    const c = h('div', { class: `codex-gcell ${gr(g.rarity)} ${owned ? '' : 'locked'}` });
-    c.innerHTML = `<img src="${cellArt(g)}" alt="" draggable="false"><span class="nm">${owned ? g.name : '???'}</span>`;
+    const c = h('div', { class: `codex-gcell ${gr(g)} ${owned ? '' : 'locked'}` });
+    c.innerHTML = `<img src="${cellArt(g)}" alt="" draggable="false">${g.unique ? '<span class="uniq-tag">유일</span>' : ''}<span class="nm">${owned ? g.name : '???'}</span>${uniqFx(g)}`;
     listWrap.append(c);
   });
   body.append(listWrap);

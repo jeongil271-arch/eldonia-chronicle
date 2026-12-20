@@ -3,13 +3,14 @@
    시안 톤: 양피지 패널 + 금테 + 나무 프레임
    ========================================================= */
 
-/* ---------- 등급 테두리 (장비 315종 공통) ---------- */
-.r-common    { --rc: #9fb0c4; }
-.r-rare      { --rc: #5fb8ff; }
-.r-hero      { --rc: #c88cff; }
-.r-legend    { --rc: #ffc247; }
-.r-myth      { --rc: #ff7ad9; }
-.r-transcend { --rc: #7ef2ff; }
+/* ---------- 등급 테두리 (장비 315종 공통) · v13에서 등급별 그라디언트/글로우 추가 ---------- */
+.r-common    { --rc: #9fb0c4; --rglow: rgba(159, 176, 196, .30); --rgrad: linear-gradient(180deg, #dbe3ee, #8a99ab); }
+.r-rare      { --rc: #5fb8ff; --rglow: rgba(95, 184, 255, .45); --rgrad: linear-gradient(135deg, #d6f0ff, #39a6ff, #bfe6ff); }
+.r-hero      { --rc: #c88cff; --rglow: rgba(200, 140, 255, .55); --rgrad: linear-gradient(135deg, #f4dcff, #b46bff, #e5b8ff, #9b4dff); }
+.r-legend    { --rc: #ffc247; --rglow: rgba(255, 194, 71, .65); --rgrad: linear-gradient(135deg, #fff6c2, #ffc247, #ff7a18, #ffe08a, #ffb020); }
+.r-myth      { --rc: #ff7ad9; --rglow: rgba(255, 122, 217, .70); --rgrad: linear-gradient(135deg, #ffe0f4, #ff5cc8, #9b3bff, #ff9be4, #ff5cc8); }
+.r-transcend { --rc: #7ef2ff; --rglow: rgba(126, 242, 255, .75); --rgrad: linear-gradient(135deg, #e0fdff, #35d6ff, #8b7bff, #b6fff2, #35d6ff); }
+.r-unique    { --rc: #ffd166; --rglow: rgba(255, 209, 102, .92); --rgrad: conic-gradient(from 0deg, #fff6c8, #ffd166, #ff8ad8, #7ef2ff, #9b7bff, #ffd166, #fff6c8); }
 
 /* ---------- 공통 세그먼트 탭 ---------- */
 .seg2 {
@@ -663,3 +664,186 @@
 .codex-cell img.silhouette,
 .fuse-card img.silhouette,
 .gacha-card img.silhouette { filter: brightness(0) saturate(0) !important; opacity: .55 !important; }
+
+/* =========================================================
+   v13 — 장비 일러스트 104종 · 등급별 테두리(일반→유일) · 유일 오라/반짝임
+   (장비 아이콘이 보이는 영역에만 적용 — 다른 확정 화면은 그대로)
+   ========================================================= */
+
+/* 일러스트 여백(6%) 보정으로 아이콘을 약간 키움 */
+.eq2-card .eq2-art { width: 42px; height: 42px; }
+.eq2-slot .art-wrap { width: 78%; height: 68%; }
+.eq2-sheet-art img.art { width: 74%; height: 74%; }
+
+/* ---------- 등급 테두리: 등급이 높을수록 그라디언트 링 + 글로우 + 광택 ---------- */
+.eq2-card.r-rare { box-shadow: 0 0 0 1px rgba(95, 184, 255, .35), 0 3px 8px rgba(0, 0, 0, .22), 0 0 8px var(--rglow); }
+.eq2-card.r-hero { box-shadow: 0 3px 8px rgba(0, 0, 0, .25), 0 0 11px var(--rglow); }
+.eq2-card.r-legend { box-shadow: 0 3px 9px rgba(0, 0, 0, .28), 0 0 14px var(--rglow), inset 0 0 8px rgba(255, 205, 90, .25); }
+.eq2-card.r-myth { box-shadow: 0 3px 9px rgba(0, 0, 0, .3), 0 0 16px var(--rglow), inset 0 0 9px rgba(255, 122, 217, .24); }
+.eq2-card.r-transcend { box-shadow: 0 3px 9px rgba(0, 0, 0, .3), 0 0 17px var(--rglow), inset 0 0 9px rgba(126, 242, 255, .25); }
+
+.eq2-card.r-hero, .eq2-card.r-legend, .eq2-card.r-myth, .eq2-card.r-transcend,
+.codex-gcell.r-hero, .codex-gcell.r-legend, .codex-gcell.r-myth, .codex-gcell.r-transcend {
+  border-color: transparent;
+}
+.eq2-card.r-hero::before, .eq2-card.r-legend::before, .eq2-card.r-myth::before, .eq2-card.r-transcend::before,
+.codex-gcell.r-hero::before, .codex-gcell.r-legend::before, .codex-gcell.r-myth::before, .codex-gcell.r-transcend::before {
+  content: ''; position: absolute; inset: -2px; border-radius: 13px; padding: 2px;
+  background: var(--rgrad);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  pointer-events: none; z-index: 3;
+}
+.codex-gcell.r-hero::before, .codex-gcell.r-legend::before, .codex-gcell.r-myth::before, .codex-gcell.r-transcend::before, .codex-gcell.r-unique::before {
+  border-radius: 10px; padding: 1.8px;
+}
+
+/* 전설 이상: 카드 위를 지나가는 광택 스윕 */
+.eq2-card.r-legend::after, .eq2-card.r-myth::after, .eq2-card.r-transcend::after {
+  content: ''; position: absolute; inset: 0; border-radius: 10px; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, .55) 48%, transparent 60%);
+  background-size: 260% 100%; background-position: 130% 0;
+  animation: rarShine 4.2s ease-in-out infinite; mix-blend-mode: screen;
+}
+@keyframes rarShine { 0%, 55% { background-position: 130% 0; } 100% { background-position: -60% 0; } }
+
+/* 등급 글로우: 장착 슬롯 · 상세 시트 · 보상 아이콘 · 도감 셀 */
+.eq2-slot.r-rare { box-shadow: 0 0 9px var(--rglow), inset 0 0 0 2px rgba(95, 184, 255, .55); }
+.eq2-slot.r-hero { box-shadow: 0 0 11px var(--rglow), inset 0 0 0 2px rgba(200, 140, 255, .65); }
+.eq2-slot.r-legend { box-shadow: 0 0 13px var(--rglow), inset 0 0 0 2px rgba(255, 194, 71, .8), inset 0 0 12px rgba(255, 194, 71, .28); }
+.eq2-slot.r-myth { box-shadow: 0 0 14px var(--rglow), inset 0 0 0 2px rgba(255, 122, 217, .82), inset 0 0 12px rgba(255, 122, 217, .3); }
+.eq2-slot.r-transcend { box-shadow: 0 0 15px var(--rglow), inset 0 0 0 2px rgba(126, 242, 255, .85), inset 0 0 12px rgba(126, 242, 255, .32); }
+
+.eq2-sheet-art { box-shadow: 0 0 8px var(--rglow, transparent); }
+.eq2-sheet-art.r-legend { background: radial-gradient(circle at 50% 40%, #4a3210, #1d1208); box-shadow: 0 0 14px var(--rglow), inset 0 0 10px rgba(255, 194, 71, .3); }
+.eq2-sheet-art.r-myth { background: radial-gradient(circle at 50% 40%, #46203f, #1a0d18); box-shadow: 0 0 15px var(--rglow), inset 0 0 10px rgba(255, 122, 217, .3); }
+.eq2-sheet-art.r-transcend { background: radial-gradient(circle at 50% 40%, #123a4a, #08141c); box-shadow: 0 0 16px var(--rglow), inset 0 0 10px rgba(126, 242, 255, .32); }
+.eq2-sheet-art.r-unique { border-color: transparent; background: radial-gradient(circle at 50% 42%, #4a2f5c, #1b1024 58%, #120a1a); box-shadow: 0 0 18px rgba(255, 209, 102, .9), 0 0 30px rgba(255, 122, 217, .5), inset 0 0 12px rgba(255, 220, 150, .35); }
+
+/* ---------- 도감 장비 셀: 투명 일러스트가 살아나도록 어두운 배경 + 등급 테두리 ---------- */
+.codex-gcell { background: radial-gradient(circle at 50% 44%, #35220f, #150d05); }
+.codex-gcell img { opacity: .96; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .55)); }
+.codex-gcell .nm { color: #ffe6b8; }
+.codex-gcell.r-rare { box-shadow: 0 0 6px var(--rglow); }
+.codex-gcell.r-hero { box-shadow: 0 0 8px var(--rglow), inset 0 0 6px rgba(200, 140, 255, .25); }
+.codex-gcell.r-legend { box-shadow: 0 0 9px var(--rglow), inset 0 0 6px rgba(255, 194, 71, .28); }
+.codex-gcell.r-myth { box-shadow: 0 0 10px var(--rglow), inset 0 0 6px rgba(255, 122, 217, .28); }
+.codex-gcell.r-transcend { box-shadow: 0 0 11px var(--rglow), inset 0 0 6px rgba(126, 242, 255, .28); }
+.codex-gcell.locked { filter: grayscale(1) brightness(.72); }
+.codex-gcell.locked.r-unique { filter: none; opacity: .78; }
+.codex-gcell.locked.r-unique img { filter: grayscale(1) brightness(.55); }
+
+/* ---------- 보상/대장간 장비 아이콘 ---------- */
+.rw-gear { position: relative; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  background: radial-gradient(circle at 50% 42%, #3b2716, #1d1208); border: 2px solid var(--rc); box-shadow: 0 0 7px var(--rglow, transparent); }
+.rw-gear img { width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.rw-gear.r-unique { border-color: #ffd166; background: radial-gradient(circle at 50% 42%, #4a2f5c, #1b1024 60%, #120a1a);
+  box-shadow: 0 0 10px rgba(255, 209, 102, .9), 0 0 18px rgba(255, 122, 217, .5); }
+.rw-gear.r-unique::after { content: ''; position: absolute; inset: -2px; border-radius: 10px; padding: 2px;
+  background: conic-gradient(from 0deg, #fff6c8, #ffd166, #ff8ad8, #7ef2ff, #9b7bff, #ffd166, #fff6c8);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; animation: uniqHue 4s linear infinite; pointer-events: none; }
+
+/* ---------- 유일템: 황금빛 + 무지개/성운 오라 링 + 반짝임 ---------- */
+.eq2-card.r-unique {
+  border-color: transparent;
+  background: linear-gradient(155deg, #fff8dc 0%, #ffeab0 28%, #ffd9f2 54%, #d9f4ff 78%, #efe2ff 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35), 0 0 20px rgba(255, 209, 102, .88), 0 0 34px rgba(255, 122, 217, .45), inset 0 0 12px rgba(255, 230, 150, .4);
+  animation: uniqPulse 2.6s ease-in-out infinite;
+}
+.eq2-card.r-unique::before, .codex-gcell.r-unique::before, .eq2-sheet-art.r-unique::before, .eq2-slot.r-unique::before {
+  content: ''; position: absolute; inset: -2px; border-radius: 14px; padding: 2.5px;
+  background: conic-gradient(from 0deg, #fff6c8, #ffd166, #ff8ad8, #7ef2ff, #9b7bff, #ffd166, #fff6c8);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  pointer-events: none; z-index: 5; animation: uniqHue 4s linear infinite;
+}
+.eq2-slot.r-unique::before { border-radius: 15px; padding: 2.2px; }
+.eq2-card.r-unique::after {
+  content: ''; position: absolute; inset: 0; border-radius: 10px; pointer-events: none; z-index: 2;
+  background: linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, .7) 47%, rgba(255, 240, 170, .55) 52%, transparent 64%);
+  background-size: 240% 100%; background-position: 130% 0;
+  animation: rarShine 3.2s ease-in-out infinite; mix-blend-mode: screen;
+}
+.eq2-slot.r-unique {
+  box-shadow: 0 0 14px rgba(255, 180, 120, .9), 0 0 24px rgba(255, 110, 210, .5), inset 0 0 0 2px rgba(255, 225, 140, .92), inset 0 0 14px rgba(255, 200, 120, .42);
+  animation: uniqPulse 2.6s ease-in-out infinite;
+}
+.eq2-sheet.r-unique { padding: 4px 6px; border-radius: 12px; background: linear-gradient(120deg, rgba(255, 244, 200, .55), rgba(255, 214, 244, .5), rgba(210, 240, 255, .5)); }
+@keyframes uniqHue {
+  0% { filter: hue-rotate(0deg) saturate(1.3); }
+  50% { filter: hue-rotate(180deg) saturate(1.45) brightness(1.15); }
+  100% { filter: hue-rotate(360deg) saturate(1.3); }
+}
+@keyframes uniqPulse {
+  0%, 100% { box-shadow: 0 4px 12px rgba(0, 0, 0, .35), 0 0 16px rgba(255, 209, 102, .78), 0 0 28px rgba(255, 122, 217, .38), inset 0 0 12px rgba(255, 230, 150, .35); }
+  50% { box-shadow: 0 4px 12px rgba(0, 0, 0, .35), 0 0 24px rgba(255, 209, 102, 1), 0 0 40px rgba(255, 122, 217, .6), 0 0 52px rgba(126, 242, 255, .38), inset 0 0 14px rgba(255, 230, 150, .5); }
+}
+.eq2-slot.r-unique { animation-name: uniqPulseSlot; }
+@keyframes uniqPulseSlot {
+  0%, 100% { box-shadow: 0 0 12px rgba(255, 180, 120, .8), 0 0 20px rgba(255, 110, 210, .42), inset 0 0 0 2px rgba(255, 225, 140, .85), inset 0 0 12px rgba(255, 200, 120, .35); }
+  50% { box-shadow: 0 0 18px rgba(255, 200, 130, 1), 0 0 30px rgba(255, 110, 210, .68), 0 0 40px rgba(126, 242, 255, .35), inset 0 0 0 2px rgba(255, 240, 170, 1), inset 0 0 16px rgba(255, 210, 130, .55); }
+}
+
+/* 반짝이는 별가루 (유일템 전용 .uq-fx) */
+.uq-fx { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 6; overflow: hidden; }
+.uq-fx::before, .uq-fx::after {
+  content: ''; position: absolute; width: 11px; height: 11px;
+  background: radial-gradient(circle, #fff 0 24%, #ffe27a 46%, rgba(255, 138, 216, .88) 72%, transparent 100%);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 4px #ffe27a);
+  animation: uqTwinkle 1.9s ease-in-out infinite;
+}
+.uq-fx::before { left: 4%; top: 3%; }
+.uq-fx::after { right: 5%; bottom: 5%; width: 9px; height: 9px; animation-delay: .95s; }
+@keyframes uqTwinkle {
+  0%, 100% { transform: scale(.35) rotate(0deg); opacity: .3; }
+  50% { transform: scale(1.15) rotate(90deg); opacity: 1; }
+}
+
+/* 유일 배지 · 금빛 그라디언트 텍스트 */
+.uniq-tag {
+  position: absolute; left: 3px; top: 3px; z-index: 7; font-size: 7px; font-weight: 900; letter-spacing: -.2px;
+  color: #4a2602; padding: 0 4px 0 3px; border-radius: 5px; border: 1px solid #fff6d8; white-space: nowrap;
+  background: linear-gradient(180deg, #fff6c8, #ffd166 45%, #ff8ad8 100%);
+  box-shadow: 0 0 6px rgba(255, 209, 102, .9);
+}
+.codex-gcell .uniq-tag { font-size: 6px; padding: 0 2px; left: 2px; top: 2px; }
+.eq2-slot .uniq-tag { left: auto; right: 4px; top: 20px; font-size: 7.5px; }
+.eq2-card .eq2-rt.uniq, .eq2-sheet-meta .nm.uniq {
+  background: linear-gradient(90deg, #b26a00, #e08a00, #c2378f, #6a3bd0, #1187b0, #b26a00);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent !important;
+  animation: uniqText 4s linear infinite;
+}
+.eq2-card .eq2-rt.uniq { font-size: 8px; }
+@keyframes uniqText { to { background-position: 220% 0; } }
+
+.eq2-uniq-note {
+  display: inline-block; margin: 2px 0 3px; font-size: 9.5px; font-weight: 900; letter-spacing: -.2px;
+  padding: 2px 7px; border-radius: 999px; color: #5a2c02;
+  background: linear-gradient(90deg, #fff3b0, #ffd166, #ff9be4, #9be7ff, #ffd166, #fff3b0);
+  background-size: 200% 100%; animation: uniqNote 3s linear infinite;
+  box-shadow: 0 0 8px rgba(255, 209, 102, .7);
+}
+@keyframes uniqNote { to { background-position: 200% 0; } }
+
+/* 도감 유일 행 도트 */
+.cr-row .dot.uniq { background: conic-gradient(from 0deg, #fff6c8, #ffd166, #ff8ad8, #7ef2ff, #9b7bff, #ffd166); box-shadow: 0 0 5px rgba(255, 209, 102, .9); }
+.cr-row.uniq .nm { color: #b26a00; }
+
+/* 마이룸 진열장 유일템 오라 */
+.room-slot .slot-case.r-unique { filter: drop-shadow(0 0 6px rgba(255, 209, 102, .95)) drop-shadow(0 0 12px rgba(255, 122, 217, .55)); }
+.sp-cell.r-unique { border-color: #ffd166; background: linear-gradient(155deg, #fff8dc, #ffeab0 30%, #ffd9f2 58%, #d9f4ff 84%, #efe2ff); box-shadow: 0 0 10px rgba(255, 209, 102, .85); }
+
+/* 좁은 화면에서 유일 배지가 넘치지 않게 */
+@media (max-width: 380px) {
+  .eq2-card .eq2-rt.uniq { font-size: 7.5px; }
+}
+
+/* 인라인 유일 배지 (대장간 목록 등) */
+.uniq-inline {
+  display: inline-block; font-size: 8px; font-weight: 900; padding: 0 5px; border-radius: 999px; vertical-align: 1px;
+  color: #4a2602; background: linear-gradient(180deg, #fff6c8, #ffd166 45%, #ff8ad8);
+  box-shadow: 0 0 6px rgba(255, 209, 102, .85); white-space: nowrap;
+}
