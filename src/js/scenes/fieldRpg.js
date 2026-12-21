@@ -4,24 +4,49 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261221_1';
-import { sfx } from '../core/audio.js?v=20261221_1';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261221_1';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261221_1';
-import { ITEMS } from '../data/items.js?v=20261221_1';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261221_1';
-import { charImg, charScale } from '../data/chars.js?v=20261221_1';
-import { charFace, monArt } from '../art.js?v=20261221_1';
-import { openModal, toast } from '../core/ui.js?v=20261221_1';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_1';
+import { sfx } from '../core/audio.js?v=20261222_1';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_1';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_1';
+import { ITEMS } from '../data/items.js?v=20261222_1';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_1';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_1';
+import { charFace, monArt } from '../art.js?v=20261222_1';
+import { openModal, toast } from '../core/ui.js?v=20261222_1';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
-const MW = 44;
-const MH = 44;
-const MAP_W = MW * TILE;
-const MAP_H = MH * TILE;
+const MW = 440;            /* v14: 44 → 440 (면적 100배) */
+const MH = 440;
+const MAP_W = MW * TILE;   /* 17,600px */
+const MAP_H = MH * TILE;   /* 17,600px */
+const CHUNK_PX = 640;      /* 640×640px 청크 단위 스트리밍 (16×16 타일) */
+const CHUNK_TILES = CHUNK_PX / TILE;
+const CHUNKS_X = Math.ceil(MW / CHUNK_TILES);
+const CHUNKS_Y = Math.ceil(MH / CHUNK_TILES);
+const CHUNK_CANVAS_MAX = 20;
 const TARGET = 20;
 const BOSS_AT = 9;
+
+/* v14: 구역(바이옴·랜드마크) 8종 — 지역 시드로 위치가 조금씩 달라진다 */
+const ZONE_DEFS = [
+  { id: 'plaza',   name: '시작 광장',        icon: '🏛️', fx: 0.42, fy: 0.62, r: 10, tier: 0,   tint: '#ffe2a0', mapColor: '#e2cf90' },
+  { id: 'forest',  name: '고목 숲',          icon: '🌳', fx: 0.19, fy: 0.43, r: 18, tier: 1,   tint: '#2f8a4a', mapColor: '#3f8f4a' },
+  { id: 'river',   name: '굽이치는 강 나루',  icon: '🌉', fx: 0.55, fy: 0.20, r: 13, tier: 2,   tint: '#5ec8e8', mapColor: '#4aa6cc' },
+  { id: 'crystal', name: '수정 언덕',         icon: '💠', fx: 0.84, fy: 0.11, r: 14, tier: 2.5, tint: '#9f8fe8', mapColor: '#8f7ad6' },
+  { id: 'ruins',   name: '폐허 신전 터',      icon: '🏛', fx: 0.78, fy: 0.34, r: 16, tier: 3,   tint: '#c9bfa4', mapColor: '#9a917c' },
+  { id: 'lake',    name: '달빛 호수',         icon: '🌙', fx: 0.62, fy: 0.80, r: 15, tier: 3,   tint: '#4aa8dc', mapColor: '#3f88b8' },
+  { id: 'altar',   name: '숨겨진 보물 제단',   icon: '💎', fx: 0.14, fy: 0.80, r: 12, tier: 4,   tint: '#d8b040', mapColor: '#c9a13a' },
+  { id: 'nest',    name: '몬스터 둥지',       icon: '💀', fx: 0.87, fy: 0.76, r: 16, tier: 5,   tint: '#8a3a2a', mapColor: '#8a3a2a' },
+];
+
+/* v14: 전설·초월 신수 발밑 오라·꼬리 색 */
+const CHAR_AURA = {
+  crystaldragon: ['#8fe8ff', '#e8fbff'],
+  thundertiger: ['#ffe27a', '#b9a6ff'],
+  goldenphoenix: ['#ffd166', '#ff8a3d'],
+  nebuladragon: ['#b9a6ff', '#7dd3fc'],
+};
 
 const THEMES = {
   forest: {
@@ -453,6 +478,7 @@ export function stopFieldRpg(silent = false) {
   const s = S;
   S = null;
   cancelAnimationFrame(s.raf);
+  if (s.mapTimer) clearInterval(s.mapTimer);
   window.removeEventListener('keydown', s.onKeyDown);
   window.removeEventListener('keyup', s.onKeyUp);
   window.removeEventListener('resize', s.onResize);
@@ -482,11 +508,12 @@ export function startFieldRpg(region) {
           <div class="fr-portrait" id="frPortrait"><img src="${charFace(state.char)}" alt="" draggable="false"></div>
           <div class="fr-hp" id="frHp"><i id="frHpFill"></i><span id="frHpTxt">HP ${nf(stats.hp)} / ${nf(stats.hp)}</span></div>
         </div>
-        <div class="fr-minimap"><canvas id="frMini" width="158" height="158"></canvas></div>
+        <div class="fr-minimap" id="frMiniWrap" role="button" tabindex="0" aria-label="전체 지도 열기"><canvas id="frMini" width="158" height="158"></canvas><span class="fr-mini-badge">지도</span></div>
       </div>
       <div class="fr-banner">
         <div class="fr-title"><i class="fr-cap l"></i><span>${region.name} · ${idx + 1}지역</span><i class="fr-cap r"></i></div>
         <div class="fr-kills"><span>처치 <b id="frKills">0</b>/${TARGET}</span></div>
+        <div class="fr-zone" id="frZoneChip"><span id="frZoneIco">🏛️</span><span id="frZoneName">시작 광장</span></div>
       </div>
       <div class="fr-tr">
         <div class="fr-coin"><span class="fr-coin-ico">${IC.coin}</span><span class="fr-coin-val" id="frGold">${nf(state.gold)}</span></div>
@@ -505,6 +532,21 @@ export function startFieldRpg(region) {
       <button class="fr-medal sk2" id="frSk2" aria-label="스킬 3"><i class="fr-cd"></i><b class="fr-cdt"></b></button>
       <button class="fr-dodge" id="frDodge" aria-label="회피">${IC.dodge}<i class="fr-cd"></i><b class="fr-cdt"></b></button>
       <button class="fr-attack" id="frAttack" aria-label="기본 공격">${IC.sword}</button>
+    </div>
+    <button class="fr-portal-hint" id="frPortalHint" aria-label="이정표 빠른 이동"><b>✦ 이정표</b><span>탭하여 지도에서 이동</span></button>
+    <div class="fr-mapmodal" id="frMapModal" hidden>
+      <div class="fr-mapbox" role="dialog" aria-label="월드 지도">
+        <div class="fr-maphead"><b>🗺️ 월드 지도</b><span>${region.name} · 8개 구역 · 17,600 × 17,600</span><button class="fr-mapx" id="frMapX" aria-label="지도 닫기">✕</button></div>
+        <div class="fr-mapcanvas-wrap"><canvas id="frMapCanvas" width="720" height="720"></canvas></div>
+        <div class="fr-maplegend">
+          <span><i class="lg me"></i>현재 위치</span>
+          <span><i class="lg pt on"></i>발견한 이정표</span>
+          <span><i class="lg pt"></i>미발견</span>
+          <span><i class="lg ch"></i>보물상자</span>
+          <span><i class="lg bs"></i>보스 둥지</span>
+        </div>
+        <div class="fr-mapfoot"><span id="frMapTip">발견한 이정표를 탭하면 즉시 이동해요</span><button class="fr-mapclose" id="frMapClose">닫기</button></div>
+      </div>
     </div>`;
   const viewEl = document.getElementById('view');
   document.getElementById('hud').innerHTML = '';
@@ -520,14 +562,19 @@ export function startFieldRpg(region) {
 
   /* ---- 상태 ---- */
   const now = performance.now();
+  const charTier = (CHAR_BY_ID[state.char] || {}).tier || 'normal'; /* normal | legend | transcendent */
   S = {
     region, regionIdx: idx, part: region.part, theme, T, root, canvas, ctx, mini, mctx,
     rnd: mulberry(hashStr(`field:${region.id}`)),
-    stats,
+    stats, charTier,
     tiles: new Uint8Array(MW * MH),
-    obstacles: [], chests: [], spr: { big: [], rock: [], chestClosed: null, chestOpen: null, tree: [] },
-    mapCanvas: null, miniBase: null, miniCtx: null,
-    shimmers: [], spawnPoints: [], spawnTile: { x: 11, y: 35 },
+    zones: [], zoneById: {}, palettes: null, lake: null,
+    structures: [], keepClear: [], portals: [], portalById: {}, chests: [],
+    spr: { tree: [], rock: [], chestClosed: null, chestOpen: null, ghost: null },
+    overview: null, miniCtx: mctx,
+    chunkCanvas: new Map(), chunkDataMap: new Map(),
+    pathPts: [], routes: [], bridgePlanks: [], bridgeSpans: [],
+    spawnTile: { x: 0, y: 0 },
     player: {
       x: 0, y: 0, vx: 0, vy: 0, hp: stats.hp, maxHp: stats.hp,
       dir: -Math.PI / 2, facing: -Math.PI / 2, flip: false,
@@ -535,6 +582,7 @@ export function startFieldRpg(region) {
       invuln: 0, hurtT: 0, stepT: 0, downT: 0, hasteT: 0, kbx: 0, kby: 0, comboT: 0,
       dustT: 0, lunge: null, skillPose: null,
       atkBbT: 0, atkPct: 0, shieldT: 0, shieldPct: 0, regenT: 0, regenRate: 0, regenFxT: 0,
+      ghosts: [], ghostT: 0, lean: 0,
     },
     monsters: [], boss: null, bossSpawned: false, bossAlive: false,
     respawnQ: [], coins: [], floats: [], fx: [], particles: [], ambient: [],
@@ -547,11 +595,17 @@ export function startFieldRpg(region) {
     keys: new Set(),
     dpr: 1, vw: 390, vh: 844,
     hpShown: stats.hp, goldShown: state.gold, killsShown: 0,
+    zoneNow: null, zoneT: 0, portalT: 0, portalNearId: null,
+    cullT: 0.4, spawnPulseT: 1.2,
+    fade: null, mapOpen: false, mapPaused: false, mapTimer: 0,
     dom: {
       hpFill: $('frHpFill'), hpTxt: $('frHpTxt'), kills: $('frKills'), gold: $('frGold'),
       hurt: $('frHurt'), boss: $('frBoss'), bossTxt: $('frBossTxt'), joy: $('frJoy'), knob: $('frKnob'),
       joyZone: $('frJoyZone'), exit: $('frExit'), atk: $('frAttack'), dodge: $('frDodge'),
       skEls: [$('frSk0'), $('frSk1'), $('frSk2')],
+      miniWrap: $('frMiniWrap'), zoneChip: $('frZoneChip'), zoneIco: $('frZoneIco'), zoneName: $('frZoneName'),
+      portalHint: $('frPortalHint'),
+      mapModal: $('frMapModal'), mapCanvas: $('frMapCanvas'), mapTip: $('frMapTip'), mapClose: $('frMapClose'), mapX: $('frMapX'),
     },
     onKeyDown: null, onKeyUp: null, onResize: null,
   };
@@ -560,21 +614,20 @@ export function startFieldRpg(region) {
   /* ---- 맵 생성 + 프리렌더 ---- */
   buildWorld();
   buildSprites();
-  paintBase();
-  buildMiniBase();
+  buildOverview();
 
   /* ---- 캔버스 크기 ---- */
   resize();
   S.onResize = () => resize();
   window.addEventListener('resize', S.onResize);
 
-  /* ---- 초기 몬스터 ---- */
-  const pool = FIELD_POOL[theme] || FIELD_POOL.forest;
-  /* 첫 화면(시안 구도)에 몬스터가 보이도록 가까운 스폰 지점부터 배치 */
-  const nearPts = [...S.spawnPoints].sort((a, b) => Math.hypot(a.x - S.player.x, a.y - S.player.y) - Math.hypot(b.x - S.player.x, b.y - S.player.y));
-  for (let i = 0; i < 10; i++) {
-    const sp = i < 6 ? nearPts[i % Math.max(1, Math.min(6, nearPts.length))] : S.spawnPoints[(i * 3 + 2) % S.spawnPoints.length];
-    spawnMonster(pool[i % pool.length], sp.x + (Math.random() - 0.5) * 40, sp.y + (Math.random() - 0.5) * 40, false);
+  /* ---- 초기 몬스터 — 플레이어 주변(광장 밖)에 배치 ---- */
+  prewarmChunksSync(1);
+  spawnNear(10, 260, 560);
+  /* 첫 화면에 확실히 보이는 근처 몬스터 2~3마리 */
+  for (let i = 0; i < 3; i++) {
+    const nx = S.player.x + (i - 1) * 105, ny = S.player.y - 285 - i * 34;
+    if (!blocked(nx, ny, 18)) spawnMonster(pickMonsterKey(nx, ny), nx, ny, false, zoneTierAt(nx, ny));
   }
   /* ---- 앰비언트 파티클 ---- */
   for (let i = 0; i < 16; i++) {
@@ -583,6 +636,7 @@ export function startFieldRpg(region) {
 
   /* ---- 입력 연결 ---- */
   bindControls();
+  bindMapUi();
   S.onKeyDown = (e) => {
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -592,6 +646,8 @@ export function startFieldRpg(region) {
     else if (k === '1') useSkill(0);
     else if (k === '2') useSkill(1);
     else if (k === '3') useSkill(2);
+    else if (k === 'm') { if (S.mapOpen) closeMap(); else openMap(); }
+    else if (k === 'escape' && S.mapOpen) closeMap();
   };
   S.onKeyUp = (e) => { S.keys.delete(e.key.toLowerCase()); };
   window.addEventListener('keydown', S.onKeyDown);
@@ -609,7 +665,7 @@ export function startFieldRpg(region) {
           shieldT: +S.player.shieldT.toFixed(2), shieldPct: S.player.shieldPct, regenT: +S.player.regenT.toFixed(2),
         },
       },
-      monsters: S.monsters.filter((m) => !m.dead).map((m) => ({ key: m.key, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), dead: m.dead, slowT: +(m.slowT || 0).toFixed(2), stunT: +(m.stunT || 0).toFixed(2), burnT: +(m.burnT || 0).toFixed(2) })),
+      monsters: S.monsters.filter((m) => !m.dead).map((m) => ({ key: m.key, x: Math.round(m.x), y: Math.round(m.y), hp: Math.round(m.hp), dead: m.dead, elite: !!m.elite, zt: m.zt || 0, isBoss: !!m.isBoss, slowT: +(m.slowT || 0).toFixed(2), stunT: +(m.stunT || 0).toFixed(2), burnT: +(m.burnT || 0).toFixed(2) })),
       boss: S.boss ? { name: S.boss.name, hp: Math.round(S.boss.hp), x: Math.round(S.boss.x), y: Math.round(S.boss.y) } : null,
       chests: S.chests.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), opened: c.opened })),
       skills: S.skills.map((sk) => ({
@@ -632,8 +688,28 @@ export function startFieldRpg(region) {
       burning: S.monsters.filter((m) => !m.dead && m.burnT > 0).length,
       gold: state.gold, shards: state.shards, coins: S.coins.length,
       cam: { x: Math.round(S.cam.x), y: Math.round(S.cam.y) },
+      zone: S.zoneNow, zoneName: (zoneAt(S.player.x, S.player.y) || {}).name || '야생 지대',
+      zoneTier: zoneTierAt(S.player.x, S.player.y),
+      tier: S.charTier, tierName: (CHAR_BY_ID[state.char] || {}).tier || 'normal',
+      ghosts: S.player.ghosts.length, lean: +(S.player.lean || 0).toFixed(3),
+      portals: S.portals.map((p) => ({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y), discovered: p.discovered })),
+      mapOpen: S.mapOpen, fade: S.fade ? S.fade.phase : null,
+      chunks: { canvas: S.chunkCanvas.size, data: S.chunkDataMap.size, max: CHUNK_CANVAS_MAX },
+      world: { w: MAP_W, h: MAP_H, mw: MW, mh: MH, chunkPx: CHUNK_PX },
+      elites: S.monsters.filter((m) => !m.dead && m.elite).length,
+      chestsDetail: S.chests.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), opened: c.opened, grade: c.grade, zone: c.zone })),
     }),
-    teleport: (x, y) => { S.player.x = x; S.player.y = y; S.cam.x = x; S.cam.y = y; },
+    teleport: (x, y) => { S.player.x = x; S.player.y = y; S.cam.x = x; S.cam.y = y; prewarmChunksSync(1); },
+    gotoPortal: (id) => { const p = S.portalById[id]; if (!p) return false; p.discovered = true; startTeleport(p); return true; },
+    discoverAll: () => { for (const p of S.portals) p.discovered = true; },
+    openMap: () => openMap(),
+    closeMap: () => closeMap(),
+    zones: () => S.zones.map((z) => ({ id: z.id, name: z.name, x: Math.round(z.x), y: Math.round(z.y), r: Math.round(z.rPx), portalX: Math.round(z.portalX), portalY: Math.round(z.portalY), tier: z.tier })),
+    zoneAt: (x, y) => { const z = zoneAt(x, y); return z ? { id: z.id, name: z.name, tier: z.tier } : null; },
+    chunks: () => ({ canvas: S.chunkCanvas.size, data: S.chunkDataMap.size }),
+    tileAt: (tx, ty) => S.tiles[ty * MW + tx],
+    overviewURL: () => (S.overview ? S.overview.toDataURL('image/png') : null),
+    chunkURL: (cx, cy) => { try { return getChunkCanvas(cx, cy).toDataURL('image/png'); } catch { return null; } },
     attack: () => playerAttack(),
     dash: () => playerDash(),
     skill: (i) => useSkill(i),
@@ -655,20 +731,53 @@ export function startFieldRpg(region) {
   S.raf = requestAnimationFrame(loop);
 }
 
-/* ============================ 월드 생성 ============================ */
-function riverCenter(yPx) {
-  return (MW * 0.63 + Math.sin(yPx / TILE * 0.17 + 0.4) * 3.0 + Math.sin(yPx / TILE * 0.06) * 1.2) * TILE;
+/* ============================ 월드 생성 (v14: 17,600×17,600 타일 월드 · 청크 스트리밍) ============================ */
+const ZONE_GROUND = { plaza: 4, ruins: 5, altar: 5, nest: 6, crystal: 7 };
+const ZONE_POOL_FRAC = {
+  plaza: [0], forest: [0, 1, 1, 2], river: [1, 2, 3], lake: [1, 2, 3], crystal: [1, 2, 3],
+  ruins: [2, 3, 3], altar: [2, 3, 3], nest: [3, 3, 2],
+};
+const CHEST_GRADE_COL = ['#ffe27a', '#ffc94a', '#ff9ad2', '#8ff0ff'];
+const CHEST_GRADE_NAME = ['보물상자', '진귀한 보물상자', '희귀 보물상자', '전설 보물상자'];
+
+function riverXT(yTiles) {
+  return 215 + Math.sin(yTiles * 0.028) * 22 + Math.sin(yTiles * 0.011 + 1.3) * 12;
 }
+function riverCenter(yPx) { return riverXT(yPx / TILE) * TILE; }
 const RIVER_HALF = 1.5 * TILE;
 
-function pathPoints() {
-  /* 타일 좌표 제어점 — 좌하단 → 중앙 → 우상단 대각선 (개울을 다리로 건넌다) */
-  const ctrl = [[2, 47], [6, 41], [10, 35], [13.5, 30], [17.5, 25.5], [22, 22], [26, 19.5], [30, 16.5], [34, 12.5], [37.5, 8], [40, 3.5], [41.5, -2]];
+function hexMix(a, b, t) {
+  const pa = parseInt(a.replace('#', ''), 16), pb = parseInt(b.replace('#', ''), 16);
+  const r = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+  const g = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+  const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1)}`;
+}
+
+/* Chaikin 코너 커팅 — 꺾인 제어점을 부드러운 곡선으로 */
+function chaikin(ctrl, iters = 2) {
+  let pts = ctrl;
+  for (let k = 0; k < iters; k++) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+      out.push([x0 * 0.75 + x1 * 0.25, y0 * 0.75 + y1 * 0.25]);
+      out.push([x0 * 0.25 + x1 * 0.75, y0 * 0.25 + y1 * 0.75]);
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
+
+/* 타일 좌표 제어점 → 0.45타일 간격의 픽셀 샘플 */
+function resampleTiles(ctrl) {
+  const sm = chaikin(ctrl, 2);
   const pts = [];
-  for (let i = 0; i < ctrl.length - 1; i++) {
-    const [x0, y0] = ctrl[i], [x1, y1] = ctrl[i + 1];
+  for (let i = 0; i < sm.length - 1; i++) {
+    const [x0, y0] = sm[i], [x1, y1] = sm[i + 1];
     const seg = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.max(2, Math.round(seg / 0.45));
+    const steps = Math.max(1, Math.round(seg / 0.45));
     for (let j = 0; j < steps; j++) {
       const t = j / steps;
       pts.push([(x0 + (x1 - x0) * t) * TILE, (y0 + (y1 - y0) * t) * TILE]);
@@ -677,475 +786,894 @@ function pathPoints() {
   return pts;
 }
 
+function makePalettes(T) {
+  const mk = (g0, g1, g2, hi, lo, fl) => ({ grass: [g0, g1, g2], grassHi: hi, grassLo: lo, flower: fl });
+  return {
+    default: mk(T.grass[0], T.grass[1], T.grass[2], T.grassHi, T.grassLo, T.flower),
+    plaza: mk(tint(T.grass[0], 0.28), tint(T.grass[1], 0.22), tint(T.grass[2], 0.3), tint(T.grassHi, 0.25), tint(T.grassLo, 0.16), ['#ffd166', '#ff9ec0', '#ffffff', '#ffe066', '#8fd0ff']),
+    forest: mk(tint(T.grass[0], -0.14), tint(T.grass[1], -0.2), tint(T.grass[2], -0.1), tint(T.grassHi, -0.04), tint(T.grassLo, -0.16), T.flower),
+    river: mk(T.grass[0], T.grass[1], T.grass[2], T.grassHi, T.grassLo, ['#8fd0ff', '#ffffff', '#b9f0ff', ...T.flower.slice(0, 2)]),
+    ruins: mk(hexMix(T.grass[0], '#9aa08c', 0.62), hexMix(T.grass[1], '#8d9381', 0.66), hexMix(T.grass[2], '#a4aa96', 0.58), '#c9cfb8', '#6f7663', ['#e8e2c8', '#c9c0a0', '#b9b6d8']),
+    lake: mk(tint(T.grass[0], 0.12), tint(T.grass[1], 0.08), tint(T.grass[2], 0.14), tint(T.grassHi, 0.18), tint(T.grassLo, 0.1), ['#bfe9ff', '#ffffff', '#e0d0ff', '#9fe0c8']),
+    altar: mk(hexMix(T.grass[1], '#1f6f52', 0.35), hexMix(T.grass[1], '#1b6148', 0.42), hexMix(T.grass[2], '#237a58', 0.3), '#8fd89a', '#145040', ['#ffe58a', '#ffd166', '#fff6c8', '#c8ffd0']),
+    nest: mk(hexMix(T.grass[1], '#5a4034', 0.6), hexMix(T.grass[1], '#4c3329', 0.66), hexMix(T.grass[2], '#6a4a3c', 0.55), '#8a6a54', '#33201a', ['#ff8a5a', '#ffb066', '#8a3a2a']),
+    crystal: mk(hexMix(T.grass[0], '#b9c8f2', 0.5), hexMix(T.grass[1], '#a9b9ec', 0.55), hexMix(T.grass[2], '#c6d2f8', 0.45), '#e6ecff', '#7f8fc4', ['#c9a8ff', '#9fe8ff', '#ffffff', '#ffd9f4']),
+  };
+}
+
+/* 8개 고유 구역 — 지역 시드로 위치가 조금씩 달라져 매 지역 풍경이 다르다 */
+function buildZonePlan() {
+  const rnd = mulberry(hashStr(`zones:${S.region.id}`));
+  const jit = (amp) => (rnd() - 0.5) * 2 * amp;
+  const lakeTx = (0.62 + jit(0.008)) * MW, lakeTy = (0.80 + jit(0.006)) * MH;
+  return ZONE_DEFS.map((d) => {
+    let tx, ty;
+    if (d.id === 'river') { ty = 0.20 * MH + jit(1.2); tx = riverXT(ty) + 3.2; }
+    else if (d.id === 'lake') { tx = lakeTx; ty = lakeTy; }
+    else { tx = d.fx * MW + jit(2.0); ty = d.fy * MH + jit(2.0); }
+    let ptx = tx, pty = ty;
+    if (d.id === 'nest') { ptx = tx; pty = ty + 8; }
+    return {
+      ...d, tx, ty, x: tx * TILE, y: ty * TILE, rPx: d.r * TILE,
+      portalTx: ptx, portalTy: pty, portalX: ptx * TILE, portalY: pty * TILE,
+    };
+  });
+}
+
+function zoneAt(x, y) {
+  if (!S || !S.zones) return null;
+  let best = null, bd = 1e9;
+  for (const z of S.zones) {
+    const d = Math.hypot(x - z.x, y - z.y);
+    if (d < z.rPx && d < bd) { bd = d; best = z; }
+  }
+  return best;
+}
+function zoneTierAt(x, y) {
+  const z = zoneAt(x, y);
+  if (z) return z.tier;
+  const pz = S.zoneById && S.zoneById.plaza;
+  if (!pz) return 1;
+  const d = Math.hypot(x - pz.x, y - pz.y);
+  return clamp(1 + Math.floor(d / 4200), 1, 4);
+}
+
 function buildWorld() {
-  const S_ = S, rnd = S_.rnd, tiles = S_.tiles;
+  const S_ = S, tiles = S_.tiles, rid = S_.region.id;
   const setTile = (tx, ty, v) => { if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) tiles[ty * MW + tx] = v; };
   const getTile = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH ? 255 : tiles[ty * MW + tx]);
 
-  /* 길 중심선 샘플 */
-  const pp = pathPoints();
-  S_.pathPts = pp;
-  /* 시작 지점 — 길 위 2/3 지점(개울·나무다리가 화면에 함께 보이는 곳) */
-  {
-    const si = Math.floor(pp.length * 0.67);
-    S_.spawnTile = { x: Math.floor(pp[si][0] / TILE), y: Math.floor(pp[si][1] / TILE) };
-    S_.player.x = (S_.spawnTile.x + 0.5) * TILE;
-    S_.player.y = (S_.spawnTile.y + 0.5) * TILE;
-  }
-  const distToPath = (x, y) => {
-    let best = 1e9, bi = 0;
-    for (let i = 0; i < pp.length; i += 2) {
-      const dx = pp[i][0] - x, dy = pp[i][1] - y;
-      const d = dx * dx + dy * dy;
-      if (d < best) { best = d; bi = i; }
-    }
-    return { d: Math.sqrt(best), i: bi };
-  };
-  S_.distToPath = distToPath;
+  /* 1) 구역 계획 + 팔레트 */
+  const zones = buildZonePlan();
+  S_.zones = zones;
+  const Z = Object.fromEntries(zones.map((z) => [z.id, z]));
+  S_.zoneById = Z;
+  S_.palettes = makePalettes(S_.T);
+  const lake = { tx: Z.lake.tx, ty: Z.lake.ty, rx: 11, ry: 9.5, ir: 4.6 };
+  S_.lake = lake;
 
-  /* 1) 물 (개울) */
-  for (let ty = 0; ty < MH; ty++) {
-    for (let tx = 0; tx < MW; tx++) {
-      const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
-      if (Math.abs(cx - riverCenter(cy)) < RIVER_HALF) tiles[ty * MW + tx] = 2;
-    }
-  }
-  /* 2) 길 */
-  for (const [px, py] of pp) {
-    const r = 1.02 * TILE;
-    const t0x = Math.floor((px - r) / TILE), t1x = Math.floor((px + r) / TILE);
-    const t0y = Math.floor((py - r) / TILE), t1y = Math.floor((py + r) / TILE);
+  /* 2) 구역 지면 타일 (광장 · 폐허 · 제단 · 둥지 · 수정 언덕) */
+  for (const z of zones) {
+    const gv = ZONE_GROUND[z.id];
+    if (!gv) continue;
+    const rad = z.id === 'plaza' ? 8.2 : z.id === 'ruins' ? 10.4 : z.id === 'nest' ? 9.4 : z.id === 'crystal' ? 8.2 : 5.2;
+    const t0x = Math.max(0, Math.floor(z.tx - rad - 1)), t1x = Math.min(MW - 1, Math.ceil(z.tx + rad + 1));
+    const t0y = Math.max(0, Math.floor(z.ty - rad - 1)), t1y = Math.min(MH - 1, Math.ceil(z.ty + rad + 1));
     for (let ty = t0y; ty <= t1y; ty++) {
       for (let tx = t0x; tx <= t1x; tx++) {
-        if (getTile(tx, ty) !== 0) continue;
-        const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
-        if (Math.hypot(cx - px, cy - py) < r) setTile(tx, ty, 1);
+        if (tiles[ty * MW + tx] !== 0) continue;
+        const d = Math.hypot(tx + 0.5 - z.tx, ty + 0.5 - z.ty);
+        const n = (hashStr(`zg:${rid}:${tx}:${ty}`) % 100) / 100;
+        if (d < rad * (0.9 + n * 0.16)) setTile(tx, ty, gv);
       }
     }
   }
-  /* 3) 다리 — 길이 개울을 건너는 타일 */
-  S_.bridgePts = [];
-  for (const [px, py] of pp) {
-    const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-    if (getTile(tx, ty) === 2) { S_.bridgePts.push([px, py]); setTile(tx, ty, 3); }
+
+  /* 3) 개울 (굽이치는 강) */
+  for (let ty = 0; ty < MH; ty++) {
+    const cx = riverXT(ty + 0.5) * TILE;
+    const t0 = Math.max(0, Math.floor((cx - RIVER_HALF) / TILE));
+    const t1 = Math.min(MW - 1, Math.floor((cx + RIVER_HALF) / TILE));
+    for (let tx = t0; tx <= t1; tx++) {
+      if (Math.abs((tx + 0.5) * TILE - cx) < RIVER_HALF) setTile(tx, ty, 2);
+    }
   }
-  /* 다리 타일 주변 물 타일을 길 폭만큼 확장 */
-  for (const [px, py] of S_.bridgePts) {
-    for (let ty = Math.floor(py / TILE) - 1; ty <= Math.floor(py / TILE) + 1; ty++) {
-      for (let tx = Math.floor(px / TILE) - 1; tx <= Math.floor(px / TILE) + 1; tx++) {
-        if (getTile(tx, ty) === 2) {
-          const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
-          if (Math.hypot(cx - px, cy - py) < TILE * 1.05) setTile(tx, ty, 3);
+  /* 3b) 달빛 호수 + 중앙 섬 */
+  {
+    const t0x = Math.max(0, Math.floor(lake.tx - lake.rx - 1)), t1x = Math.min(MW - 1, Math.ceil(lake.tx + lake.rx + 1));
+    const t0y = Math.max(0, Math.floor(lake.ty - lake.ry - 1)), t1y = Math.min(MH - 1, Math.ceil(lake.ty + lake.ry + 1));
+    for (let ty = t0y; ty <= t1y; ty++) {
+      for (let tx = t0x; tx <= t1x; tx++) {
+        const dx = (tx + 0.5 - lake.tx) / lake.rx, dy = (ty + 0.5 - lake.ty) / lake.ry;
+        if (dx * dx + dy * dy < 1) setTile(tx, ty, 2);
+      }
+    }
+    for (let ty = t0y; ty <= t1y; ty++) {
+      for (let tx = t0x; tx <= t1x; tx++) {
+        if (Math.hypot(tx + 0.5 - lake.tx, ty + 0.5 - lake.ty) < lake.ir) setTile(tx, ty, 0);
+      }
+    }
+  }
+
+  /* 4) 길 네트워크 — 8개 구역 허브를 잇는 11개 루트 (갈림길 · 순환로) */
+  const P = (id) => [Z[id].tx, Z[id].ty];
+  const ctrlRoutes = [
+    [P('plaza'), [150, 262], [122, 238], [100, 212], P('forest')],
+    [P('plaza'), [160, 290], [132, 308], [104, 328], [82, 344], P('altar')],
+    [P('plaza'), [205, 293], [226, 313], [246, 330], [262, 337], P('lake')],
+    [P('plaza'), [210, 255], [240, 236], [272, 212], [306, 184], [330, 164], P('ruins')],
+    [P('plaza'), [192, 246], [198, 218], [212, 188], [226, 155], [234, 120], P('river')],
+    [P('forest'), [112, 168], [146, 143], [180, 122], [210, 102], P('river')],
+    [P('river'), [262, 76], [292, 70], [322, 62], [348, 55], P('crystal')],
+    [P('ruins'), [352, 132], [362, 110], [368, 84], [368, 64], P('crystal')],
+    [P('ruins'), [348, 180], [354, 215], [360, 250], [366, 285], [372, 312], P('nest')],
+    [P('lake'), [286, 354], [306, 352], [332, 348], [356, 341], P('nest')],
+    [P('altar'), [90, 360], [122, 363], [160, 358], [200, 358], [236, 355], [250, 348], [258, 340], [265, 337], P('lake')],
+  ];
+  const routes = ctrlRoutes.map((c) => resampleTiles(c));
+  const pp = [];
+  for (const r of routes) for (const p of r) pp.push(p);
+  S_.pathPts = pp;
+  S_.routes = routes;
+
+  /* 5) 길 타일 — 물을 만나면 나무다리(3) */
+  for (const [px, py] of pp) {
+    const rad = 1.02 * TILE;
+    const t0x = Math.floor((px - rad) / TILE), t1x = Math.floor((px + rad) / TILE);
+    const t0y = Math.floor((py - rad) / TILE), t1y = Math.floor((py + rad) / TILE);
+    for (let ty = t0y; ty <= t1y; ty++) {
+      for (let tx = t0x; tx <= t1x; tx++) {
+        const v = getTile(tx, ty);
+        if (v === 255) continue;
+        const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
+        if (Math.hypot(cx - px, cy - py) >= rad) continue;
+        if (v === 2) setTile(tx, ty, 3);
+        else if (v === 0) setTile(tx, ty, 1);
+      }
+    }
+  }
+  /* 6) 다리 폭 확장 */
+  for (const [px, py] of pp) {
+    const btx = Math.floor(px / TILE), bty = Math.floor(py / TILE);
+    if (getTile(btx, bty) !== 3) continue;
+    for (let ty = bty - 1; ty <= bty + 1; ty++) {
+      for (let tx = btx - 1; tx <= btx + 1; tx++) {
+        if (getTile(tx, ty) !== 2) continue;
+        const cx = tx * TILE + TILE / 2, cy = ty * TILE + TILE / 2;
+        if (Math.hypot(cx - px, cy - py) < TILE * 1.05) setTile(tx, ty, 3);
+      }
+    }
+  }
+
+  /* 7) 시작 지점 — 시작 광장 이정표 앞 */
+  const pz = Z.plaza;
+  S_.spawnTile = { x: Math.round(pz.tx), y: Math.round(pz.ty) + 1 };
+  S_.player.x = (pz.tx + 0.2) * TILE;
+  S_.player.y = (pz.ty + 1.9) * TILE;
+
+  /* 8) 이정표(포탈) 8개 — 시작 광장은 처음부터 활성화 */
+  S_.portals = zones.map((z) => ({
+    id: z.id, name: z.name, icon: z.icon, color: z.color || '#8fe8ff',
+    x: z.portalX, y: z.portalY, discovered: z.id === 'plaza',
+  }));
+  S_.portalById = Object.fromEntries(S_.portals.map((p) => [p.id, p]));
+
+  /* 9) 보물상자 12개 — 구역별 등급(0 일반 · 1 진귀 · 2 희귀 · 3 전설) */
+  const chestDefs = [
+    { zone: 'plaza', dx: 3.4, dy: 2.8, grade: 0 },
+    { zone: 'forest', dx: -3.6, dy: 2.6, grade: 0 },
+    { zone: 'forest', dx: 3.8, dy: -3.4, grade: 1 },
+    { zone: 'river', dx: 3.4, dy: -3.2, grade: 1 },
+    { zone: 'ruins', dx: -4.4, dy: 3.6, grade: 2 },
+    { zone: 'ruins', dx: 4.6, dy: 3.4, grade: 2 },
+    { zone: 'ruins', dx: 0.8, dy: -4.8, grade: 2 },
+    { zone: 'lake', dx: 2.2, dy: -1.6, grade: 2 },
+    { zone: 'lake', dx: -2.0, dy: -2.4, grade: 2 },
+    { zone: 'altar', dx: 0, dy: -2.6, grade: 3 },
+    { zone: 'nest', dx: -3.6, dy: -3.8, grade: 2 },
+    { zone: 'crystal', dx: 2.8, dy: 2.8, grade: 1 },
+  ];
+  S_.chests = chestDefs.map((c, i) => {
+    const z = Z[c.zone];
+    return { id: `c${i}`, x: (z.tx + c.dx) * TILE, y: (z.ty + c.dy) * TILE, opened: false, t: 0, grade: c.grade, zone: c.zone };
+  });
+
+  /* 10) 고정 구조물 + 자연물 회피 지점 */
+  const keepClear = [];
+  const structures = [];
+  const addSt = (kind, x, y, opt = {}) => {
+    const o = { kind, x, y, s: opt.s || 1, vari: opt.vari || 0, r: opt.r || 0, broken: !!opt.broken, tall: !!opt.tall, pal: opt.pal || 0, spr: opt.spr || 0 };
+    structures.push(o);
+    keepClear.push({ x, y, r: opt.clear || Math.max(54, (opt.r || 0) * 2.2 + 30) });
+    return o;
+  };
+  const isNearPath = (x, y, dist) => {
+    for (let i = 0; i < pp.length; i += 3) {
+      const dx = pp[i][0] - x, dy = pp[i][1] - y;
+      if (dx * dx + dy * dy < dist * dist) return true;
+    }
+    return false;
+  };
+  for (const z of zones) {
+    /* 구역 포탈 옆 이정표 팻말 */
+    addSt('signpost', z.portalX + 46, z.portalY + 10, { r: 6, clear: 44, s: 1 });
+    keepClear.push({ x: z.portalX, y: z.portalY, r: 96 });
+  }
+  {
+    /* 시작 광장 — 등대 6개 */
+    const z = Z.plaza;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3 + 0.35;
+      addSt('lamp', z.x + Math.cos(a) * 6.6 * TILE, z.y + Math.sin(a) * 6.6 * TILE, { r: 0, clear: 46, s: 1 });
+    }
+    /* 고목 숲 — 거대 고목 3그루 */
+    const f = Z.forest;
+    [[-3.6, -2.2], [3.4, -3.0], [-2.8, 3.4]].forEach(([dx, dy], i) => {
+      const x = f.x + dx * TILE, y = f.y + dy * TILE;
+      if (isNearPath(x, y, 64)) return;
+      addSt('tree', x, y, { s: 2.15 + i * 0.14, pal: i % 2, spr: i, r: 20, clear: 72 });
+    });
+    /* 수정 언덕 — 거대 수정탑 4기 */
+    const c = Z.crystal;
+    [[-3.4, -2.6], [3.6, -2.0], [-1.6, 3.6], [3.0, 3.2]].forEach(([dx, dy], i) => {
+      const x = c.x + dx * TILE, y = c.y + dy * TILE;
+      if (isNearPath(x, y, 56)) return;
+      addSt('crystal', x, y, { s: 1.9 + (i % 2) * 0.35, vari: i, r: 17, clear: 56 });
+    });
+    /* 폐허 신전 터 — 기둥 8기 + 부러진 기둥 + 석판 */
+    const r = Z.ruins;
+    [[-5.2, -3.2], [5.2, -3.2], [-5.6, 1.6], [5.6, 1.6], [-2.8, 5.4], [2.8, 5.4], [-2.4, -5.8], [2.8, -5.8]].forEach(([dx, dy], i) => {
+      const x = r.x + dx * TILE, y = r.y + dy * TILE;
+      if (isNearPath(x, y, 70)) return;
+      addSt('pillar', x, y, { s: 1 + (i % 2) * 0.12, tall: i % 2 === 0, broken: false, r: 14, clear: 52 });
+    });
+    [[-1.2, 4.2, 1], [1.4, -3.8, 1], [-6.2, -0.6, 2], [6.4, -0.8, 2], [3.6, 0.4, 2]].forEach(([dx, dy, vari]) => {
+      const x = r.x + dx * TILE, y = r.y + dy * TILE;
+      if (isNearPath(x, y, 56)) return;
+      addSt('pillar', x, y, { s: 0.72, vari, broken: true, r: 12, clear: 44 });
+    });
+    [[-3.9, 2.6], [3.9, -2.6]].forEach(([dx, dy]) => {
+      const x = r.x + dx * TILE, y = r.y + dy * TILE;
+      if (!isNearPath(x, y, 60)) addSt('tablet', x, y, { s: 1, r: 12, clear: 48 });
+    });
+    /* 숨겨진 보물 제단 — 오벨리스크 4기 */
+    const a = Z.altar;
+    [[0, -4.9], [4.7, 0], [-4.7, 0], [0, 4.7]].forEach(([dx, dy], i) => {
+      addSt('obelisk', a.x + dx * TILE, a.y + dy * TILE, { s: 1.05, vari: i, r: 12, clear: 50 });
+    });
+    /* 달빛 호수 섬 — 신사 + 나무 2그루 */
+    const l = Z.lake;
+    addSt('shrine', l.x - 2.4 * TILE, l.y + 1.0 * TILE, { s: 1, r: 12, clear: 54 });
+    addSt('tree', l.x + 2.6 * TILE, l.y + 2.2 * TILE, { s: 1.25, pal: 1, spr: 2, r: 12, clear: 50 });
+    addSt('tree', l.x - 3.0 * TILE, l.y - 1.8 * TILE, { s: 1.1, pal: 0, spr: 1, r: 11, clear: 48 });
+    /* 몬스터 둥지 — 아레나 석 10기(남쪽 포탈 입구 비움) + 중앙 토템 */
+    const n = Z.nest;
+    for (let i = 0; i < 10; i++) {
+      const ang = i * Math.PI / 5 + 0.31;
+      const deg = ((ang * 180 / Math.PI) % 360 + 360) % 360;
+      if (deg > 62 && deg < 118) continue;
+      addSt('arenastone', n.x + Math.cos(ang) * 8.4 * TILE, n.y + Math.sin(ang) * 8.4 * TILE, { s: 1 + (i % 3) * 0.12, vari: i, r: 17, clear: 56 });
+    }
+    addSt('totem', n.x, n.y, { s: 1.1, r: 16, clear: 66 });
+    /* 강 나루 — 말뚝 장식 */
+    const rv = Z.river;
+    addSt('dock', rv.x + 2.6 * TILE, rv.y + 2.2 * TILE, { s: 1, r: 0, clear: 40 });
+    addSt('dock', rv.x + 4.6 * TILE, rv.y - 2.4 * TILE, { s: 1, r: 0, clear: 40 });
+  }
+  S_.structures = structures;
+  S_.keepClear = keepClear;
+
+  /* 11) 충돌 타일 마스크 + 객체 배치용 마스크 (팽창 1·2타일) */
+  const blockMask = new Uint8Array(MW * MH);
+  for (let i = 0; i < MW * MH; i++) blockMask[i] = tiles[i] !== 0 ? 1 : 0;
+  const dilate = (src, radius) => {
+    const out = new Uint8Array(MW * MH);
+    for (let ty = 0; ty < MH; ty++) {
+      for (let tx = 0; tx < MW; tx++) {
+        if (!src[ty * MW + tx]) continue;
+        for (let oy = -radius; oy <= radius; oy++) {
+          const ny = ty + oy; if (ny < 0 || ny >= MH) continue;
+          for (let ox = -radius; ox <= radius; ox++) {
+            const nx = tx + ox; if (nx < 0 || nx >= MW) continue;
+            out[ny * MW + nx] = 1;
+          }
         }
       }
     }
+    return out;
+  };
+  S_.nearBlock1 = dilate(blockMask, 1);
+  S_.nearBlock2 = dilate(blockMask, 2);
+  S_.blockMask = blockMask;
+
+  /* 12) 다리 널빤지 · 난간 스팬 (청크 페인트용) */
+  const planks = [], spans = [];
+  for (const route of routes) {
+    let spanPts = null;
+    for (let i = 0; i < route.length; i++) {
+      const [px, py] = route[i];
+      const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
+      const isBr = getTile(tx, ty) === 3;
+      if (isBr) {
+        if (!spanPts) spanPts = [];
+        spanPts.push([px, py]);
+      } else if (spanPts) {
+        if (spanPts.length > 2) addBridgeSpan(spanPts, planks, spans);
+        spanPts = null;
+      }
+    }
+    if (spanPts && spanPts.length > 2) addBridgeSpan(spanPts, planks, spans);
   }
-  /* 다리 양 끝을 길(1)로 이어 준다 */
-  for (const [px, py] of S_.bridgePts) {
+  S_.bridgePlanks = planks;
+  S_.bridgeSpans = spans;
+}
+
+function addBridgeSpan(pts, planks, spans) {
+  const a = pts[0], b = pts[pts.length - 1];
+  spans.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
+  let dist = 0, nextD = 5, alt = planks.length % 2 === 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    const seg = Math.hypot(x1 - x0, y1 - y0) || 0.01;
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    while (nextD <= dist + seg) {
+      const t = (nextD - dist) / seg;
+      planks.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t, ang, alt });
+      alt = !alt;
+      nextD += 12;
+    }
+    dist += seg;
+  }
+}
+
+/* ============================ 청크 스트리밍 (640×640px · LRU 캐시) ============================ */
+function chunkKey(cx, cy) { return cy * CHUNKS_X + cx; }
+function chunkCanvasHas(cx, cy) { return S.chunkCanvas.has(chunkKey(cx, cy)); }
+
+function getChunkCanvas(cx, cy) {
+  const key = chunkKey(cx, cy);
+  let rec = S.chunkCanvas.get(key);
+  if (rec) { rec.used = S.frame; S.chunkCanvas.delete(key); S.chunkCanvas.set(key, rec); return rec.canvas; }
+  const c = mkCanvas(CHUNK_PX, CHUNK_PX);
+  paintChunk(c.getContext('2d'), cx, cy);
+  S.chunkCanvas.set(key, { canvas: c, used: S.frame });
+  while (S.chunkCanvas.size > CHUNK_CANVAS_MAX) {
+    const k0 = S.chunkCanvas.keys().next().value;
+    const old = S.chunkCanvas.get(k0);
+    try { old.canvas.width = 0; old.canvas.height = 0; } catch { /* ignore */ }
+    S.chunkCanvas.delete(k0);
+  }
+  return c;
+}
+
+function prewarmChunksSync(range = 1) {
+  const s = S;
+  if (!s || !s.vw) return;
+  const camL = s.cam.x - s.vw / 2, camT = s.cam.y - s.vh / 2;
+  const cx0 = clamp(Math.floor(camL / CHUNK_PX) - range, 0, CHUNKS_X - 1);
+  const cx1 = clamp(Math.floor((camL + s.vw) / CHUNK_PX) + range, 0, CHUNKS_X - 1);
+  const cy0 = clamp(Math.floor(camT / CHUNK_PX) - range, 0, CHUNKS_Y - 1);
+  const cy1 = clamp(Math.floor((camT + s.vh) / CHUNK_PX) + range, 0, CHUNKS_Y - 1);
+  for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) getChunkCanvas(cx, cy);
+}
+
+function pumpChunks(maxNew = 1) {
+  const s = S;
+  if (!s || !s.vw) return;
+  const camL = s.cam.x - s.vw / 2, camT = s.cam.y - s.vh / 2;
+  const cx0 = clamp(Math.floor(camL / CHUNK_PX) - 1, 0, CHUNKS_X - 1);
+  const cx1 = clamp(Math.floor((camL + s.vw) / CHUNK_PX) + 1, 0, CHUNKS_X - 1);
+  const cy0 = clamp(Math.floor(camT / CHUNK_PX) - 1, 0, CHUNKS_Y - 1);
+  const cy1 = clamp(Math.floor((camT + s.vh) / CHUNK_PX) + 1, 0, CHUNKS_Y - 1);
+  const need = [];
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      if (chunkCanvasHas(cx, cy)) continue;
+      const d = Math.hypot((cx + 0.5) * CHUNK_PX - s.cam.x, (cy + 0.5) * CHUNK_PX - s.cam.y);
+      need.push([d, cx, cy]);
+    }
+  }
+  if (!need.length) return;
+  need.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < need.length && i < maxNew; i++) getChunkCanvas(need[i][1], need[i][2]);
+}
+
+function drawBridgePlank(g, pl, T) {
+  const halfW = TILE * 1.22, plank = 12.6, gap = 1.4;
+  const col = pl.alt ? T.bridge[0] : T.bridge[1];
+  g.save();
+  g.translate(pl.x, pl.y); g.rotate(pl.ang + Math.PI / 2);
+  const gr = g.createLinearGradient(0, -halfW, 0, halfW);
+  gr.addColorStop(0, tint(col, 0.16)); gr.addColorStop(0.5, col); gr.addColorStop(1, tint(col, -0.16));
+  g.fillStyle = gr;
+  rr(g, -plank / 2, -halfW, plank - gap, halfW * 2, 3); g.fill();
+  g.strokeStyle = 'rgba(60,36,16,.45)'; g.lineWidth = 1.4; g.stroke();
+  g.fillStyle = 'rgba(60,36,16,.5)';
+  g.beginPath(); g.arc(0, -halfW + 9, 1.4, 0, Math.PI * 2); g.arc(0, halfW - 9, 1.4, 0, Math.PI * 2); g.fill();
+  g.restore();
+}
+
+function drawBridgeRail(g, sp, T) {
+  const dx = sp.x2 - sp.x1, dy = sp.y2 - sp.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len, px = -uy, py = ux;
+  const halfW = TILE * 1.22 - 6, ext = 10;
+  const sx = sp.x1 - ux * ext, sy = sp.y1 - uy * ext, total = len + ext * 2;
+  for (const side of [-1, 1]) {
+    const ox = px * side * halfW, oy = py * side * halfW;
+    g.strokeStyle = tint(T.bridge[2], -0.12); g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(sx + ox, sy + oy); g.lineTo(sx + ux * total + ox, sy + uy * total + oy); g.stroke();
+    g.strokeStyle = tint(T.bridge[0], 0.2); g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(sx + ox, sy + oy - 1.4); g.lineTo(sx + ux * total + ox, sy + uy * total + oy - 1.4); g.stroke();
+    const posts = Math.max(2, Math.round(total / 82));
+    for (let k = 0; k <= posts; k++) {
+      const tt = (k / posts) * total;
+      const x = sx + ux * tt + ox, y = sy + uy * tt + oy;
+      g.fillStyle = T.bridge[2]; rr(g, x - 5.5, y - 15, 11, 22, 3.4); g.fill();
+      g.strokeStyle = 'rgba(50,30,12,.5)'; g.lineWidth = 1.6; g.stroke();
+      g.fillStyle = tint(T.bridge[0], 0.25); rr(g, x - 3.6, y - 15, 4.2, 19, 2); g.fill();
+      g.fillStyle = T.bridge[1]; g.beginPath(); g.arc(x, y - 17, 6.2, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(50,30,12,.5)'; g.lineWidth = 1.4; g.stroke();
+      g.fillStyle = hexA(tint(T.bridge[0], 0.3), 0.9); g.beginPath(); g.arc(x - 1.4, y - 18.6, 2, 0, Math.PI * 2); g.fill();
+    }
+  }
+}
+
+/* 청크 1장(640×640)을 결정론적으로 그린다 — 전역 셀 격자 + 타일맵 + 구역 팔레트로 경계선이 없다 */
+function paintChunk(g, cx, cy) {
+  const s = S, T = s.T, tiles = s.tiles, P = s.palettes, rid = s.region.id;
+  const x0 = cx * CHUNK_PX, y0 = cy * CHUNK_PX;
+  const x1 = Math.min(MAP_W, x0 + CHUNK_PX), y1 = Math.min(MAP_H, y0 + CHUNK_PX);
+  const W = CHUNK_PX, H = CHUNK_PX;
+  const hr = (tag, a, b) => mulberry(hashStr(`${rid}:${tag}:${a}:${b}`));
+  const inBox = (px, py, m) => px > x0 - m && px < x1 + m && py > y0 - m && py < y1 + m;
+  const tileAt = (px, py) => {
     const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = tx + ox, ny = ty + oy;
-      if (getTile(nx, ny) === 0 && getTile(nx + ox, ny + oy) !== 2) {
-        const cx = nx * TILE + TILE / 2, cy = ny * TILE + TILE / 2;
-        if (distToPath(cx, cy).d < TILE * 1.35) setTile(nx, ny, 1);
+    return (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? 255 : tiles[ty * MW + tx];
+  };
+  g.save();
+  g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  g.fillStyle = P.default.grass[1]; g.fillRect(0, 0, W, H);
+  g.translate(-x0, -y0);
+
+  /* 1) 잔디 얼룩 — 전역 260px 셀 */
+  const GC = 260;
+  for (let gy = Math.floor((y0 - GC) / GC); gy <= Math.floor((y1 + GC) / GC); gy++) {
+    for (let gx = Math.floor((x0 - GC) / GC); gx <= Math.floor((x1 + GC) / GC); gx++) {
+      const r = hr('gb', gx, gy);
+      for (let k = 0; k < 2; k++) {
+        const bx = (gx + r()) * GC, by = (gy + r()) * GC;
+        const rad = 30 + r() * 54;
+        if (bx + rad < x0 || bx - rad > x1 || by + rad < y0 || by - rad > y1) continue;
+        const z = zoneAt(bx, by);
+        const pal = (z && P[z.id]) ? P[z.id] : P.default;
+        const col = r() < 0.42 ? pal.grass[0] : r() < 0.5 ? pal.grass[2] : pal.grassHi;
+        const rg = g.createRadialGradient(bx, by, 0, bx, by, rad);
+        rg.addColorStop(0, hexA(col, 0.42)); rg.addColorStop(1, hexA(col, 0));
+        g.fillStyle = rg; g.fillRect(bx - rad, by - rad, rad * 2, rad * 2);
       }
     }
   }
 
-  /* 4) 시작 지점 타일이 물이면 길로 보정 */
-  const spTile = S_.spawnTile;
-  if (getTile(spTile.x, spTile.y) === 2) setTile(spTile.x, spTile.y, 1);
-
-  /* 5) 도달 가능 영역 BFS */
-  const reach = new Uint8Array(MW * MH);
-  const q = [[spTile.x, spTile.y]];
-  reach[spTile.y * MW + spTile.x] = 1;
-  while (q.length) {
-    const [x, y] = q.shift();
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + ox, ny = y + oy;
-      if (nx < 1 || ny < 1 || nx >= MW - 1 || ny >= MH - 1) continue;
-      const idx2 = ny * MW + nx;
-      if (reach[idx2]) continue;
-      if (tiles[idx2] === 2) continue;
-      reach[idx2] = 1; q.push([nx, ny]);
-    }
-  }
-  S_.reach = reach;
-  const isReach = (tx, ty) => tx >= 0 && ty >= 0 && tx < MW && ty < MH && !!reach[ty * MW + tx];
-
-  /* 6) 장애물 — 가장자리 숲 벽 + 내부 나무/바위 */
-  const obst = S_.obstacles;
-  const addTree = (x, y, s) => obst.push({ kind: 'tree', x, y, cx: x, cy: y - 6, r: 9 * s, s, spr: Math.floor(rnd() * 10), pal: Math.floor(rnd() * 2) });
-  const addRock = (x, y, s) => obst.push({ kind: 'rock', x, y, cx: x, cy: y - 8 * s, r: 13 * s, s, spr: Math.floor(rnd() * 6) });
-
-  /* 가장자리 나무 벽 (프레임 숲) */
-  for (let ty = 0; ty < MH; ty++) {
-    for (let tx = 0; tx < MW; tx++) {
-      const edge = tx < 2 || ty < 2 || tx >= MW - 2 || ty >= MH - 2;
-      if (!edge) continue;
-      if (tiles[ty * MW + tx] === 2) continue; // 개울은 벽 밖까지 흐른다
-      const nearInner = tx === 2 && ty >= 2 && ty < MH - 2 || ty === 2 && tx >= 2 && tx < MW - 2 || tx === MW - 3 && ty >= 2 && ty < MH - 2 || ty === MH - 3 && tx >= 2 && tx < MW - 2;
-      if (!nearInner && rnd() < 0.45) continue;
-      const x = (tx + 0.5 + (rnd() - 0.5) * 0.5) * TILE, y = (ty + 0.5 + (rnd() - 0.5) * 0.5) * TILE;
-      if (nearInner) { addTree(x, y, 1.0 + rnd() * 0.28); addTree(x + (rnd() - 0.5) * 26, y + (rnd() - 0.5) * 26, 0.7 + rnd() * 0.2); }
-      else addTree(x, y, 1.05 + rnd() * 0.3);
-    }
-  }
-  /* 내부 나무 */
-  let placed = 0;
-  for (let i = 0; i < 900 && placed < 34; i++) {
-    const tx = 3 + rnd() * (MW - 6), ty = 3 + rnd() * (MH - 6);
-    const x = tx * TILE, y = ty * TILE;
-    if (!isReach(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
-    if (distToPath(x, y).d < TILE * 2.3) continue;
-    if (Math.hypot(x - S_.player.x, y - S_.player.y) < TILE * 5) continue;
-    if (obst.some((o) => Math.hypot(o.x - x, o.y - y) < TILE * 2.2)) continue;
-    addTree(x, y, 0.95 + rnd() * 0.34); placed++;
-  }
-  /* 바위 */
-  placed = 0;
-  for (let i = 0; i < 700 && placed < 20; i++) {
-    const tx = 3 + rnd() * (MW - 6), ty = 3 + rnd() * (MH - 6);
-    const x = tx * TILE, y = ty * TILE;
-    if (!isReach(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
-    if (distToPath(x, y).d < TILE * 1.6) continue;
-    if (Math.hypot(x - S_.player.x, y - S_.player.y) < TILE * 4) continue;
-    if (obst.some((o) => Math.hypot(o.x - x, o.y - y) < TILE * 1.8)) continue;
-    addRock(x, y, 0.9 + rnd() * 0.5); placed++;
+  /* 2) 구역 색조 */
+  for (const z of s.zones) {
+    if (z.x + z.rPx * 1.2 < x0 || z.x - z.rPx * 1.2 > x1 || z.y + z.rPx * 1.2 < y0 || z.y - z.rPx * 1.2 > y1) continue;
+    const R = z.rPx * 1.18;
+    const rg = g.createRadialGradient(z.x, z.y, z.rPx * 0.1, z.x, z.y, R);
+    rg.addColorStop(0, hexA(z.tint, 0.34)); rg.addColorStop(0.7, hexA(z.tint, 0.18)); rg.addColorStop(1, hexA(z.tint, 0));
+    g.fillStyle = rg; g.fillRect(z.x - R, z.y - R, R * 2, R * 2);
   }
 
-  /* 7) 보물상자 3개 — 길가 풀밭 */
-  const chestT = [0.22, 0.64, 0.72];
-  for (const f of chestT) {
-    const pi = Math.floor(f * (pp.length - 4)) + 2;
-    const [px, py] = pp[pi];
-    const [qx, qy] = pp[Math.min(pp.length - 1, pi + 4)];
-    const tx0 = -(qy - py), ty0 = qx - px; const tl = Math.hypot(tx0, ty0) || 1;
-    for (const side of [1, -1]) {
-      for (const off of [1.9, 2.4, 3.1]) {
-        const x = px + (tx0 / tl) * side * TILE * off, y = py + (ty0 / tl) * side * TILE * off;
-        if (!isReach(Math.floor(x / TILE), Math.floor(y / TILE))) continue;
-        if (Math.hypot(x - S_.player.x, y - S_.player.y) < TILE * 4) continue;
-        if (obst.some((o) => Math.hypot(o.cx - x, o.cy - y) < o.r + 28)) continue;
-        if (S_.chests.some((c) => Math.hypot(c.x - x, c.y - y) < TILE * 5)) continue;
-        S_.chests.push({ x, y, opened: false, t: 0 });
-        break;
+  /* 3) 구역 지면 타일 (4 광장 · 5 폐허/제단 · 6 둥지 · 7 수정) */
+  const tx0 = Math.floor(x0 / TILE), tx1 = Math.min(MW - 1, Math.floor((x1 - 1) / TILE));
+  const ty0 = Math.floor(y0 / TILE), ty1 = Math.min(MH - 1, Math.floor((y1 - 1) / TILE));
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      const v = tiles[ty * MW + tx];
+      if (v < 4) continue;
+      const px = tx * TILE, py = ty * TILE;
+      const r = mulberry(hashStr(`${rid}:t:${tx}:${ty}`));
+      if (v === 4) {
+        g.fillStyle = ['#eadcaa', '#e4d49c', '#f0e4b8', '#e7d8a2'][Math.floor(r() * 4)];
+        rr(g, px + 1, py + 1, TILE - 2, TILE - 2, 7); g.fill();
+        g.strokeStyle = 'rgba(150,120,62,.28)'; g.lineWidth = 1.2; g.stroke();
+        if (r() < 0.35) { g.fillStyle = 'rgba(255,250,220,.5)'; g.beginPath(); g.ellipse(px + 12 + r() * 16, py + 12 + r() * 16, 3.2, 2, r() * 3, 0, Math.PI * 2); g.fill(); }
+      } else if (v === 5) {
+        g.fillStyle = ['#bdb69c', '#b3ac92', '#c7c0a6', '#aaa38b'][Math.floor(r() * 4)];
+        rr(g, px, py, TILE, TILE, 2); g.fill();
+        g.strokeStyle = 'rgba(70,64,48,.30)'; g.lineWidth = 1.1; g.stroke();
+        if (r() < 0.4) { g.strokeStyle = 'rgba(60,54,40,.32)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px + 6 + r() * 8, py + 4); g.lineTo(px + 14 + r() * 16, py + 22 + r() * 12); g.stroke(); }
+        if (r() < 0.28) { g.fillStyle = 'rgba(120,150,84,.5)'; g.beginPath(); g.ellipse(px + 8 + r() * 24, py + 8 + r() * 24, 6 + r() * 6, 3.4 + r() * 2, r() * 3, 0, Math.PI * 2); g.fill(); }
+      } else if (v === 6) {
+        g.fillStyle = ['#5c4233', '#523a2c', '#674a38', '#473126'][Math.floor(r() * 4)];
+        g.fillRect(px, py, TILE, TILE);
+        if (r() < 0.45) { g.fillStyle = 'rgba(30,18,12,.35)'; g.beginPath(); g.ellipse(px + 8 + r() * 24, py + 8 + r() * 24, 4 + r() * 7, 2.4 + r() * 3, r() * 3, 0, Math.PI * 2); g.fill(); }
+        if (r() < 0.3) { g.fillStyle = 'rgba(255,130,70,.35)'; g.beginPath(); g.arc(px + 6 + r() * 28, py + 6 + r() * 28, 1.8, 0, Math.PI * 2); g.fill(); }
+      } else if (v === 7) {
+        g.fillStyle = ['#ccd0ee', '#c2c8ea', '#d6d9f4', '#bcc3e6'][Math.floor(r() * 4)];
+        g.fillRect(px, py, TILE, TILE);
+        if (r() < 0.4) { g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(px + 6 + r() * 28, py + 6 + r() * 28, 1.6 + r() * 1.4, 0, Math.PI * 2); g.fill(); }
+        if (r() < 0.22) { g.strokeStyle = 'rgba(150,140,220,.45)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px + 8, py + 12 + r() * 16); g.lineTo(px + 28 + r() * 8, py + 16 + r() * 16); g.stroke(); }
       }
-      if (S_.chests.some((c) => Math.hypot(c.x - px - (tx0 / tl) * side * TILE * 1.9, c.y - py - (ty0 / tl) * side * TILE * 1.9) < 2)) break;
     }
   }
-  while (S_.chests.length < 3) {
-    const tx = 5 + rnd() * (MW - 10), ty = 5 + rnd() * (MH - 10);
-    const x = tx * TILE, y = ty * TILE;
-    if (!isReach(Math.floor(tx), Math.floor(ty))) continue;
-    if (obst.some((o) => Math.hypot(o.cx - x, o.cy - y) < o.r + 26)) continue;
-    S_.chests.push({ x, y, opened: false, t: 0 });
-  }
 
-  /* 8) 몬스터 스폰 지점 */
-  for (let i = 0; i < 400 && S_.spawnPoints.length < 22; i++) {
-    const tx = 4 + rnd() * (MW - 8), ty = 4 + rnd() * (MH - 8);
-    const x = tx * TILE, y = ty * TILE;
-    if (!isReach(Math.floor(tx), Math.floor(ty))) continue;
-    if (Math.hypot(x - S_.player.x, y - S_.player.y) < TILE * 5.5) continue;
-    if (obst.some((o) => Math.hypot(o.cx - x, o.cy - y) < o.r + 22)) continue;
-    if (S_.spawnPoints.some((p) => Math.hypot(p.x - x, p.y - y) < TILE * 3)) continue;
-    S_.spawnPoints.push({ x, y });
+  /* 4) 길 — 구역 지면과 다리 사이의 길 구간을 매끄러운 선으로 그린다 (물·다리·지면 위는 건너뜀) */
+  for (let ri = 0; ri < s.routes.length; ri++) {
+    const route = s.routes[ri];
+    let run = [];
+    const flush = () => {
+      if (run.length > 1) {
+        const draw = (w, col, alpha) => {
+          g.globalAlpha = alpha; g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(run[0][0], run[0][1]);
+          for (let i = 1; i < run.length; i++) g.lineTo(run[i][0], run[i][1]);
+          g.stroke(); g.globalAlpha = 1;
+        };
+        draw(2.55 * TILE, T.pathEdge, 1);
+        draw(2.15 * TILE, T.path[1], 1);
+        draw(1.45 * TILE, T.path[0], 0.55);
+      }
+      run = [];
+    };
+    for (let si = 0; si < route.length; si++) {
+      const [px, py] = route[si];
+      if (tileAt(px, py) === 1) run.push([px, py]);
+      else flush();
+    }
+    flush();
   }
-
-  /* 9) 물결 반짝임 좌표 */
-  for (let i = 0; i < 150; i++) {
-    const y = rnd() * MAP_H;
-    const cx = riverCenter(y) + (rnd() - 0.5) * RIVER_HALF * 1.9;
-    S_.shimmers.push({ x: cx, y, o: rnd() });
-  }
-}
-
-/* ============================ 프리렌더: 스프라이트/베이스/미니맵 ============================ */
-function buildSprites() {
-  const T = S.T;
-  S.spr.tree = [];
-  for (let pal = 0; pal < 2; pal++) {
-    const colors = pal === 0 ? T.leafA : T.leafB;
-    for (let v = 0; v < 5; v++) {
-      S.spr.tree.push(makeTreeSprite(T, 0.82 + v * 0.11, hashStr(`${S.region.id}:tree:${pal}:${v}`), colors));
+  /* 길 위 조약돌 · 자갈 (결정론) */
+  for (let ri = 0; ri < s.routes.length; ri++) {
+    const route = s.routes[ri];
+    for (let si = 0; si < route.length; si += 3) {
+      const [px, py] = route[si];
+      if (!inBox(px, py, 40)) continue;
+      if (tileAt(px, py) !== 1) continue;
+      const r = mulberry(hashStr(`${rid}:pb:${ri}:${si}`));
+      const a = r() * Math.PI * 2, d = r() * TILE * 0.92;
+      g.fillStyle = hexA(r() < 0.5 ? T.pebble : tint(T.pebble, 0.35), 0.55);
+      g.beginPath(); g.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d, 2.2 + r() * 3, 1.5 + r() * 1.6, r() * 3, 0, Math.PI * 2); g.fill();
+      if (r() < 0.5) {
+        const a2 = r() * Math.PI * 2, d2 = r() * TILE * 0.8;
+        g.fillStyle = hexA(T.path[0], 0.5);
+        g.beginPath(); g.ellipse(px + Math.cos(a2) * d2, py + Math.sin(a2) * d2, 3 + r() * 4, 2 + r() * 2, r() * 3, 0, Math.PI * 2); g.fill();
+      }
     }
   }
-  S.spr.rock = [];
-  for (let v = 0; v < 6; v++) S.spr.rock.push(makeRockSprite(T, 0.85 + (v % 3) * 0.14, hashStr(`${S.region.id}:rock:${v}`)));
-  S.spr.chestClosed = makeChestSprite(false);
-  S.spr.chestOpen = makeChestSprite(true);
-}
 
-function paintBase() {
-  const T = S.T, rnd = S.rnd;
-  const c = mkCanvas(MAP_W, MAP_H), g = c.getContext('2d');
-  const tiles = S.tiles;
-  const tileAt = (tx, ty) => (tx < 0 || ty < 0 || tx >= MW || ty >= MH ? 0 : tiles[ty * MW + tx]);
-
-  /* 1) 잔디 바탕 — 넓은 파스텔 얼룩 */
-  g.fillStyle = T.grass[1]; g.fillRect(0, 0, MAP_W, MAP_H);
-  for (let i = 0; i < 1100; i++) {
-    const x = rnd() * MAP_W, y = rnd() * MAP_H, r = 26 + rnd() * 70;
-    const col = rnd() < 0.5 ? T.grass[0] : (rnd() < 0.5 ? T.grass[2] : T.grassHi);
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, hexA(col, 0.42)); rg.addColorStop(1, hexA(col, 0));
-    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * MAP_W, y = rnd() * MAP_H, r = 18 + rnd() * 40;
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, hexA(T.grassLo, 0.25)); rg.addColorStop(1, hexA(T.grassLo, 0));
-    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-
-  /* 2) 흙길 — 길 중심선을 따라 둥근 붓질 (가장자리 → 본선 → 하이라이트) */
-  const pp = S.pathPts;
-  const brush = (r, color, step = 2, alpha = 1) => {
+  /* 5) 개울 — 레이어별로 나눠 그린다: 둑 → 물0 → 물1 → 물2 (길 위에 나중 행이 덮어쓰지 않게) */
+  const ry0 = Math.max(0, y0 - 90), ry1 = Math.min(MAP_H, y1 + 90);
+  const riverRow = (y) => riverCenter(y) + Math.sin(y / TILE * 0.5) * 3;
+  const riverInBox = (cxr) => cxr >= x0 - 110 && cxr <= x1 + 110;
+  const riverPass = (step, radiusFn, color) => {
     g.fillStyle = color;
-    for (let i = 0; i < pp.length; i += step) {
-      if (g.globalAlpha !== alpha) g.globalAlpha = alpha;
-      g.beginPath(); g.arc(pp[i][0] + (rnd() - 0.5) * 5, pp[i][1] + (rnd() - 0.5) * 5, r * (0.94 + rnd() * 0.12), 0, Math.PI * 2); g.fill();
-    }
-    g.globalAlpha = 1;
-  };
-  brush(1.26 * TILE, T.pathEdge);
-  brush(1.06 * TILE, T.path[1]);
-  brush(0.86 * TILE, T.path[0], 2, 0.7);
-  for (let i = 0; i < 420; i++) {
-    const [px, py] = pp[Math.floor(rnd() * pp.length)];
-    const a = rnd() * Math.PI * 2, d = rnd() * TILE * 0.92;
-    const x = px + Math.cos(a) * d, y = py + Math.sin(a) * d;
-    const r = 8 + rnd() * 22;
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    const col = rnd() < 0.5 ? T.path[2] : T.path[1];
-    rg.addColorStop(0, hexA(col, 0.5)); rg.addColorStop(1, hexA(col, 0));
-    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  /* 길 위 조약돌·자갈 */
-  for (let i = 0; i < 260; i++) {
-    const [px, py] = pp[Math.floor(rnd() * pp.length)];
-    const a = rnd() * Math.PI * 2, d = rnd() * TILE * 0.95;
-    g.fillStyle = hexA(rnd() < 0.5 ? T.pebble : tint(T.pebble, 0.35), 0.7);
-    g.beginPath(); g.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d, 2 + rnd() * 3, 1.4 + rnd() * 1.6, rnd() * 3, 0, Math.PI * 2); g.fill();
-  }
-
-  /* 3) 개울 — 흘러내리는 띠 + 둑 */
-  const strip = (radiusFn, color, step = 8) => {
-    g.fillStyle = color;
-    for (let y = -20; y < MAP_H + 20; y += step) {
-      g.beginPath(); g.arc(riverCenter(y) + Math.sin(y / TILE * 0.5) * 3, y, radiusFn(y), 0, Math.PI * 2); g.fill();
+    for (let y = Math.max(-20, Math.floor(ry0 / step) * step); y < ry1; y += step) {
+      const cxr = riverRow(y);
+      if (!riverInBox(cxr)) continue;
+      g.beginPath(); g.arc(cxr, y, radiusFn(y), 0, Math.PI * 2); g.fill();
     }
   };
-  strip((y) => RIVER_HALF + 11 + Math.sin(y / TILE * 0.31) * 2, T.bank);
-  strip((y) => RIVER_HALF + 2, T.water[0]);
-  strip((y) => RIVER_HALF - 10, T.water[1]);
-  strip((y) => RIVER_HALF * 0.55, T.water[2], 10);
-  /* 둑 안쪽 어두운 림 */
+  riverPass(8, (y) => RIVER_HALF + 11 + Math.sin(y / TILE * 0.31) * 2, T.bank);
+  riverPass(8, () => RIVER_HALF + 2, T.water[0]);
+  riverPass(8, () => RIVER_HALF - 10, T.water[1]);
+  riverPass(10, () => RIVER_HALF * 0.55, T.water[2]);
+  /* 물결 하이라이트 (행 결정론) */
+  for (let y = Math.floor(ry0 / 24) * 24; y < ry1; y += 24) {
+    const cxr = riverRow(y);
+    if (!riverInBox(cxr)) continue;
+    const r = mulberry(hashStr(`${rid}:rv:${y}`));
+    const o = r();
+    if (o > 0.5) {
+      g.strokeStyle = hexA(T.waterHi, 0.45); g.lineWidth = 2; g.lineCap = 'round';
+      const hx = cxr + (r() - 0.5) * RIVER_HALF * 1.3, hy = y + r() * 8;
+      g.beginPath(); g.moveTo(hx - 8, hy); g.quadraticCurveTo(hx, hy - 4, hx + 8, hy); g.stroke();
+    } else if (o < 0.2) {
+      g.fillStyle = hexA(T.waterHi, 0.55);
+      g.beginPath(); g.arc(cxr + (r() - 0.5) * RIVER_HALF * 1.2, y + r() * 6, 2, 0, Math.PI * 2); g.fill();
+    }
+  }
   g.strokeStyle = hexA(T.grassLo, 0.4); g.lineWidth = 3;
   for (const side of [-1, 1]) {
     g.beginPath();
-    for (let y = -20; y < MAP_H + 20; y += 12) {
+    let started = false;
+    for (let y = Math.floor(ry0 / 12) * 12; y < ry1; y += 12) {
       const x = riverCenter(y) + side * (RIVER_HALF + 12);
-      if (y === -20) g.moveTo(x, y); else g.lineTo(x, y);
+      if (!inBox(x, y, 40)) { started = false; continue; }
+      if (!started) { g.moveTo(x, y); started = true; } else g.lineTo(x, y);
     }
     g.stroke();
   }
-  /* 물결 하이라이트 (정적) */
-  g.lineCap = 'round';
-  for (const s of S.shimmers) {
-    if (s.o > 0.72) {
-      g.strokeStyle = hexA(T.waterHi, 0.42); g.lineWidth = 2;
-      g.beginPath(); g.moveTo(s.x - 8, s.y); g.quadraticCurveTo(s.x, s.y - 4, s.x + 8, s.y); g.stroke();
-    } else if (s.o < 0.1) {
-      g.fillStyle = hexA(T.waterHi, 0.55); g.beginPath(); g.arc(s.x, s.y, 2, 0, Math.PI * 2); g.fill();
-    }
-  }
-
-  /* 4) 나무다리 — 길이 개울을 건너는 구간에 널빤지 + 난간 */
-  if (S.bridgePts && S.bridgePts.length) drawBridgeBase(g);
-
-  /* 4b) 둥근 덤불 (통과 가능한 장식) */
-  for (let i = 0; i < 120; i++) {
-    const x = rnd() * MAP_W, y = rnd() * MAP_H;
-    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
-    if (tileAt(tx, ty) !== 0) continue;
-    if (S.distToPath(x, y).d < TILE * 1.45) continue;
-    if (S.obstacles.some((o) => Math.hypot(o.x - x, o.y - y) < 44)) continue;
-    if (S.chests.some((c) => Math.hypot(c.x - x, c.y - y) < 52)) continue;
-    const bz = 0.72 + rnd() * 0.5;
-    const pal = rnd() < 0.5 ? T.leafA : T.leafB;
-    g.fillStyle = 'rgba(22,34,14,.16)';
-    g.beginPath(); g.ellipse(x + 3, y + 1, 22 * bz, 7 * bz, 0, 0, Math.PI * 2); g.fill();
-    leafBlob(g, x - 12 * bz, y - 8 * bz, 12 * bz, pal, hexA(T.leafOutline, 0.5));
-    leafBlob(g, x + 12 * bz, y - 7 * bz, 12 * bz, pal, hexA(T.leafOutline, 0.5));
-    leafBlob(g, x, y - 14 * bz, 14 * bz, pal, hexA(T.leafOutline, 0.55));
-    if (rnd() < 0.55) {
-      g.fillStyle = T.flower[Math.floor(rnd() * T.flower.length)];
-      for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + (rnd() - 0.5) * 26 * bz, y - 11 * bz + (rnd() - 0.5) * 13 * bz, 2.2, 0, Math.PI * 2); g.fill(); }
-    }
-  }
-
-  /* 5) 잔디 장식 — 풀숲, 꽃, 클로버 */
-  for (let i = 0; i < 2900; i++) {
-    const x = rnd() * MAP_W, y = rnd() * MAP_H;
-    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
-    if (tileAt(tx, ty) !== 0) continue;
-    const kind = rnd();
-    if (kind < 0.42) {
-      /* 풀숲 */
-      const col = rnd() < 0.5 ? T.grassLo : T.grassHi;
-      g.strokeStyle = hexA(col, 0.85); g.lineWidth = 2; g.lineCap = 'round';
-      const n = 3 + Math.floor(rnd() * 3);
-      for (let j = 0; j < n; j++) {
-        const dx = (j - (n - 1) / 2) * 3.4;
-        g.beginPath(); g.moveTo(x + dx, y); g.quadraticCurveTo(x + dx * 1.3, y - 6, x + dx * 1.8 + (rnd() - 0.5) * 3, y - 9 - rnd() * 4); g.stroke();
-      }
-    } else if (kind < 0.72) {
-      /* 꽃 송이 */
-      const col = T.flower[Math.floor(rnd() * T.flower.length)];
-      const n = 1 + Math.floor(rnd() * 3);
-      for (let j = 0; j < n; j++) {
-        const fx = x + (rnd() - 0.5) * 22, fy = y + (rnd() - 0.5) * 16;
-        g.fillStyle = hexA(col, 0.95);
-        for (let p = 0; p < 5; p++) {
-          const a = (p / 5) * Math.PI * 2 + rnd();
-          g.beginPath(); g.arc(fx + Math.cos(a) * 2.6, fy + Math.sin(a) * 2.2, 2.1, 0, Math.PI * 2); g.fill();
-        }
-        g.fillStyle = '#ffe066'; g.beginPath(); g.arc(fx, fy, 1.5, 0, Math.PI * 2); g.fill();
-      }
-    } else if (kind < 0.86) {
-      /* 잎사귀 점 */
-      g.fillStyle = hexA(rnd() < 0.5 ? T.grassLo : T.grassHi, 0.7);
-      g.beginPath(); g.ellipse(x, y, 4, 2, rnd() * 3, 0, Math.PI * 2); g.fill();
-    } else {
-      /* 작은 자갈 */
-      g.fillStyle = hexA(T.pebble, 0.75);
-      g.beginPath(); g.ellipse(x, y, 3 + rnd() * 2, 2 + rnd() * 1.4, rnd() * 3, 0, Math.PI * 2); g.fill();
-    }
-  }
   /* 수련잎 (물가) */
-  for (let i = 0; i < 40; i++) {
-    const y = rnd() * MAP_H, x = riverCenter(y) + (rnd() - 0.5) * RIVER_HALF * 1.3;
-    if (rnd() < 0.5) continue;
-    g.fillStyle = hexA(T.leafB[2], 0.85);
-    g.beginPath(); g.ellipse(x, y, 8, 5.4, rnd() * 3, 0.3, Math.PI * 2 - 0.2); g.lineTo(x, y); g.closePath(); g.fill();
-  }
-
-  /* 6) 부(部)별 분위기 색조 */
-  if (S.part === 2) { g.fillStyle = 'rgba(52, 18, 78, 0.12)'; g.fillRect(0, 0, MAP_W, MAP_H); }
-  if (S.part === 3) { g.fillStyle = 'rgba(255, 242, 190, 0.10)'; g.fillRect(0, 0, MAP_W, MAP_H); }
-  /* 7) 햇살 얼룩 (밝은 파스텔 빛무리) */
-  for (let i = 0; i < 26; i++) {
-    const x = rnd() * MAP_W, y = rnd() * MAP_H, r = 90 + rnd() * 120;
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, 'rgba(255,250,214,0.16)'); rg.addColorStop(1, 'rgba(255,250,214,0)');
-    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  S.mapCanvas = c;
-}
-
-function drawBridgeBase(g) {
-  const T = S.T;
-  const pts = S.bridgePts;
-  /* 다리 방향(접선)과 중심 계산 */
-  const a = pts[0], b = pts[pts.length - 1];
-  const dirx = b[0] - a[0], diry = b[1] - a[1];
-  const len = Math.hypot(dirx, diry) || 1;
-  const ux = dirx / len, uy = diry / len;       // 진행 방향
-  const px = -uy, py = ux;                     // 수직(폭) 방향
-  const halfW = TILE * 1.22;
-  const ext = 26;
-  const cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
-  const startX = a[0] - ux * ext, startY = a[1] - uy * ext;
-  const total = len + ext * 2;
-
-  /* 다리 그림자 */
-  g.save();
-  g.translate(6, 8);
-  g.strokeStyle = 'rgba(30,20,10,.22)'; g.lineWidth = halfW * 2; g.lineCap = 'butt';
-  g.beginPath(); g.moveTo(startX, startY); g.lineTo(startX + ux * total, startY + uy * total); g.stroke();
-  g.restore();
-
-  /* 널빤지 */
-  const plank = 11, gap = 2.2;
-  let d = 0, i = 0;
-  while (d < total) {
-    const bx = startX + ux * d, by = startY + uy * d;
-    g.save();
-    g.translate(bx, by); g.rotate(Math.atan2(uy, ux));
-    const col = i % 2 === 0 ? T.bridge[0] : T.bridge[1];
-    const gr = g.createLinearGradient(0, -halfW, 0, halfW);
-    gr.addColorStop(0, tint(col, 0.16)); gr.addColorStop(0.5, col); gr.addColorStop(1, tint(col, -0.16));
-    g.fillStyle = gr;
-    rr(g, -plank / 2, -halfW, plank - gap, halfW * 2, 3); g.fill();
-    g.strokeStyle = 'rgba(60,36,16,.45)'; g.lineWidth = 1.4; g.stroke();
-    /* 못 */
-    g.fillStyle = 'rgba(60,36,16,.5)';
-    g.beginPath(); g.arc(0, -halfW + 9, 1.4, 0, Math.PI * 2); g.arc(0, halfW - 9, 1.4, 0, Math.PI * 2); g.fill();
-    g.restore();
-    d += plank; i++;
-  }
-  /* 난간 기둥 + 밧줄 */
-  const posts = 5;
-  for (const side of [-1, 1]) {
-    const ox = px * side * (halfW - 6), oy = py * side * (halfW - 6);
-    /* 밧줄 */
-    g.strokeStyle = tint(T.bridge[2], -0.12); g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(startX + ox, startY + oy); g.lineTo(startX + ux * total + ox, startY + uy * total + oy); g.stroke();
-    g.strokeStyle = tint(T.bridge[0], 0.2); g.lineWidth = 1.6;
-    g.beginPath(); g.moveTo(startX + ox, startY + oy - 1.4); g.lineTo(startX + ux * total + ox, startY + uy * total + oy - 1.4); g.stroke();
-    for (let k = 0; k <= posts; k++) {
-      const t = (k / posts) * total;
-      const x = startX + ux * t + ox, y = startY + uy * t + oy;
-      /* 기둥 */
-      g.fillStyle = T.bridge[2];
-      rr(g, x - 5.5, y - 15, 11, 22, 3.4); g.fill();
-      g.strokeStyle = 'rgba(50,30,12,.5)'; g.lineWidth = 1.6; g.stroke();
-      g.fillStyle = tint(T.bridge[0], 0.25);
-      rr(g, x - 3.6, y - 15, 4.2, 19, 2); g.fill();
-      g.fillStyle = T.bridge[1];
-      g.beginPath(); g.arc(x, y - 17, 6.2, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(50,30,12,.5)'; g.lineWidth = 1.4; g.stroke();
-      g.fillStyle = hexA(tint(T.bridge[0], 0.3), 0.9);
-      g.beginPath(); g.arc(x - 1.4, y - 18.6, 2, 0, Math.PI * 2); g.fill();
+  for (let gy = Math.floor((y0 - 60) / 140); gy <= Math.floor((y1 + 60) / 140); gy++) {
+    for (let gx = Math.floor((x0 - 60) / 140); gx <= Math.floor((x1 + 60) / 140); gx++) {
+      const r = mulberry(hashStr(`${rid}:lp:${gx}:${gy}`));
+      if (r() < 0.45) continue;
+      const y = (gy + r()) * 140, x = riverCenter(y) + (r() - 0.5) * RIVER_HALF * 1.3;
+      if (!inBox(x, y, 14)) continue;
+      g.fillStyle = hexA(T.leafB[2], 0.85);
+      g.beginPath(); g.ellipse(x, y, 8, 5.4, r() * 3, 0.3, Math.PI * 2 - 0.2); g.lineTo(x, y); g.closePath(); g.fill();
     }
   }
-  /* 다리 양 끝 단면 */
-  for (const t of [0, total]) {
-    const bx = startX + ux * t, by = startY + uy * t;
-    g.save(); g.translate(bx, by); g.rotate(Math.atan2(uy, ux));
-    g.fillStyle = T.bridge[2]; rr(g, -4, -halfW, 8, halfW * 2, 3); g.fill();
+
+  /* 6) 달빛 호수 + 중앙 섬 */
+  const L = s.lake;
+  const lcx = L.tx * TILE, lcy = L.ty * TILE, lrx = L.rx * TILE, lry = L.ry * TILE, lir = L.ir * TILE;
+  if (x1 > lcx - lrx - 60 && x0 < lcx + lrx + 60 && y1 > lcy - lry - 60 && y0 < lcy + lry + 60) {
+    g.save();
+    g.translate(lcx, lcy);
+    const ell = (rx, ry, fill) => { g.fillStyle = fill; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+    ell(lrx + 16, lry + 14, T.bank);
+    ell(lrx + 4, lry + 2, T.water[0]);
+    ell(lrx - 10, lry - 10, T.water[1]);
+    ell(lrx * 0.6, lry * 0.56, T.water[2]);
+    const rg = g.createRadialGradient(-lrx * 0.3, -lry * 0.35, 4, 0, 0, lrx);
+    rg.addColorStop(0, hexA(T.waterHi, 0.35)); rg.addColorStop(0.55, hexA(T.waterHi, 0.06)); rg.addColorStop(1, hexA(T.deep, 0.32));
+    g.fillStyle = rg; g.beginPath(); g.ellipse(0, 0, lrx - 10, lry - 10, 0, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 26; i++) {
+      const r = mulberry(hashStr(`${rid}:lk:${i}`));
+      const a = r() * Math.PI * 2, d = 0.3 + r() * 0.62;
+      const hx = Math.cos(a) * lrx * d, hy = Math.sin(a) * lry * d;
+      if (Math.hypot(hx, hy) < lir * 1.3) continue;
+      g.strokeStyle = hexA(T.waterHi, 0.42); g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(hx - 7, hy); g.quadraticCurveTo(hx, hy - 3.4, hx + 7, hy); g.stroke();
+    }
+    ell(lir + 10, lir * 0.92 + 8, '#e8d9a8');
+    ell(lir, lir * 0.92, s.palettes.lake.grass[1]);
+    ell(lir * 0.82, lir * 0.76, hexA(s.palettes.lake.grass[0], 0.85));
+    ell(lir * 0.4, lir * 0.36, hexA(s.palettes.lake.grassHi, 0.5));
     g.restore();
   }
+
+  /* 7) 나무다리 */
+  for (const pl of s.bridgePlanks) {
+    if (pl.x < x0 - 60 || pl.x > x1 + 60 || pl.y < y0 - 60 || pl.y > y1 + 60) continue;
+    drawBridgePlank(g, pl, T);
+  }
+  for (const sp of s.bridgeSpans) {
+    if (Math.max(sp.x1, sp.x2) < x0 - 60 || Math.min(sp.x1, sp.x2) > x1 + 60 || Math.max(sp.y1, sp.y2) < y0 - 60 || Math.min(sp.y1, sp.y2) > y1 + 60) continue;
+    drawBridgeRail(g, sp, T);
+  }
+
+  /* 8) 잔디 장식 — 전역 170px 셀 (구역 팔레트) */
+  const DC = 170;
+  for (let gy = Math.floor((y0 - 40) / DC); gy <= Math.floor((y1 + 40) / DC); gy++) {
+    for (let gx = Math.floor((x0 - 40) / DC); gx <= Math.floor((x1 + 40) / DC); gx++) {
+      const r = mulberry(hashStr(`${rid}:dc:${gx}:${gy}`));
+      for (let k = 0; k < 4; k++) {
+        const x = (gx + r()) * DC, y = (gy + r()) * DC;
+        const kind = r();
+        const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+        if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) continue;
+        if (!inBox(x, y, 14)) continue;
+        if (tiles[ty * MW + tx] !== 0) continue;
+        const z = zoneAt(x, y);
+        const pal = (z && P[z.id]) ? P[z.id] : P.default;
+        const zid = z ? z.id : '';
+        if (zid === 'nest') {
+          if (kind < 0.5) { g.fillStyle = 'rgba(30,18,12,.4)'; g.beginPath(); g.ellipse(x, y, 4 + r() * 5, 2 + r() * 2, r() * 3, 0, Math.PI * 2); g.fill(); }
+          else if (kind < 0.75) { g.fillStyle = hexA('#ff8a4a', 0.55); g.beginPath(); g.arc(x, y - 2, 1.6 + r() * 1.2, 0, Math.PI * 2); g.fill(); }
+          continue;
+        }
+        if (kind < 0.4) {
+          const col = r() < 0.5 ? pal.grassLo : pal.grassHi;
+          g.strokeStyle = hexA(col, 0.85); g.lineWidth = 2; g.lineCap = 'round';
+          const n = 3 + Math.floor(r() * 3);
+          for (let j = 0; j < n; j++) {
+            const dx = (j - (n - 1) / 2) * 3.4;
+            g.beginPath(); g.moveTo(x + dx, y); g.quadraticCurveTo(x + dx * 1.3, y - 6, x + dx * 1.8 + (r() - 0.5) * 3, y - 9 - r() * 4); g.stroke();
+          }
+        } else if (kind < 0.66) {
+          const col = pal.flower[Math.floor(r() * pal.flower.length)];
+          const n = 1 + Math.floor(r() * 3);
+          for (let j = 0; j < n; j++) {
+            const fx = x + (r() - 0.5) * 22, fy = y + (r() - 0.5) * 16;
+            g.fillStyle = hexA(col, 0.95);
+            for (let q = 0; q < 5; q++) {
+              const a = (q / 5) * Math.PI * 2 + r();
+              g.beginPath(); g.arc(fx + Math.cos(a) * 2.6, fy + Math.sin(a) * 2.2, 2.1, 0, Math.PI * 2); g.fill();
+            }
+            g.fillStyle = '#ffe066'; g.beginPath(); g.arc(fx, fy, 1.5, 0, Math.PI * 2); g.fill();
+          }
+        } else if (kind < 0.84) {
+          g.fillStyle = hexA(r() < 0.5 ? pal.grassLo : pal.grassHi, 0.7);
+          g.beginPath(); g.ellipse(x, y, 4, 2, r() * 3, 0, Math.PI * 2); g.fill();
+        } else {
+          g.fillStyle = hexA(T.pebble, 0.75);
+          g.beginPath(); g.ellipse(x, y, 3 + r() * 2, 2 + r() * 1.4, r() * 3, 0, Math.PI * 2); g.fill();
+        }
+      }
+    }
+  }
+
+  /* 9) 부(部)별 색조 + 햇살 얼룩 */
+  if (s.part === 2) { g.fillStyle = 'rgba(52, 18, 78, 0.10)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  if (s.part === 3) { g.fillStyle = 'rgba(255, 242, 190, 0.08)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  const SC = 420;
+  for (let gy = Math.floor((y0 - 200) / SC); gy <= Math.floor((y1 + 200) / SC); gy++) {
+    for (let gx = Math.floor((x0 - 200) / SC); gx <= Math.floor((x1 + 200) / SC); gx++) {
+      const r = mulberry(hashStr(`${rid}:sl:${gx}:${gy}`));
+      const x = (gx + r()) * SC, y = (gy + r()) * SC, rad = 90 + r() * 110;
+      if (x + rad < x0 || x - rad > x1 || y + rad < y0 || y - rad > y1) continue;
+      const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+      rg.addColorStop(0, 'rgba(255,250,214,0.15)'); rg.addColorStop(1, 'rgba(255,250,214,0)');
+      g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+  g.restore();
 }
 
-function buildMiniBase() {
-  const size = 158;
-  const c = mkCanvas(size, size), g = c.getContext('2d');
-  const T = S.T, tiles = S.tiles, k = size / MAP_W;
-  g.fillStyle = T.grass[0]; g.fillRect(0, 0, size, size);
+/* ============================ 청크 객체(자연물 · 구조물) — 결정론 생성 + LRU ============================ */
+const EMPTY_CHUNK = { objs: [], obst: [] };
+function getChunkData(cx, cy) {
+  if (cx < 0 || cy < 0 || cx >= CHUNKS_X || cy >= CHUNKS_Y) return EMPTY_CHUNK;
+  const key = chunkKey(cx, cy);
+  let rec = S.chunkDataMap.get(key);
+  if (!rec) {
+    rec = genChunkData(cx, cy);
+    S.chunkDataMap.set(key, rec);
+    if (S.chunkDataMap.size > 96) S.chunkDataMap.delete(S.chunkDataMap.keys().next().value);
+  }
+  return rec;
+}
+
+function genChunkData(cx, cy) {
+  const s = S, rid = s.region.id, tiles = s.tiles;
+  const x0 = cx * CHUNK_PX, y0 = cy * CHUNK_PX;
+  const objs = [], obst = [];
+  const push = (o) => { objs.push(o); if (o.r > 0) obst.push(o); };
+  const tileAt = (x, y) => {
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    return (tx < 0 || ty < 0 || tx >= MW || ty >= MH) ? 255 : tiles[ty * MW + tx];
+  };
+  /* 1) 고정 구조물 — 앵커가 이 청크에 있는 것 */
+  for (const st of s.structures) {
+    if (st.x >= x0 && st.x < x0 + CHUNK_PX && st.y >= y0 && st.y < y0 + CHUNK_PX) push(st);
+  }
+  /* 2) 셀 기반 자연물 (128px = 청크 1/5 → 경계에 정확히 정렬) */
+  const CELL = CHUNK_PX / 5;
+  const gx0 = Math.floor(x0 / CELL), gy0 = Math.floor(y0 / CELL);
+  const nearKeep = (x, y) => {
+    for (const k of s.keepClear) { const dx = k.x - x, dy = k.y - y; if (dx * dx + dy * dy < k.r * k.r) return true; }
+    return false;
+  };
+  const addTree = (x, y, sc, pal, spr) => push({ kind: 'tree', x, y, s: sc, pal, spr, r: 9.5 * sc, cx: x, cy: y - 6 });
+  const addRock = (x, y, sc, pal, spr) => push({ kind: 'rock', x, y, s: sc, pal, spr, r: 13 * sc, cx: x, cy: y - 8 * sc });
+  const addCrystal = (x, y, sc, vari) => push({ kind: 'crystal', x, y, s: sc, vari, r: 12 * sc, cx: x, cy: y - 6 });
+
+  for (let gy = gy0; gy < gy0 + 5; gy++) {
+    for (let gx = gx0; gx < gx0 + 5; gx++) {
+      const r = mulberry(hashStr(`${rid}:ob:${gx}:${gy}`));
+      const x = (gx + 0.14 + r() * 0.72) * CELL, y = (gy + 0.14 + r() * 0.72) * CELL;
+      if (x < x0 || x >= x0 + CHUNK_PX || y < y0 || y >= y0 + CHUNK_PX) continue;
+      if (x < 30 || y < 30 || x > MAP_W - 30 || y > MAP_H - 30) continue;
+      const v = tileAt(x, y);
+      if (v === 1 || v === 2 || v === 3 || v === 255) continue;
+      /* 가장자리 프레임 숲 */
+      if (x < 3.2 * TILE || y < 3.2 * TILE || x > MAP_W - 3.2 * TILE || y > MAP_H - 3.2 * TILE) {
+        if (v === 0 || v === 6 || v === 7) addTree(x, y, 1.05 + r() * 0.55, r() < 0.5 ? 0 : 1, Math.floor(r() * 5));
+        continue;
+      }
+      if (nearKeep(x, y)) continue;
+      const z = zoneAt(x, y);
+      const zid = z ? z.id : '';
+      if (v === 4 || v === 5) continue; /* 광장·폐허·제단 지면은 고정 구조물만 */
+      if ((v === 6 || v === 7) && s.nearBlock1 && s.nearBlock1[Math.floor(y / TILE) * MW + Math.floor(x / TILE)]) continue;
+      if (v === 0 && s.nearBlock2 && s.nearBlock2[Math.floor(y / TILE) * MW + Math.floor(x / TILE)]) continue;
+      const t = r();
+      if (zid === 'altar') {
+        /* 제단 숲 고리 — 북동쪽 입구(광장 방향)는 비움 */
+        const d = Math.hypot(x - z.x, y - z.y) / z.rPx;
+        if (d > 0.72 && d < 1.16) {
+          const ang = Math.atan2(y - z.y, x - z.x);
+          const gapAng = Math.atan2(S.zoneById.plaza.y - z.y, S.zoneById.plaza.x - z.x);
+          if (Math.abs(angDiff(ang, gapAng)) > 0.42 && t < 0.9) addTree(x, y, 1.0 + r() * 0.4, t < 0.45 ? 0 : 1, Math.floor(r() * 5));
+          continue;
+        }
+        if (d <= 0.72) continue;
+      }
+      if (zid === 'forest') {
+        if (t < 0.7) {
+          const giant = r() < 0.42;
+          addTree(x, y, giant ? 1.45 + r() * 0.7 : 0.95 + r() * 0.45, r() < 0.5 ? 0 : 1, Math.floor(r() * 5));
+        } else if (t < 0.86) addRock(x, y, 0.9 + r() * 0.55, 0, Math.floor(r() * 6));
+      } else if (zid === 'nest') {
+        if (t < 0.34) addTree(x, y, 0.9 + r() * 0.4, 2, Math.floor(r() * 5));
+        else if (t < 0.58) addRock(x, y, 0.85 + r() * 0.5, 1, Math.floor(r() * 6));
+        else if (t < 0.74) push({ kind: 'bone', x, y, s: 0.8 + r() * 0.5, r: 0 });
+        else if (t < 0.86) push({ kind: 'spike', x, y, s: 0.8 + r() * 0.5, r: 7 });
+      } else if (zid === 'crystal') {
+        if (t < 0.42) addCrystal(x, y, 0.85 + r() * 0.75, Math.floor(r() * 4));
+        else if (t < 0.56) addRock(x, y, 0.85 + r() * 0.45, 0, Math.floor(r() * 6));
+        else if (t < 0.6) addTree(x, y, 0.9 + r() * 0.3, 3, Math.floor(r() * 5));
+      } else if (zid === 'ruins') {
+        if (t < 0.16) addTree(x, y, 0.9 + r() * 0.35, 0, Math.floor(r() * 5));
+        else if (t < 0.46) addRock(x, y, 0.8 + r() * 0.6, 0, Math.floor(r() * 6));
+      } else if (zid === 'lake') {
+        if (t < 0.15) addTree(x, y, 0.9 + r() * 0.35, r() < 0.5 ? 1 : 0, Math.floor(r() * 5));
+        else if (t < 0.3) addRock(x, y, 0.85 + r() * 0.45, 0, Math.floor(r() * 6));
+      } else if (zid === 'river') {
+        if (t < 0.32) addTree(x, y, 0.92 + r() * 0.4, r() < 0.5 ? 0 : 1, Math.floor(r() * 5));
+        else if (t < 0.5) addRock(x, y, 0.85 + r() * 0.5, 0, Math.floor(r() * 6));
+      } else if (zid === 'plaza') {
+        if (t < 0.34) addTree(x, y, 0.9 + r() * 0.35, r() < 0.5 ? 0 : 1, Math.floor(r() * 5));
+        else if (t < 0.42) addRock(x, y, 0.8 + r() * 0.35, 0, Math.floor(r() * 6));
+      } else {
+        if (t < 0.4) addTree(x, y, 0.95 + r() * 0.5, r() < 0.5 ? 0 : 1, Math.floor(r() * 5));
+        else if (t < 0.55) addRock(x, y, 0.85 + r() * 0.55, 0, Math.floor(r() * 6));
+      }
+    }
+  }
+  return { objs, obst };
+}
+
+/* ============================ 프리렌더: 스프라이트 / 개요 지도 ============================ */
+function buildSprites() {
+  const T = S.T;
+  S.spr.tree = [];
+  const treePals = [
+    T.leafA, T.leafB,
+    ['#9a8a80', '#6a5a52', '#4a3c36', '#332823'], /* 둥지 — 마른 나무 */
+    ['#ece8ff', '#c4baf2', '#9c92e0', '#766cc4'], /* 수정 언덕 — 창백한 나무 */
+  ];
+  for (let pal = 0; pal < treePals.length; pal++) {
+    for (let v = 0; v < 5; v++) S.spr.tree.push(makeTreeSprite(T, 0.82 + v * 0.11, hashStr(`${S.region.id}:tree:${pal}:${v}`), treePals[pal]));
+  }
+  S.spr.rock = [];
+  for (let pal = 0; pal < 2; pal++) {
+    const TT = pal === 0 ? T : { ...T, rock: ['#6c5a52', '#4a3c36', '#30261f'], rockOutline: '#221a15', moss: '#8a4a3a' };
+    for (let v = 0; v < 6; v++) S.spr.rock.push(makeRockSprite(TT, 0.85 + (v % 3) * 0.14, hashStr(`${S.region.id}:rock:${pal}:${v}`)));
+  }
+  S.spr.chestClosed = makeChestSprite(false);
+  S.spr.chestOpen = makeChestSprite(true);
+  S.spr.ghost = null;
+}
+
+/* 전체 지도 베이스(440×440px = 1px/타일) — 미니맵 레이더 + 전체 지도 오버레이 공용 */
+function buildOverview() {
+  const s = S, tiles = s.tiles, T = s.T;
+  const c = mkCanvas(MW, MH), g = c.getContext('2d');
+  const img = g.createImageData(MW, MH), d = img.data;
+  const cache = {};
+  const h2 = (hex) => {
+    if (!cache[hex]) { const n = parseInt(hex.replace('#', ''), 16); cache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    return cache[hex];
+  };
+  const grassDef = h2(s.palettes.default.grass[1]);
   for (let ty = 0; ty < MH; ty++) {
     for (let tx = 0; tx < MW; tx++) {
-      const v = tiles[ty * MW + tx];
-      if (v === 1) { g.fillStyle = T.path[0]; g.fillRect(tx * TILE * k, ty * TILE * k, TILE * k + 0.6, TILE * k + 0.6); }
-      else if (v === 2) { g.fillStyle = T.water[1]; g.fillRect(tx * TILE * k, ty * TILE * k, TILE * k + 0.6, TILE * k + 0.6); }
-      else if (v === 3) { g.fillStyle = T.bridge[1]; g.fillRect(tx * TILE * k, ty * TILE * k, TILE * k + 0.6, TILE * k + 0.6); }
+      const i = ty * MW + tx, v = tiles[i];
+      let r, gg, b;
+      if (v === 2) { [r, gg, b] = h2(T.water[1]); }
+      else if (v === 3) { [r, gg, b] = h2(T.bridge[1]); }
+      else if (v === 1) { [r, gg, b] = h2(T.path[0]); }
+      else if (v === 4) { [r, gg, b] = h2('#e8d9a6'); }
+      else if (v === 5) { [r, gg, b] = h2('#b2ab92'); }
+      else if (v === 6) { [r, gg, b] = h2('#6a4b3a'); }
+      else if (v === 7) { [r, gg, b] = h2('#c2c8ec'); }
+      else {
+        const z = zoneAt((tx + 0.5) * TILE, (ty + 0.5) * TILE);
+        if (z) {
+          const pal = s.palettes[z.id] || s.palettes.default;
+          const n = (tx * 7 + ty * 13) & 3;
+          const col = n === 0 ? pal.grass[0] : n === 1 ? pal.grass[1] : n === 2 ? pal.grass[2] : pal.grassHi;
+          [r, gg, b] = h2(col);
+          const m = h2(z.mapColor);
+          r = r * 0.72 + m[0] * 0.28; gg = gg * 0.72 + m[1] * 0.28; b = b * 0.72 + m[2] * 0.28;
+        } else { r = grassDef[0]; gg = grassDef[1]; b = grassDef[2]; }
+      }
+      const o = i * 4;
+      d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
     }
   }
-  /* 나무·바위 점 */
-  for (const o of S.obstacles) {
-    if (o.kind === 'tree') {
-      g.fillStyle = hexA(T.leafA[3], 0.85);
-      g.beginPath(); g.arc(o.x * k, (o.y - 26) * k, 7.5 * k * (o.s + 0.4), 0, Math.PI * 2); g.fill();
-    } else {
-      g.fillStyle = hexA(T.rock[1], 0.9);
-      g.beginPath(); g.arc(o.x * k, o.y * k, 4 * k * (o.s + 0.5), 0, Math.PI * 2); g.fill();
-    }
+  g.putImageData(img, 0, 0);
+  for (const z of s.zones) {
+    g.fillStyle = hexA(z.tint, 0.14);
+    g.beginPath(); g.arc(z.tx, z.ty, z.r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = hexA(z.tint, 0.9); g.lineWidth = 1.6;
+    g.beginPath(); g.arc(z.tx, z.ty, z.r, 0, Math.PI * 2); g.stroke();
   }
-  S.miniBase = c;
-  S.miniCtx = S.mini.getContext('2d');
+  S.overview = c;
 }
 
 /* ============================ 입력 ============================ */
@@ -1242,7 +1770,12 @@ function playerDash() {
   P.facing = Math.atan2(P.dashDy, P.dashDx);
   P.flip = P.dashDx < -0.15 ? true : P.dashDx > 0.15 ? false : P.flip;
   addFx({ kind: 'dash', x: P.x, y: P.y, dir: P.facing, t: 0, dur: 0.28 });
-  spawnDust(P.x, P.y, 7, -P.dashDx, -P.dashDy);
+  if (S.charTier === 'legend' || S.charTier === 'transcendent') {
+    for (let i = 0; i < 6; i++) spawnAuraTrail(P, S.charTier);
+    if (S.charTier === 'transcendent') P.ghosts.push({ x: P.x, y: P.y, flip: P.flip, age: 0 });
+  } else {
+    spawnDust(P.x, P.y, 7, -P.dashDx, -P.dashDy);
+  }
   sfx.tap();
 }
 
@@ -1517,7 +2050,11 @@ function castDashStrike(sk) {
   P.attack = { t: 0, dur: 0.36, dir, hit: true, lunge: true, color: sk.color };
   addFx(baseFx(sk, { kind: 'dash', x: P.x, y: P.y, dir, t: 0, dur: 0.24 }));
   if (R >= 3) addFx(baseFx(sk, { kind: 'dash', x: P.x, y: P.y, dir, t: 0.05, dur: 0.28 }));
-  spawnDust(P.x, P.y, 5 + R * 2, -dx, -dy);
+  if (S.charTier === 'legend' || S.charTier === 'transcendent') {
+    for (let i = 0; i < 3 + R * 2; i++) spawnAuraTrail(P, S.charTier);
+  } else {
+    spawnDust(P.x, P.y, 5 + R * 2, -dx, -dy);
+  }
   const hits = Math.min(sk.hits || 1, 3);
   S.delayed.push({
     t: 0.15,
@@ -1788,7 +2325,8 @@ function killMonster(m) {
   S.kills = Math.min(TARGET, S.kills + 1);
   S.killsShown = -1;
   const region = S.region;
-  const goldTotal = m.isBoss ? Math.round(region.rewards.gold * 1.25) : Math.max(3, Math.round(region.rewards.gold * 0.075));
+  const tierBonus = 1 + (m.zt || 0) * 0.14;
+  const goldTotal = m.isBoss ? Math.round(region.rewards.gold * 1.25) : Math.max(3, Math.round(region.rewards.gold * 0.075 * tierBonus * (m.elite ? 2.2 : 1)));
   const n = m.isBoss ? 9 : 2 + Math.floor(Math.random() * 2);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 70;
@@ -1822,19 +2360,23 @@ function killMonster(m) {
   if (S.kills >= TARGET && !S.cleared) onClear();
 }
 
-function spawnMonster(key, x, y, isBoss) {
+function spawnMonster(key, x, y, isBoss, tier) {
   if (!key) key = 'm-slime';
   const hpBase = S.stats.atk * 10;
   const scale = 1 + S.regionIdx * 0.14 + (S.part - 1) * 0.3;
-  const hp = Math.round(hpBase * (isBoss ? 11 : 2.2 * scale) * (0.92 + Math.random() * 0.2));
+  const zt = tier != null ? tier : zoneTierAt(x, y);
+  const elite = !isBoss && zt >= 2 && Math.random() < clamp((zt - 1) * 0.075, 0, 0.32);
+  const tierHp = 1 + zt * 0.34;
+  const hp = Math.round(hpBase * (isBoss ? 11 : 2.2 * scale) * tierHp * (elite ? 2.1 : 1) * (0.92 + Math.random() * 0.2));
   const m = {
-    key, name: monName(key), isBoss: !!isBoss,
+    key, name: elite ? `엘리트 ${monName(key)}` : monName(key), isBoss: !!isBoss, elite, zt,
+    dmgMul: (1 + zt * 0.16) * (elite ? 1.45 : 1),
     x, y, homeX: x, homeY: y,
     hp, maxHp: hp,
-    size: (MON_SIZE[key] || 58) * (isBoss ? 1.0 : 0.92 + Math.random() * 0.16),
-    r: isBoss ? 34 : 19,
-    aggro: isBoss ? 300 : 160,
-    speed: isBoss ? 74 : 52 + Math.random() * 14,
+    size: (MON_SIZE[key] || 58) * (isBoss ? 1.0 : (0.92 + Math.random() * 0.16) * (elite ? 1.18 : 1)),
+    r: isBoss ? 34 : (elite ? 23 : 19),
+    aggro: isBoss ? 300 : 150 + zt * 14,
+    speed: isBoss ? 74 : 50 + Math.random() * 14 + zt * 2.5,
     reach: isBoss ? 66 : 42,
     state: 'wander', wt: 0, wx: x, wy: y, windup: 0, atkCd: 0.6 + Math.random() * 0.8,
     hitT: 0, kbx: 0, kby: 0, seed: Math.random() * 10, flip: false,
@@ -1849,13 +2391,8 @@ function spawnMonster(key, x, y, isBoss) {
 function spawnBoss() {
   S.bossSpawned = true;
   const key = FIELD_BOSS[S.region.id] || 'm-treeking';
-  let best = S.spawnPoints[0], bd = -1;
-  for (const p of S.spawnPoints) {
-    const d = Math.hypot(p.x - S.player.x, p.y - S.player.y);
-    if (d > bd) { bd = d; best = p; }
-  }
-  if (!best) best = { x: S.player.x + 200, y: S.player.y - 200 };
-  spawnMonster(key, best.x, best.y, true);
+  let best = findSpawnSpot(280, 420) || { x: S.player.x + 200, y: S.player.y - 200 };
+  spawnMonster(key, best.x, best.y, true, zoneTierAt(best.x, best.y));
   const b = S.dom.bossTxt;
   b.textContent = `${monName(key)} 등장!`;
   S.dom.boss.classList.add('on');
@@ -1890,18 +2427,27 @@ function openChest(c) {
   if (c.opened) return;
   c.opened = true; c.t = 0;
   const region = S.region;
-  const gold = Math.max(12, Math.round(region.rewards.gold * 0.55 * (0.85 + Math.random() * 0.3)));
-  const shards = Math.max(1, Math.round(region.rewards.shards * 0.35));
+  const grade = c.grade || 0;
+  const gold = Math.max(12, Math.round(region.rewards.gold * 0.55 * (1 + grade * 0.5) * (0.85 + Math.random() * 0.3)));
+  const shards = Math.max(1, Math.round(region.rewards.shards * 0.35 * (1 + grade * 0.6)));
   addGold(gold); addShards(shards);
-  for (let i = 0; i < 6; i++) {
-    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 60;
-    S.coins.push({ x: c.x, y: c.y - 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, z: 14 + Math.random() * 18, vz: 110 + Math.random() * 80, amt: Math.round(gold / 6), age: 0, phase: Math.random() * 6, magnet: false });
+  let itemMsg = null;
+  if (grade >= 2) {
+    const cnt = grade >= 3 ? 2 : 1;
+    const it = ITEMS.find((x) => x.id === region.rewards.item);
+    grantItem(region.rewards.item, cnt);
+    itemMsg = `${it ? it.name : '아이템'} +${cnt}`;
   }
-  addFloat(c.x, c.y - 54, '보물상자!', 'info');
+  for (let i = 0; i < 6 + grade * 2; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 60;
+    S.coins.push({ x: c.x, y: c.y - 4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6, z: 14 + Math.random() * 18, vz: 110 + Math.random() * 80, amt: Math.round(gold / (6 + grade * 2)), age: 0, phase: Math.random() * 6, magnet: false });
+  }
+  addFloat(c.x, c.y - 54, CHEST_GRADE_NAME[grade], 'info');
   addFloat(c.x, c.y - 76, `+${shards}★`, 'info');
-  spawnParticles(c.x, c.y - 20, 16, '#ffe17a', 'spark');
+  if (itemMsg) addFloat(c.x, c.y - 98, itemMsg, 'info');
+  spawnParticles(c.x, c.y - 20, 16 + grade * 6, CHEST_GRADE_COL[grade], 'star');
   sfx.reward();
-  toast(`🎁 <b>보물상자</b> 획득 · 골드 +${nf(gold)} · 별 조각 +${shards}`);
+  toast(`🎁 <b>${CHEST_GRADE_NAME[grade]}</b> 획득 · 골드 +${nf(gold)} · 별 조각 +${shards}${itemMsg ? ` · ${itemMsg}` : ''}`);
 }
 
 function onClear() {
@@ -2009,9 +2555,18 @@ function blocked(x, y, r) {
     if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
     if (s.tiles[ty * MW + tx] === 2) return true;
   }
-  for (const o of s.obstacles) {
-    const dx = x - o.cx, dy = y - o.cy, rr2 = o.r + r;
-    if (dx * dx + dy * dy < rr2 * rr2) return true;
+  /* 청크 객체(나무·바위·수정·구조물)와 원형 충돌 — 주변 청크만 검사 */
+  const m = r + 48;
+  const cx0 = Math.floor((x - m) / CHUNK_PX), cx1 = Math.floor((x + m) / CHUNK_PX);
+  const cy0 = Math.floor((y - m) / CHUNK_PX), cy1 = Math.floor((y + m) / CHUNK_PX);
+  for (let cy = cy0; cy <= cy1; cy++) {
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const cd = getChunkData(cx, cy);
+      for (const o of cd.obst) {
+        const dx = x - o.cx, dy = y - o.cy, rr2 = o.r + r;
+        if (dx * dx + dy * dy < rr2 * rr2) return true;
+      }
+    }
   }
   return false;
 }
@@ -2023,13 +2578,7 @@ function moveEnt(e, dx, dy, r) {
 }
 
 function pickFarSpawn() {
-  let best = S.spawnPoints[0], bd = -1;
-  for (const p of S.spawnPoints) {
-    if (Math.hypot(p.x - S.player.x, p.y - S.player.y) < TILE * 4.5) continue;
-    const d = Math.random() * 1000 + Math.hypot(p.x - S.player.x, p.y - S.player.y) * 0.2;
-    if (d > bd) { bd = d; best = p; }
-  }
-  return best || { x: S.player.x + 200, y: S.player.y - 200 };
+  return findSpawnSpot(300, 640) || { x: S.player.x + 200, y: S.player.y - 200 };
 }
 
 function update(dt) {
@@ -2058,6 +2607,8 @@ function update(dt) {
   for (const sk of s.skills) sk.cdLeft = Math.max(0, sk.cdLeft - dt);
 
   /* --- 플레이어 이동 --- */
+  /* 잔상(초월) · 전진 기울기(전설·초월) 파라미터 갱신용 */
+  for (let i = P.ghosts.length - 1; i >= 0; i--) { P.ghosts[i].age += dt; if (P.ghosts[i].age > 0.34) P.ghosts.splice(i, 1); }
   if (P.downT > 0) {
     P.downT -= dt;
     P.vx = 0; P.vy = 0;
@@ -2103,16 +2654,32 @@ function update(dt) {
       P.facing = Math.atan2(P.vy, P.vx);
       if (Math.abs(P.vx) > 26) P.flip = P.vx < 0;
       P.stepT += dt * (P.hasteT > 0 ? 1.35 : 1);
-      /* 발밑 흙먼지 — 달릴 때 뒤로 잔물결처럼 피어오른다 */
+      /* 발밑 꼬리 — 일반~영웅: 흙먼지 / 전설: 잔광·불티 / 초월: 성운 파티클+잔상 */
       P.dustT -= dt;
       if (P.dustT <= 0) {
-        const sp = Math.hypot(P.vx, P.vy) || 1;
-        spawnDust(P.x - (P.vx / sp) * 7, P.y, 1 + (Math.random() < 0.45 ? 1 : 0), -P.vx / sp, -P.vy / sp);
-        P.dustT = (0.10 + Math.random() * 0.05) / (P.hasteT > 0 ? 1.3 : 1);
+        if (s.charTier === 'legend' || s.charTier === 'transcendent') {
+          spawnAuraTrail(P, s.charTier);
+          P.dustT = s.charTier === 'transcendent' ? 0.055 : 0.085;
+        } else {
+          const sp = Math.hypot(P.vx, P.vy) || 1;
+          spawnDust(P.x - (P.vx / sp) * 7, P.y, 1 + (Math.random() < 0.45 ? 1 : 0), -P.vx / sp, -P.vy / sp);
+          P.dustT = (0.10 + Math.random() * 0.05) / (P.hasteT > 0 ? 1.3 : 1);
+        }
+      }
+      if (s.charTier === 'transcendent') {
+        P.ghostT -= dt;
+        if (P.ghostT <= 0) { P.ghosts.push({ x: P.x, y: P.y, flip: P.flip, age: 0 }); if (P.ghosts.length > 5) P.ghosts.shift(); P.ghostT = 0.055; }
       }
     } else {
       P.dustT = 0;
     }
+  }
+  /* 전설·초월 — 이동 방향으로만 아주 살짝 묵직한 전진 기울기 (뒤뚱거림 없음) */
+  {
+    const movingNow = Math.hypot(P.vx, P.vy) > 18 && P.dashT <= 0 && P.downT <= 0;
+    const leanHigh = s.charTier === 'legend' ? 0.052 : 0.045;
+    const leanTarget = (s.charTier !== 'normal' && movingNow) ? Math.cos(P.facing) * leanHigh : 0;
+    P.lean += (leanTarget - P.lean) * Math.min(1, dt * 5);
   }
 
   /* --- 플레이어 공격 진행 --- */
@@ -2171,10 +2738,10 @@ function update(dt) {
           if (m.isBoss) {
             m.shock = 1; m.shockT = 0.05;
             addFx({ kind: 'nova', x: m.x, y: m.y - 24, t: 0, dur: 0.45, r: 96, color: '#ff8a5a' });
-            if (d < m.reach + 40) damagePlayer(Math.round(P.maxHp * (0.085 + s.regionIdx * 0.006)), m.x, m.y);
+            if (d < m.reach + 40) damagePlayer(Math.round(P.maxHp * (0.085 + s.regionIdx * 0.006) * (m.dmgMul || 1)), m.x, m.y);
             s.cam.shake = Math.max(s.cam.shake, 4);
           } else if (d < m.reach + 16) {
-            damagePlayer(Math.round(P.maxHp * (0.052 + s.regionIdx * 0.007)), m.x, m.y);
+            damagePlayer(Math.round(P.maxHp * (0.052 + s.regionIdx * 0.007) * (m.dmgMul || 1)), m.x, m.y);
           }
           m.atkCd = m.isBoss ? 1.7 : 1.1 + Math.random() * 0.4;
           addFx({ kind: 'claw', x: m.x + (dx / d) * 26, y: m.y - 18 + (dy / d) * 14, dir: Math.atan2(dy, dx), t: 0, dur: 0.22 });
@@ -2222,19 +2789,38 @@ function update(dt) {
     }
   }
 
-  /* --- 재등장 --- */
+  /* --- 재등장 — 플레이어 주변 구역에서 --- */
   for (let i = s.respawnQ.length - 1; i >= 0; i--) {
     const r = s.respawnQ[i];
     r.t -= dt;
     if (r.t <= 0) {
       s.respawnQ.splice(i, 1);
       const alive = s.monsters.filter((m) => !m.dead && !m.isBoss).length;
-      if (alive < 11) {
-        const sp = pickFarSpawn();
-        spawnMonster(r.key, sp.x + (Math.random() - 0.5) * 30, sp.y + (Math.random() - 0.5) * 30, false);
+      if (alive < 10) {
+        const sp = findSpawnSpot(300, 640);
+        if (sp) spawnMonster(pickMonsterKey(sp.x, sp.y), sp.x, sp.y, false, zoneTierAt(sp.x, sp.y));
       }
     }
   }
+  /* 원거리 몬스터 정리 + 주변 개체수 유지(구간 밀도) */
+  s.cullT -= dt;
+  if (s.cullT <= 0) {
+    s.cullT = 0.5;
+    for (let i = s.monsters.length - 1; i >= 0; i--) {
+      const m = s.monsters[i];
+      if (m.isBoss) continue;
+      if (Math.hypot(m.x - P.x, m.y - P.y) > 2400) s.monsters.splice(i, 1);
+    }
+  }
+  s.spawnPulseT -= dt;
+  if (s.spawnPulseT <= 0 && P.downT <= 0) {
+    s.spawnPulseT = 0.8;
+    const alive = s.monsters.filter((m) => !m.dead && !m.isBoss).length;
+    if (alive < 9) spawnNear(Math.min(9 - alive, 3), 300, 660);
+  }
+
+  /* --- 이정표 자동 발견 · 근처 안내 · 구역 라벨 --- */
+  updatePortals(dt);
 
   /* --- 보물상자: 가까이 가면 열림 --- */
   for (const c of s.chests) {
@@ -2323,6 +2909,15 @@ function update(dt) {
   if (s.flash) { s.flash.t += dt; if (s.flash.t >= s.flash.dur) s.flash = null; }
   if (s.castRitual) { s.castRitual.t += dt; if (s.castRitual.t >= 1.8) s.castRitual = null; }
 
+  /* --- 이정표 빠른 이동 페이드 --- */
+  if (s.fade) {
+    s.fade.t += dt;
+    if (s.fade.phase === 'out' && s.fade.t >= s.fade.dur) { doTeleport(s.fade.target); s.fade.phase = 'in'; s.fade.t = 0; }
+    else if (s.fade.phase === 'in' && s.fade.t >= s.fade.dur) s.fade = null;
+  }
+  /* --- 청크 스트리밍: 다음 청크 1장씩 미리 굽는다(프레임 드랍 방지) --- */
+  pumpChunks(1);
+
   /* --- HUD 갱신 (값이 바뀔 때만 DOM) --- */
   if (P.hp !== s.hpShown || P.maxHp !== s.hpMaxShown) {
     s.hpShown = P.hp; s.hpMaxShown = P.maxHp;
@@ -2362,33 +2957,41 @@ function render() {
   const shx = (Math.random() - 0.5) * s.cam.shake, shy = (Math.random() - 0.5) * s.cam.shake;
   const camL = s.cam.x - vw / 2 + shx, camT = s.cam.y - vh / 2 + shy;
 
-  /* 베이스 맵 (가시 영역만) */
-  const sx = clamp(camL, 0, MAP_W), sy = clamp(camT, 0, MAP_H);
-  const ex = clamp(camL + vw, 0, MAP_W), ey = clamp(camT + vh, 0, MAP_H);
-  if (ex > sx && ey > sy) {
-    ctx.drawImage(s.mapCanvas, sx, sy, ex - sx, ey - sy, sx - camL, sy - camT, ex - sx, ey - sy);
+  /* v14: 청크 스트리밍 베이스 맵 — 가시 영역의 청크만 그린다 (전체 맵 오프스크린 캔버스 없음) */
+  {
+    const ccx0 = clamp(Math.floor(camL / CHUNK_PX), 0, CHUNKS_X - 1), ccx1 = clamp(Math.floor((camL + vw) / CHUNK_PX), 0, CHUNKS_X - 1);
+    const ccy0 = clamp(Math.floor(camT / CHUNK_PX), 0, CHUNKS_Y - 1), ccy1 = clamp(Math.floor((camT + vh) / CHUNK_PX), 0, CHUNKS_Y - 1);
+    for (let cy = ccy0; cy <= ccy1; cy++) {
+      for (let cx = ccx0; cx <= ccx1; cx++) {
+        if (cx * CHUNK_PX >= MAP_W || cy * CHUNK_PX >= MAP_H) continue;
+        const ch = getChunkCanvas(cx, cy);
+        ctx.drawImage(ch, cx * CHUNK_PX - camL, cy * CHUNK_PX - camT);
+      }
+    }
   }
 
   ctx.save();
   ctx.translate(-camL, -camT);
-  const l = camL - 90, r = camL + vw + 90, t0 = camT - 140, b0 = camT + vh + 120;
+  const l = camL - 90, r = camL + vw + 90, t0 = camT - 180, b0 = camT + vh + 140;
 
-  /* 물결 반짝임 (살아있는 개울) */
-  ctx.lineCap = 'round';
-  for (const p of s.shimmers) {
-    if (p.x < camL - 30 || p.x > camL + vw + 30 || p.y < camT - 30 || p.y > camT + vh + 30) continue;
-    const ph = (time * 0.45 + p.o) % 1;
-    const yy = p.y + ph * 22;
-    const a = Math.sin(ph * Math.PI) * 0.55;
-    ctx.strokeStyle = hexA(T.waterHi, a); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(p.x - 7, yy); ctx.quadraticCurveTo(p.x, yy - 3.4, p.x + 7, yy); ctx.stroke();
-  }
-
-  /* Y 정렬 드로우 리스트 */
+  /* Y 정렬 드로우 리스트 — 가시 청크의 객체만 수집 */
   const dl = [];
-  for (const o of s.obstacles) {
-    if (o.x < l || o.x > r || o.y < t0 || o.y > b0) continue;
-    dl.push({ y: o.y, o, k: 'obs' });
+  {
+    const chx0 = clamp(Math.floor((l - 40) / CHUNK_PX), 0, CHUNKS_X - 1), chx1 = clamp(Math.floor((r + 40) / CHUNK_PX), 0, CHUNKS_X - 1);
+    const chy0 = clamp(Math.floor((t0 - 40) / CHUNK_PX), 0, CHUNKS_Y - 1), chy1 = clamp(Math.floor((b0 + 40) / CHUNK_PX), 0, CHUNKS_Y - 1);
+    for (let cy = chy0; cy <= chy1; cy++) {
+      for (let cx = chx0; cx <= chx1; cx++) {
+        const cd = getChunkData(cx, cy);
+        for (const o of cd.objs) {
+          if (o.x < l || o.x > r || o.y < t0 || o.y > b0) continue;
+          dl.push({ y: o.y, o, k: 'obs' });
+        }
+      }
+    }
+  }
+  for (const p of s.portals) {
+    if (p.x < l || p.x > r || p.y < t0 || p.y > b0 + 40) continue;
+    dl.push({ y: p.y, o: p, k: 'portal' });
   }
   for (const c of s.chests) {
     if (c.x < l || c.x > r || c.y < t0 || c.y > b0) continue;
@@ -2403,30 +3006,12 @@ function render() {
   dl.sort((a, b) => a.y - b.y);
 
   for (const it of dl) {
-    if (it.k === 'obs') {
-      const o = it.o;
-      if (o.kind === 'tree') {
-        const sp = s.spr.tree[(o.pal * 5 + (o.spr % 5)) % s.spr.tree.length];
-        const sway = Math.sin(time * 1.1 + o.x * 0.02) * 0.012;
-        ctx.save();
-        ctx.translate(o.x, o.y);
-        ctx.rotate(sway);
-        ctx.drawImage(sp.c, -sp.ax * (o.s / 1.04), -sp.ay * (o.s / 1.04), sp.c.width * (o.s / 1.04), sp.c.height * (o.s / 1.04));
-        ctx.restore();
-      } else {
-        const sp = s.spr.rock[o.spr % s.spr.rock.length];
-        const k2 = o.s / 0.9;
-        ctx.drawImage(sp.c, o.x - sp.ax * k2, o.y - sp.ay * k2, sp.c.width * k2, sp.c.height * k2);
-      }
-    } else if (it.k === 'chest') {
-      drawChest(ctx, it.o);
-    } else if (it.k === 'coin') {
-      drawCoin(ctx, it.o, time);
-    } else if (it.k === 'mon') {
-      drawMonster(ctx, it.o, time);
-    } else if (it.k === 'player') {
-      drawPlayer(ctx, P, time);
-    }
+    if (it.k === 'obs') drawFieldObj(ctx, it.o, time);
+    else if (it.k === 'portal') drawPortal(ctx, it.o, time);
+    else if (it.k === 'chest') drawChest(ctx, it.o);
+    else if (it.k === 'coin') drawCoin(ctx, it.o, time);
+    else if (it.k === 'mon') drawMonster(ctx, it.o, time);
+    else if (it.k === 'player') drawPlayer(ctx, P, time);
   }
 
   /* 이펙트 (전투 연출) */
@@ -2449,8 +3034,15 @@ function render() {
   ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh);
   /* v12: 초월 스킬 암전(비네팅·스포트라이트)·섬광 */
   drawCine(ctx, vw, vh);
+  /* v14: 이정표 빠른 이동 페이드 */
+  if (s.fade) {
+    const f = s.fade;
+    const a = f.phase === 'out' ? clamp(f.t / f.dur, 0, 1) : 1 - clamp(f.t / f.dur, 0, 1);
+    ctx.fillStyle = `rgba(8,10,16,${a})`;
+    ctx.fillRect(0, 0, vw, vh);
+  }
 
-  /* 미니맵 */
+  /* 미니맵 — 항상 갱신되는 주변 레이더 (탭하면 전체 지도) */
   if ((s.frame & 1) === 0) drawMini();
   s.frame++;
 }
@@ -2458,10 +3050,25 @@ function render() {
 function drawChest(ctx, c) {
   const sp = c.opened ? S.spr.chestOpen : S.spr.chestClosed;
   const bounce = c.opened ? Math.max(0, 1 - c.t * 3) * 3 : Math.sin(S.time * 2.2 + c.x) * 1.2;
+  const grade = c.grade || 0;
+  /* 등급별 오라 링 (희귀 이상) */
+  if (grade >= 2) {
+    const gcol = CHEST_GRADE_COL[grade];
+    const pulse = 0.5 + 0.5 * Math.sin(S.time * 2.6 + c.x * 0.02);
+    ctx.save();
+    if (!c.opened) {
+      const rg = ctx.createRadialGradient(c.x, c.y - 20, 4, c.x, c.y - 20, 46);
+      rg.addColorStop(0, hexA(gcol, 0.26 + pulse * 0.12)); rg.addColorStop(1, hexA(gcol, 0));
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(c.x, c.y - 18, 44, 34, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = hexA(gcol, c.opened ? 0.35 : 0.75 + pulse * 0.2); ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y + 2, 30 + pulse * 3, 11 + pulse, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
   if (c.opened) {
     /* 열린 상자 위로 피어오르는 반짝임 */
     const ph = (S.time * 0.8) % 1;
-    ctx.fillStyle = `rgba(255,236,150,${0.5 * (1 - ph)})`;
+    ctx.fillStyle = hexA(CHEST_GRADE_COL[grade], 0.5 * (1 - ph));
     for (let i = 0; i < 3; i++) {
       const a = S.time * 1.5 + i * 2.1;
       ctx.beginPath(); ctx.arc(c.x + Math.cos(a) * 14, c.y - 44 - ph * 26 - i * 4, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -2469,8 +3076,8 @@ function drawChest(ctx, c) {
   } else {
     /* 아직 안 연 상자 — 은은한 반짝이 */
     const tw = 0.5 + 0.5 * Math.sin(S.time * 3 + c.x);
-    ctx.fillStyle = `rgba(255,244,190,${0.5 + tw * 0.4})`;
-    ctx.beginPath(); ctx.arc(c.x + 16, c.y - 44, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hexA(CHEST_GRADE_COL[grade], 0.55 + tw * 0.4);
+    ctx.beginPath(); ctx.arc(c.x + 16, c.y - 44, 2.4 + grade * 0.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.drawImage(sp.c, c.x - sp.ax, c.y - sp.ay - bounce, sp.c.width, sp.c.height);
 }
@@ -2507,6 +3114,14 @@ function drawMonster(ctx, m, time) {
   if (!m.dead) {
     ctx.fillStyle = 'rgba(20,32,14,.24)';
     ctx.beginPath(); ctx.ellipse(m.x, m.y + 1, size * 0.30, size * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+    /* 엘리트 — 붉은 금빛 오라 링 */
+    if (m.elite) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3 + m.seed);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,170,70,${0.6 + pulse * 0.3})`; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(m.x, m.y + 2, size * 0.36 + pulse * 2, size * 0.13 + pulse * 0.7, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.save();
   ctx.translate(m.x + ox, m.y + oy + bob);
@@ -2611,14 +3226,37 @@ function drawPlayer(ctx, P, time) {
   const img = getImg(charImg(state.char));
   const cs = charScale(state.char);          // v12: 전설·초월 신수 체급(1.0 / 1.32~1.35 / 1.48)
   const size = 104 * cs;
+  const tier = S.charTier || 'normal';       // v14: chars.js tier — normal | legend | transcendent
+  const isLegend = tier === 'legend';
+  const isMyth = tier === 'transcendent';
+  const isHigh = isLegend || isMyth;
   const moving = Math.hypot(P.vx, P.vy) > 18 && P.dashT <= 0 && P.downT <= 0;
   const speedK = clamp(Math.hypot(P.vx, P.vy) / 152, 0.55, 1.6);
 
-  /* ---- 2.5D 생동감 모션 파라미터 (숨쉬기 · 뒤뚱거림 · 바운스 · 스쿼시/스트레치) ---- */
+  /* ---- 2.5D 모션 파라미터
+     일반~영웅: 숨쉬기 · 통통 튀는 바운스 · 좌우 뒤뚱거림 · 스쿼시/스트레치 (기존 그대로)
+     전설: 느리고 매끄러운 부유 + 이동 방향 전진 기울기(약 0.05rad) — 통통 튐·뒤뚱거림 없음
+     초월: 지면에서 더 높이 뜨는 신성한 부유 + 잔상·오라 — 통통 튐·뒤뚱거림 없음 ---- */
   let bob = 0, tilt = 0, sx = 1, sy = 1;
   let shRx = 29 * cs, shRy = 10 * cs, shAlpha = 0.26;
   if (P.downT > 0) {
     bob = 6; tilt = 0.38 * (P.flip ? -1 : 1); sx = 1.06; sy = 0.84; shRx = 33 * cs; shRy = 11 * cs;
+  } else if (isHigh) {
+    if (isLegend) {
+      const ph = time * (moving ? 1.9 : 1.25) + 0.6;
+      bob = -5 + Math.sin(ph) * 2.2;             // 작은 진폭의 부드러운 상하 부유
+      tilt = P.lean || 0;                         // 이동 방향으로만 아주 살짝 전진 기울기
+      shRx = (29 + Math.sin(ph * 0.5) * 1.2) * cs;
+      shRy = (10 + Math.sin(ph * 0.5) * 0.4) * cs;
+      shAlpha = 0.25;
+    } else {
+      const ph = time * (moving ? 1.7 : 1.05) + 1.1;
+      bob = -19 + Math.sin(ph) * 3.4;            // 지면에서 한 단계 더 높이 떠 있는 신성한 부유
+      tilt = P.lean || 0;
+      shRx = (26 + Math.sin(ph * 0.5) * 1.6) * cs;
+      shRy = (9 + Math.sin(ph * 0.5) * 0.5) * cs;
+      shAlpha = 0.2;
+    }
   } else if (moving) {
     const w = P.stepT * 11;
     const bounce = Math.abs(Math.sin(w));          // 0(땅) → 1(공중)
@@ -2641,38 +3279,65 @@ function drawPlayer(ctx, P, time) {
     shAlpha = 0.25 + br * 0.035;
   }
 
-  /* ---- 기본 공격 / 스킬 사용 시 바라보는 방향으로 살짝 돌진 + 기울어진 반동 ---- */
+  /* ---- 기본 공격 / 스킬 사용 시 바라보는 방향으로 살짝 돌진 + 기울어진 반동 (전설·초월은 절제) ---- */
   let lungeX = 0, lungeY = 0, actTilt = 0, actSx = 1, actSy = 1;
+  const reactK = isHigh ? 0.3 : 1;
   if (P.attack) {
     const p = clamp(P.attack.t / P.attack.dur, 0, 1);
     const thrust = Math.sin(p * Math.PI);
     if (!P.attack.spin) {
       const d = P.attack.dir;
-      lungeX = Math.cos(d) * thrust * (P.attack.lunge ? 5 : 17);
-      lungeY = Math.sin(d) * thrust * (P.attack.lunge ? 3 : 9);
-      actTilt = thrust * 0.22 * (Math.cos(d) >= 0 ? 1 : -1);
-      actSx = 1 - thrust * 0.055;
-      actSy = 1 + thrust * 0.085;
+      lungeX = Math.cos(d) * thrust * (P.attack.lunge ? 5 : 17) * (isHigh ? 0.6 : 1);
+      lungeY = Math.sin(d) * thrust * (P.attack.lunge ? 3 : 9) * (isHigh ? 0.6 : 1);
+      actTilt = thrust * 0.22 * (Math.cos(d) >= 0 ? 1 : -1) * reactK;
+      actSx = 1 - thrust * 0.055 * reactK;
+      actSy = 1 + thrust * 0.085 * reactK;
     } else {
-      actSx = 1 + thrust * 0.06;
-      actSy = 1 - thrust * 0.04;
-      tilt = Math.sin(p * Math.PI * 2) * 0.12;
+      actSx = 1 + thrust * 0.06 * reactK;
+      actSy = 1 - thrust * 0.04 * reactK;
+      tilt += Math.sin(p * Math.PI * 2) * 0.12 * reactK;
     }
   } else if (P.skillPose) {
     const p = clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
     const thrust = Math.sin(p * Math.PI);
     const d = P.skillPose.dir;
-    lungeX = Math.cos(d) * thrust * 8;
-    lungeY = Math.sin(d) * thrust * 4;
-    actTilt = thrust * 0.14 * (Math.cos(d) >= 0 ? 1 : -1);
-    actSx = 1 - thrust * 0.04;
-    actSy = 1 + thrust * 0.07;
+    lungeX = Math.cos(d) * thrust * 8 * (isHigh ? 0.6 : 1);
+    lungeY = Math.sin(d) * thrust * 4 * (isHigh ? 0.6 : 1);
+    actTilt = thrust * 0.14 * (Math.cos(d) >= 0 ? 1 : -1) * reactK;
+    actSx = 1 - thrust * 0.04 * reactK;
+    actSy = 1 + thrust * 0.07 * reactK;
   }
   const px = P.x + lungeX, py = P.y + lungeY;
+  const auraCol = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];
+
+  /* 초월 — 잔상(afterimage): 본체보다 먼저 뒤쪽에 그린다 */
+  if (isMyth && img && img.complete && img.naturalWidth) {
+    if (!S.spr.ghost) buildGhostSprite(img);
+    const ghost = S.spr.ghost;
+    for (const gh of P.ghosts) {
+      const a = clamp(1 - gh.age / 0.34, 0, 1);
+      if (a <= 0) continue;
+      ctx.save();
+      ctx.globalAlpha = a * 0.34;
+      ctx.translate(gh.x, gh.y + bob);
+      ctx.scale(gh.flip ? -1 : 1, 1);
+      if (ghost) ctx.drawImage(ghost, -size / 2, -size + 4, size, size);
+      else ctx.drawImage(img, -size / 2, -size + 4, size, size);
+      ctx.restore();
+    }
+  }
+
+  /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 */
+  if (isHigh) drawPlayerAura(ctx, px, P.y, time, isMyth, cs, auraCol);
 
   /* 그림자 — 숨쉬기 · 이동 바운스에 맞춰 신축 */
   ctx.fillStyle = `rgba(20,32,14,${clamp(shAlpha, 0.1, 0.4)})`;
   ctx.beginPath(); ctx.ellipse(px, P.y + 2, shRx, shRy, 0, 0, Math.PI * 2); ctx.fill();
+  if (isHigh) {
+    /* 부유하는 전설·초월 — 넓고 부드러운 이중 그림자 */
+    ctx.fillStyle = `rgba(20,32,14,${isMyth ? 0.10 : 0.09})`;
+    ctx.beginPath(); ctx.ellipse(px, P.y + 2, shRx * 1.5, shRy * 1.45, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   /* 버프 바닥 링 */
   if (P.shieldT > 0) {
@@ -2697,7 +3362,7 @@ function drawPlayer(ctx, P, time) {
 
   ctx.save();
   ctx.translate(px, py + bob);
-  if (P.dashT > 0) ctx.rotate(P.dashDx < 0 ? -0.26 : 0.26);
+  if (P.dashT > 0) ctx.rotate((P.dashDx < 0 ? -1 : 1) * (isHigh ? 0.12 : 0.26));
   else ctx.rotate(tilt + actTilt);
   const flip = P.flip ? -1 : 1;
   ctx.scale(flip * sx * actSx, sy * actSy);
@@ -3893,35 +4558,736 @@ function drawAmbient(ctx, vw, vh, time) {
   ctx.restore();
 }
 
+/* ============================ v14: 필드 객체 드로잉 (청크 자연물 · 랜드마크 구조물) ============================ */
+function drawFieldObj(ctx, o, time) {
+  const s = S;
+  if (o.kind === 'tree') {
+    const sp = s.spr.tree[(o.pal * 5 + (o.spr % 5)) % s.spr.tree.length];
+    if (!sp) return;
+    const sway = Math.sin(time * 1.05 + o.x * 0.021) * 0.014;
+    ctx.save();
+    ctx.translate(o.x, o.y); ctx.rotate(sway);
+    ctx.drawImage(sp.c, -sp.ax * (o.s / 1.04), -sp.ay * (o.s / 1.04), sp.c.width * (o.s / 1.04), sp.c.height * (o.s / 1.04));
+    ctx.restore();
+  } else if (o.kind === 'rock') {
+    const sp = s.spr.rock[(o.pal ? 6 : 0) + (o.spr % 6)];
+    if (!sp) return;
+    const k2 = o.s / 0.9;
+    ctx.drawImage(sp.c, o.x - sp.ax * k2, o.y - sp.ay * k2, sp.c.width * k2, sp.c.height * k2);
+  } else if (o.kind === 'crystal') drawCrystalObj(ctx, o, time);
+  else if (o.kind === 'pillar') drawPillarObj(ctx, o);
+  else if (o.kind === 'obelisk') drawObeliskObj(ctx, o, time);
+  else if (o.kind === 'signpost') drawSignpostObj(ctx, o);
+  else if (o.kind === 'lamp') drawLampObj(ctx, o, time);
+  else if (o.kind === 'bone') drawBoneObj(ctx, o);
+  else if (o.kind === 'spike') drawSpikeObj(ctx, o);
+  else if (o.kind === 'arenastone') drawArenaStoneObj(ctx, o, time);
+  else if (o.kind === 'totem') drawTotemObj(ctx, o, time);
+  else if (o.kind === 'tablet') drawTabletObj(ctx, o, time);
+  else if (o.kind === 'shrine') drawShrineObj(ctx, o, time);
+  else if (o.kind === 'dock') drawDockObj(ctx, o);
+}
+
+function drawCrystalObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  const hues = [[165, 235, 255], [255, 165, 235], [195, 165, 255], [255, 232, 160]];
+  const [r0, g0, b0] = hues[(o.vari || 0) % hues.length];
+  const col = (a) => `rgba(${r0},${g0},${b0},${a})`;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 1.8 + o.x * 0.02);
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,26,.22)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 20 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+  const rg = ctx.createRadialGradient(x, y - 20 * s, 2, x, y - 20 * s, 52 * s);
+  rg.addColorStop(0, col(0.28 + pulse * 0.1)); rg.addColorStop(1, col(0));
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, y - 20 * s, 46 * s, 52 * s, 0, 0, Math.PI * 2); ctx.fill();
+  const spikes = [[-10, 0.62, -0.16], [9, 0.55, 0.2], [0, 1, 0]];
+  for (const [dx, hk, lean] of spikes) {
+    const bx = x + dx * s, h = 64 * s * hk, w = 9 * s * hk;
+    ctx.save(); ctx.translate(bx, y); ctx.rotate(lean);
+    const gr = ctx.createLinearGradient(-w, 0, w, 0);
+    gr.addColorStop(0, `rgba(${Math.round(r0 * 0.55)},${Math.round(g0 * 0.55)},${Math.round(b0 * 0.6)},0.95)`);
+    gr.addColorStop(0.5, col(0.95));
+    gr.addColorStop(1, `rgba(${Math.round(r0 * 0.7)},${Math.round(g0 * 0.7)},${Math.round(b0 * 0.75)},0.95)`);
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w * 0.85, -h * 0.86); ctx.lineTo(0, -h); ctx.lineTo(w * 0.85, -h * 0.86); ctx.lineTo(w, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.moveTo(-w * 0.4, -h * 0.1); ctx.lineTo(-w * 0.2, -h * 0.82); ctx.lineTo(w * 0.05, -h * 0.5); ctx.lineTo(-w * 0.15, -h * 0.1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawPillarObj(ctx, o) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.24)';
+  ctx.beginPath(); ctx.ellipse(x + 3, y + 1, 24 * s, 8 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#a8a189'; rr(ctx, x - 21 * s, y - 13 * s, 42 * s, 15 * s, 4 * s); ctx.fill();
+  ctx.strokeStyle = '#655f4c'; ctx.lineWidth = 1.6; ctx.stroke();
+  const hgt = (o.tall ? 92 : 64) * s;
+  const gr = ctx.createLinearGradient(x - 14 * s, 0, x + 14 * s, 0);
+  gr.addColorStop(0, '#8f8871'); gr.addColorStop(0.35, '#d8d1b8'); gr.addColorStop(0.7, '#bdb69c'); gr.addColorStop(1, '#7a745f');
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.moveTo(x - 13 * s, y - 11 * s);
+  ctx.lineTo(x - 13 * s, y - 11 * s - hgt);
+  if (o.broken) { ctx.lineTo(x - 5 * s, y - 18 * s - hgt); ctx.lineTo(x + 2 * s, y - 8 * s - hgt); ctx.lineTo(x + 9 * s, y - 16 * s - hgt); ctx.lineTo(x + 13 * s, y - 9 * s - hgt); }
+  else ctx.lineTo(x + 13 * s, y - 11 * s - hgt);
+  ctx.lineTo(x + 13 * s, y - 11 * s);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(60,54,40,.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(70,64,48,.32)'; ctx.lineWidth = 1.3;
+  for (const dx of [-6, 0, 6]) { ctx.beginPath(); ctx.moveTo(x + dx * s, y - 14 * s); ctx.lineTo(x + dx * s, y - 7 * s - hgt); ctx.stroke(); }
+  if (!o.broken) {
+    ctx.fillStyle = '#cfc8ae'; rr(ctx, x - 19 * s, y - 24 * s - hgt, 38 * s, 13 * s, 3 * s); ctx.fill();
+    ctx.strokeStyle = '#655f4c'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,250,230,.4)'; rr(ctx, x - 16 * s, y - 23 * s - hgt, 32 * s, 3 * s, 1.5 * s); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(120,160,84,.6)';
+  ctx.beginPath(); ctx.ellipse(x - 9 * s, y - 22 * s, 6 * s, 3 * s, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 8 * s, y - 9 * s, 5 * s, 2.6 * s, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawObeliskObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.26)';
+  ctx.beginPath(); ctx.ellipse(x + 3, y + 1, 22 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+  const h = 96 * s, w = 13 * s;
+  const gr = ctx.createLinearGradient(x - w, 0, x + w, 0);
+  gr.addColorStop(0, '#3c4658'); gr.addColorStop(0.5, '#6f7d96'); gr.addColorStop(1, '#2f3747');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - w * 0.72, y - h); ctx.lineTo(x, y - h - 16 * s); ctx.lineTo(x + w * 0.72, y - h); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#1e2532'; ctx.lineWidth = 1.6; ctx.stroke();
+  const glow = 0.55 + 0.45 * Math.sin(time * 2.2 + (o.vari || 0) + o.x * 0.01);
+  ctx.strokeStyle = `rgba(255,214,110,${0.55 + glow * 0.4})`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 30 * s); ctx.lineTo(x, y - 62 * s);
+  ctx.moveTo(x - 5 * s, y - 42 * s); ctx.lineTo(x, y - 50 * s); ctx.lineTo(x + 5 * s, y - 42 * s);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(255,220,120,${0.12 + glow * 0.12})`;
+  ctx.beginPath(); ctx.ellipse(x, y - 46 * s, 22 * s, 30 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawSignpostObj(ctx, o) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.24)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 14 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7c4e26'; rr(ctx, x - 4.5 * s, y - 62 * s, 9 * s, 63 * s, 3 * s); ctx.fill();
+  ctx.strokeStyle = '#42260f'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = '#a06a36';
+  ctx.beginPath(); ctx.moveTo(x - 30 * s, y - 58 * s); ctx.lineTo(x + 22 * s, y - 58 * s); ctx.lineTo(x + 33 * s, y - 47 * s); ctx.lineTo(x + 22 * s, y - 36 * s); ctx.lineTo(x - 30 * s, y - 36 * s); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#4a2c12'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffe27a'; ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr2 = i % 2 ? 3.2 : 7.2; ctx.lineTo(x + 2 * s + Math.cos(a) * rr2 * s, y - 47 * s + Math.sin(a) * rr2 * s); }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#8a5a18'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = '#5a3410'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(x + 15 * s, y - 52 * s); ctx.lineTo(x + 20 * s, y - 47 * s); ctx.lineTo(x + 15 * s, y - 42 * s);
+  ctx.moveTo(x - 24 * s, y - 47 * s); ctx.lineTo(x - 10 * s, y - 47 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLampObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  const pulse = 0.72 + 0.28 * Math.sin(time * 2.4 + o.x * 0.03);
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.22)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 12 * s, 4.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#5a4632'; rr(ctx, x - 3.4 * s, y - 70 * s, 6.8 * s, 71 * s, 3 * s); ctx.fill();
+  ctx.strokeStyle = '#32261a'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = '#7a6044'; rr(ctx, x - 13 * s, y - 78 * s, 26 * s, 5 * s, 2 * s); ctx.fill();
+  ctx.strokeStyle = '#32261a'; ctx.lineWidth = 1.2; ctx.stroke();
+  const rg = ctx.createRadialGradient(x, y - 64 * s, 2, x, y - 64 * s, 46 * s);
+  rg.addColorStop(0, `rgba(255,232,150,${0.34 * pulse})`); rg.addColorStop(1, 'rgba(255,220,120,0)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y - 64 * s, 46 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe9a0'; rr(ctx, x - 6.5 * s, y - 76 * s, 13 * s, 15 * s, 4 * s); ctx.fill();
+  ctx.strokeStyle = '#8a5a18'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.fillStyle = `rgba(255,250,220,${0.7 * pulse})`;
+  ctx.beginPath(); ctx.arc(x, y - 69 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawBoneObj(ctx, o) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.2)';
+  ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 13 * s, 4.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8e0c8'; ctx.strokeStyle = '#8a8068'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(x, y - 7 * s, 8 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#4a4132';
+  ctx.beginPath(); ctx.arc(x - 3 * s, y - 8 * s, 1.8 * s, 0, Math.PI * 2); ctx.arc(x + 3 * s, y - 8 * s, 1.8 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 2.4 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 12 * s, y - 2 * s); ctx.quadraticCurveTo(x, y - 5 * s, x + 13 * s, y - 3 * s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 10 * s, y - 5 * s); ctx.quadraticCurveTo(x - 2 * s, y - 10 * s, x + 6 * s, y - 5 * s); ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpikeObj(ctx, o) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.24)';
+  ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 12 * s, 4.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3c2a24'; ctx.strokeStyle = '#1e1410'; ctx.lineWidth = 1.2;
+  for (const [dx, hh, lean] of [[-6, 20, -0.2], [2, 30, 0.05], [8, 18, 0.24]]) {
+    ctx.beginPath();
+    ctx.moveTo(x + (dx - 4) * s, y);
+    ctx.lineTo(x + (dx + lean * 10) * s, y - hh * s);
+    ctx.lineTo(x + (dx + 4) * s, y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawArenaStoneObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  const pulse = 0.55 + 0.45 * Math.sin(time * 2 + (o.vari || 0) * 0.8);
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.28)';
+  ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 27 * s, 9 * s, 0, 0, Math.PI * 2); ctx.fill();
+  const gr = ctx.createLinearGradient(x - 20, y - 70 * s, x + 20, y);
+  gr.addColorStop(0, '#5a4a46'); gr.addColorStop(0.55, '#3e3230'); gr.addColorStop(1, '#241c1b');
+  ctx.fillStyle = gr;
+  ctx.beginPath();
+  ctx.moveTo(x - 22 * s, y); ctx.lineTo(x - 18 * s, y - 46 * s); ctx.lineTo(x - 6 * s, y - 62 * s);
+  ctx.lineTo(x + 10 * s, y - 60 * s); ctx.lineTo(x + 20 * s, y - 40 * s); ctx.lineTo(x + 23 * s, y);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#1a1211'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = `rgba(255,110,70,${0.55 + pulse * 0.4})`; ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(x - 9 * s, y - 22 * s); ctx.lineTo(x, y - 36 * s); ctx.lineTo(x + 9 * s, y - 22 * s);
+  ctx.moveTo(x - 6 * s, y - 30 * s); ctx.lineTo(x + 6 * s, y - 30 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTotemObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  const glow = 0.55 + 0.45 * Math.sin(time * 3.2);
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.3)';
+  ctx.beginPath(); ctx.ellipse(x + 4, y + 2, 30 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4a3226'; rr(ctx, x - 6 * s, y - 86 * s, 12 * s, 87 * s, 3 * s); ctx.fill();
+  ctx.strokeStyle = '#241710'; ctx.lineWidth = 1.6; ctx.stroke();
+  /* 뿔 */
+  ctx.strokeStyle = '#e0d4b8'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 10 * s, y - 106 * s); ctx.quadraticCurveTo(x - 26 * s, y - 120 * s, x - 22 * s, y - 134 * s); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 10 * s, y - 106 * s); ctx.quadraticCurveTo(x + 26 * s, y - 120 * s, x + 22 * s, y - 134 * s); ctx.stroke();
+  /* 해골 */
+  const gr = ctx.createLinearGradient(x - 16 * s, y - 116 * s, x + 16 * s, y - 82 * s);
+  gr.addColorStop(0, '#f2ead2'); gr.addColorStop(1, '#b9ae92');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.ellipse(x, y - 98 * s, 17 * s, 15 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#5a4e3a'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#2a1e18';
+  ctx.beginPath(); ctx.ellipse(x - 6 * s, y - 100 * s, 4 * s, 4.6 * s, 0, 0, Math.PI * 2); ctx.ellipse(x + 6 * s, y - 100 * s, 4 * s, 4.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(255,90,50,${0.5 + glow * 0.5})`;
+  ctx.beginPath(); ctx.arc(x - 6 * s, y - 100 * s, 1.8 * s, 0, Math.PI * 2); ctx.arc(x + 6 * s, y - 100 * s, 1.8 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3a2c22';
+  ctx.beginPath(); ctx.moveTo(x - 5 * s, y - 87 * s); ctx.lineTo(x, y - 92 * s); ctx.lineTo(x + 5 * s, y - 87 * s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = `rgba(255,90,50,${0.10 + glow * 0.10})`;
+  ctx.beginPath(); ctx.arc(x, y - 98 * s, 36 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawTabletObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.24)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 18 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#a9a288'; ctx.strokeStyle = '#5e5846'; ctx.lineWidth = 1.8;
+  rr(ctx, x - 13 * s, y - 42 * s, 26 * s, 43 * s, 5 * s); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,250,230,.35)'; rr(ctx, x - 10 * s, y - 40 * s, 20 * s, 4 * s, 2 * s); ctx.fill();
+  ctx.strokeStyle = `rgba(110,220,255,${0.55 + 0.35 * Math.sin(time * 2 + o.x * 0.01)})`; ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(x - 6 * s, y - 30 * s); ctx.lineTo(x + 6 * s, y - 30 * s);
+  ctx.moveTo(x, y - 34 * s); ctx.lineTo(x, y - 18 * s);
+  ctx.moveTo(x - 5 * s, y - 22 * s); ctx.lineTo(x, y - 16 * s); ctx.lineTo(x + 5 * s, y - 22 * s);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawShrineObj(ctx, o, time) {
+  const s = o.s, x = o.x, y = o.y;
+  const glow = 0.55 + 0.45 * Math.sin(time * 2.1 + 0.6);
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.26)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 20 * s, 7 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#b9b29a'; ctx.strokeStyle = '#655f4c'; ctx.lineWidth = 1.6;
+  rr(ctx, x - 15 * s, y - 10 * s, 30 * s, 12 * s, 3 * s); ctx.fill(); ctx.stroke();
+  rr(ctx, x - 10 * s, y - 44 * s, 20 * s, 35 * s, 4 * s); ctx.fill(); ctx.stroke();
+  rr(ctx, x - 15 * s, y - 52 * s, 30 * s, 9 * s, 3 * s); ctx.fill(); ctx.stroke();
+  const rg = ctx.createRadialGradient(x, y - 66 * s, 2, x, y - 66 * s, 36 * s);
+  rg.addColorStop(0, `rgba(150,225,255,${0.42 + glow * 0.2})`); rg.addColorStop(1, 'rgba(150,225,255,0)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y - 66 * s, 36 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(190,240,255,${0.85 + glow * 0.15})`;
+  ctx.beginPath(); ctx.arc(x, y - 66 * s, 8 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.restore();
+}
+
+function drawDockObj(ctx, o) {
+  const s = o.s, x = o.x, y = o.y;
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,30,14,.22)';
+  ctx.beginPath(); ctx.ellipse(x + 2, y + 1, 14 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  for (const dx of [-8, 8]) {
+    ctx.fillStyle = '#7c4e26'; rr(ctx, x + dx * s - 4 * s, y - 26 * s, 8 * s, 27 * s, 3 * s); ctx.fill();
+    ctx.strokeStyle = '#42260f'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#a06a36'; ctx.beginPath(); ctx.arc(x + dx * s, y - 27 * s, 5 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = '#d9c08a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 8 * s, y - 18 * s); ctx.quadraticCurveTo(x, y - 12 * s, x + 8 * s, y - 18 * s); ctx.stroke();
+  ctx.restore();
+}
+
+/* 이정표 포탈 — 발견 시 빛나는 소용돌이 + 빛기둥, 미발견 시 흐린 석조 링 */
+function drawPortal(ctx, p, time) {
+  const x = p.x, y = p.y;
+  ctx.save();
+  if (p.discovered) {
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + x * 0.01);
+    const rg = ctx.createRadialGradient(x, y, 4, x, y, 64);
+    rg.addColorStop(0, hexA(p.color, 0.34)); rg.addColorStop(1, hexA(p.color, 0));
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, y, 64, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = hexA(p.color, 0.85); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(x, y, 36, 15, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${0.5 + pulse * 0.3})`; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(x, y, 27 + pulse * 2, 11 + pulse * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = time * 1.3 + i * Math.PI / 3;
+      ctx.fillStyle = hexA(p.color, 0.85);
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * 36, y + Math.sin(a) * 15, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    const bg = ctx.createLinearGradient(0, y - 130, 0, y);
+    bg.addColorStop(0, hexA(p.color, 0)); bg.addColorStop(0.65, hexA(p.color, 0.16)); bg.addColorStop(1, hexA(p.color, 0.34));
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.moveTo(x - 22, y); ctx.lineTo(x - 14, y - 130); ctx.lineTo(x + 14, y - 130); ctx.lineTo(x + 22, y); ctx.closePath(); ctx.fill();
+    /* 떠오르는 빛 입자 */
+    for (let i = 0; i < 3; i++) {
+      const ph = (time * 0.5 + i / 3 + p.x * 0.001) % 1;
+      ctx.fillStyle = hexA(p.color, (1 - ph) * 0.7);
+      ctx.beginPath(); ctx.arc(x + Math.sin(time * 2 + i * 2.1) * 16, y - ph * 90, 2.4 - ph, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = 'rgba(220,220,205,.55)'; ctx.lineWidth = 2.6; ctx.setLineDash([7, 6]);
+    ctx.beginPath(); ctx.ellipse(x, y, 36, 15, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(230,230,215,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 24, 10, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* 전설·초월 발밑 오라 링 — 전설: 은은한 속성·금빛 링 / 초월: 신성한 무지개 오로라 링 + 별가루 */
+function drawPlayerAura(ctx, x, y, time, isMyth, cs, auraCol) {
+  const c1 = auraCol[0], c2 = auraCol[1];
+  ctx.save();
+  const rg = ctx.createRadialGradient(x, y + 2, 4, x, y + 2, 48 * cs);
+  rg.addColorStop(0, hexA(c1, 0.24)); rg.addColorStop(0.66, hexA(c1, 0.10)); rg.addColorStop(1, hexA(c1, 0));
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, y + 2, 48 * cs, 20 * cs, 0, 0, Math.PI * 2); ctx.fill();
+  const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
+  ctx.strokeStyle = hexA(c1, 0.75); ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.ellipse(x, y + 2, (34 + pulse * 2.5) * cs, (12.5 + pulse * 0.9) * cs, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = hexA(c2, 0.6); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(x, y + 2, (28 + pulse * 1.2) * cs, (10 + pulse * 0.4) * cs, 0, 0, Math.PI * 2); ctx.stroke();
+  if (isMyth) {
+    const rot = time * 0.9;
+    for (let i = 0; i < 8; i++) {
+      const a = rot + i * Math.PI / 4;
+      const px = x + Math.cos(a) * 36 * cs, py = y + 2 + Math.sin(a) * 13 * cs;
+      const hh = (i * 47) % 360;
+      ctx.fillStyle = `hsla(${hh}, 95%, 78%, ${0.65 + 0.3 * Math.sin(time * 3 + i)})`;
+      star4(ctx, px, py, 3.2, time + i);
+    }
+    for (let k = 0; k < 3; k++) {
+      ctx.strokeStyle = `hsla(${(time * 70 + k * 120) % 360}, 95%, 72%, 0.42)`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(x, y + 2, (40 + k * 3.5) * cs, (14.5 + k * 1.3) * cs, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else {
+    for (let i = 0; i < 6; i++) {
+      const a = time * 1.1 + i * Math.PI / 3;
+      const px = x + Math.cos(a) * 33 * cs, py = y + 2 + Math.sin(a) * 12 * cs;
+      ctx.fillStyle = hexA(c2, 0.5 + 0.4 * Math.sin(time * 3 + i * 1.7));
+      ctx.beginPath(); ctx.arc(px, py - 2, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/* 초월 잔상용 — 신수의 실루엣을 성운 그라디언트로 물들인 캔버스 */
+function buildGhostSprite(img) {
+  try {
+    const size = 160;
+    const c = mkCanvas(size, size), g = c.getContext('2d');
+    g.drawImage(img, 0, 0, size, size);
+    g.globalCompositeOperation = 'source-in';
+    const gr = g.createLinearGradient(0, 0, size, size);
+    gr.addColorStop(0, '#b9a6ff'); gr.addColorStop(0.5, '#7dd3fc'); gr.addColorStop(1, '#f0abfc');
+    g.fillStyle = gr; g.fillRect(0, 0, size, size);
+    S.spr.ghost = c;
+  } catch { S.spr.ghost = null; }
+}
+
+/* 이동 꼬리 — 전설: 속성/황금빛 잔광·불티 / 초월: 성운·무지개 빛 입자 */
+function spawnAuraTrail(P, tier) {
+  const s = S;
+  if (!s) return;
+  const aura = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];
+  if (tier === 'transcendent') {
+    const cols = ['#a78bfa', '#7dd3fc', '#f0abfc', '#fde68a'];
+    for (let i = 0; i < 2; i++) {
+      s.particles.push({
+        x: P.x + (Math.random() - 0.5) * 30, y: P.y - 8 - Math.random() * 26,
+        vx: (Math.random() - 0.5) * 30, vy: -10 - Math.random() * 24,
+        life: 0.5 + Math.random() * 0.35, age: 0,
+        color: cols[Math.floor(Math.random() * cols.length)],
+        kind: Math.random() < 0.5 ? 'star' : 'ember', s: 2 + Math.random() * 2.4, rot: Math.random() * 6,
+      });
+    }
+  } else {
+    s.particles.push({
+      x: P.x + (Math.random() - 0.5) * 22, y: P.y - 6 - Math.random() * 16,
+      vx: (Math.random() - 0.5) * 26, vy: -14 - Math.random() * 18,
+      life: 0.42 + Math.random() * 0.3, age: 0,
+      color: Math.random() < 0.5 ? aura[0] : aura[1], kind: 'ember', s: 2 + Math.random() * 2, rot: Math.random() * 6,
+    });
+  }
+}
+
+/* ============================ v14: 몬스터 스폰(플레이어 주변 구역별) ============================ */
+function findSpawnSpot(minD = 300, maxD = 640) {
+  const s = S, P = s.player, pz = s.zoneById.plaza;
+  for (let i = 0; i < 28; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const d = minD + Math.random() * (maxD - minD);
+    const x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d;
+    if (x < TILE * 2 || y < TILE * 2 || x > MAP_W - TILE * 2 || y > MAP_H - TILE * 2) continue;
+    if (blocked(x, y, 18)) continue;
+    if (pz && Math.hypot(x - pz.x, y - pz.y) < 230) continue; /* 광장 포탈 주변 안전지대 */
+    return { x, y };
+  }
+  for (let r = 160; r <= 720; r += 60) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2 + Math.random();
+      const x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
+      if (x < TILE * 2 || y < TILE * 2 || x > MAP_W - TILE * 2 || y > MAP_H - TILE * 2) continue;
+      if (!blocked(x, y, 18)) return { x, y };
+    }
+  }
+  return null;
+}
+
+function pickMonsterKey(x, y) {
+  const pool = FIELD_POOL[S.theme] || FIELD_POOL.forest;
+  const z = zoneAt(x, y);
+  const zid = z ? z.id : null;
+  const fracs = (zid && ZONE_POOL_FRAC[zid]) ? ZONE_POOL_FRAC[zid] : [0, 1, 2, 3];
+  const idx = fracs[Math.floor(Math.random() * fracs.length)] % pool.length;
+  return pool[idx];
+}
+
+function spawnNear(n, minD = 300, maxD = 640) {
+  for (let i = 0; i < n; i++) {
+    const sp = findSpawnSpot(minD, maxD);
+    if (!sp) break;
+    spawnMonster(pickMonsterKey(sp.x, sp.y), sp.x, sp.y, false, zoneTierAt(sp.x, sp.y));
+  }
+}
+
+/* ============================ v14: 이정표 자동 발견 · 근처 안내 · 구역 라벨 ============================ */
+function updatePortals(dt) {
+  const s = S, P = s.player;
+  s.portalT -= dt;
+  if (s.portalT > 0) return;
+  s.portalT = 0.12;
+  let near = null, nd = 1e9;
+  for (const p of s.portals) {
+    const d = Math.hypot(p.x - P.x, p.y - P.y);
+    if (!p.discovered && d < 88) {
+      p.discovered = true;
+      toast(`✦ <b>이정표 발견</b> · ${p.name}`);
+      sfx.reward();
+      spawnParticles(p.x, p.y - 10, 18, p.color, 'star');
+      addFx({ kind: 'nova', x: p.x, y: p.y - 6, t: 0, dur: 0.6, r: 70, color: p.color });
+      addFloat(p.x, p.y - 70, '이정표 활성화!', 'info');
+    }
+    if (p.discovered && d < 125 && d < nd) { near = p; nd = d; }
+  }
+  const nearId = near ? near.id : null;
+  if (nearId !== s.portalNearId) {
+    s.portalNearId = nearId;
+    const hEl = s.dom.portalHint;
+    if (hEl) {
+      hEl.classList.toggle('on', !!near);
+      if (near) hEl.innerHTML = `<b>${near.icon} ${near.name}</b><span>탭하여 지도에서 빠른 이동</span>`;
+    }
+  }
+  /* HUD 구역 라벨 (바뀔 때만 DOM 갱신) */
+  const z = zoneAt(P.x, P.y);
+  const zid = z ? z.id : null;
+  if (zid !== s.zoneNow) {
+    s.zoneNow = zid;
+    s.dom.zoneIco.textContent = z ? z.icon : '🌿';
+    s.dom.zoneName.textContent = z ? z.name : `야생 지대 · 위험도 ${zoneTierAt(P.x, P.y)}`;
+    s.dom.zoneChip.classList.remove('pop'); void s.dom.zoneChip.offsetWidth; s.dom.zoneChip.classList.add('pop');
+  }
+}
+
+/* ============================ v14: 미니맵 탭 → 전체 지도 오버레이 · 포탈 빠른 이동 ============================ */
+function bindMapUi() {
+  const s = S, d = s.dom;
+  if (d.miniWrap) d.miniWrap.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openMap(); });
+  if (d.portalHint) d.portalHint.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openMap(); });
+  if (d.mapClose) d.mapClose.addEventListener('click', (e) => { e.preventDefault(); sfx.tap(); closeMap(); });
+  if (d.mapX) d.mapX.addEventListener('click', (e) => { e.preventDefault(); sfx.tap(); closeMap(); });
+  if (d.mapModal) d.mapModal.addEventListener('click', (e) => { if (e.target === d.mapModal) closeMap(); });
+  if (d.mapCanvas) d.mapCanvas.addEventListener('click', handleMapTap);
+}
+
+function openMap() {
+  const s = S;
+  if (!s || s.mapOpen) return;
+  s.mapOpen = true;
+  s.mapPaused = s.paused;
+  s.paused = true;
+  s.dom.mapModal.hidden = false;
+  if (s.dom.mapTip) s.dom.mapTip.textContent = '발견한 이정표를 탭하면 즉시 이동해요';
+  drawFullMap();
+  if (s.mapTimer) clearInterval(s.mapTimer);
+  s.mapTimer = setInterval(() => { if (S && S.mapOpen) drawFullMap(); }, 250);
+  sfx.tap();
+}
+
+function closeMap(keepPause = false) {
+  const s = S;
+  if (!s || !s.mapOpen) return;
+  s.mapOpen = false;
+  if (s.mapTimer) { clearInterval(s.mapTimer); s.mapTimer = 0; }
+  s.dom.mapModal.hidden = true;
+  if (!keepPause) s.paused = s.mapPaused;
+}
+
+function handleMapTap(e) {
+  const s = S, cv = s.dom.mapCanvas;
+  const rect = cv.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const mx = ((e.clientX - rect.left) / rect.width) * cv.width;
+  const my = ((e.clientY - rect.top) / rect.height) * cv.height;
+  const wx = (mx / cv.width) * MAP_W, wy = (my / cv.height) * MAP_H;
+  let best = null, bd = 1e9;
+  for (const p of s.portals) {
+    const d = Math.hypot(p.x - wx, p.y - wy);
+    if (d < 760 && d < bd) { bd = d; best = p; }
+  }
+  if (best) {
+    if (!best.discovered) {
+      s.dom.mapTip.textContent = `❓ ${best.name} — 아직 발견하지 못한 이정표예요. 가까이 가면 활성화돼요.`;
+      sfx.lose();
+      return;
+    }
+    if (Math.hypot(best.x - s.player.x, best.y - s.player.y) < 140) {
+      s.dom.mapTip.textContent = `이미 ${best.name} 이정표 앞에 있어요.`;
+      sfx.tap();
+      return;
+    }
+    s.dom.mapTip.textContent = `✦ ${best.name}(으)로 빠른 이동!`;
+    startTeleport(best);
+    return;
+  }
+  const z = zoneAt(wx, wy);
+  s.dom.mapTip.textContent = z ? `${z.icon} ${z.name} · 위험도 ${z.tier}` : '길 없는 야생 지대 — 지도를 따라 탐험해 보세요';
+  sfx.tap();
+}
+
+function drawFullMap() {
+  const s = S;
+  if (!s || !s.overview) return;
+  const cv = s.dom.mapCanvas, g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const kx = W / MAP_W, ky = H / MAP_H;
+  const k = Math.min(kx, ky);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#1c2f18'; g.fillRect(0, 0, W, H);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(s.overview, 0, 0, W, H);
+
+  /* 구역 원 + 이름 라벨 */
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const z of s.zones) {
+    const zx = z.x * kx, zy = z.y * ky, zr = z.rPx * k;
+    g.beginPath(); g.arc(zx, zy, zr, 0, Math.PI * 2);
+    g.fillStyle = hexA(z.mapColor, 0.16); g.fill();
+    g.strokeStyle = hexA(z.tint, 0.95); g.lineWidth = 4; g.stroke();
+    g.font = '900 30px "Jua", "Noto Sans KR", sans-serif';
+    g.lineWidth = 8; g.strokeStyle = 'rgba(18,12,6,.9)';
+    let ly = zy - zr - 22;
+    if (ly < 24) ly = zy + zr + 24;
+    const label = `${z.icon} ${z.name}`;
+    g.strokeText(label, zx, ly);
+    g.fillStyle = '#fff6dc'; g.fillText(label, zx, ly);
+  }
+  /* 보스 둥지 표시 */
+  {
+    const nz = s.zoneById.nest;
+    if (nz) {
+      g.font = '36px sans-serif';
+      g.fillText('💀', nz.x * kx, nz.y * ky + 4);
+    }
+  }
+  /* 보물상자 (등급 색 — 이정표 링 안에 놓이므로 먼저 그린다) */
+  for (const c of s.chests) {
+    const cx = c.x * kx, cy = c.y * ky;
+    g.save();
+    g.globalAlpha = c.opened ? 0.4 : 1;
+    g.fillStyle = CHEST_GRADE_COL[c.grade || 0];
+    g.strokeStyle = '#3a260e'; g.lineWidth = 2.2;
+    rr(g, cx - 7, cy - 7, 14, 14, 3); g.fill(); g.stroke();
+    if (c.grade >= 2) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; rr(g, cx - 3.5, cy - 3.5, 7, 7, 1.5); g.stroke(); }
+    g.restore();
+  }
+  /* 이정표 포탈 — 발견(빛나는 링) / 미발견(회색 점선) — 상자 위에 링만 두기 */
+  const tNow = performance.now() / 1000;
+  for (const p of s.portals) {
+    const px = p.x * kx, py = p.y * ky;
+    g.save();
+    if (p.discovered) {
+      const pulse = 0.5 + 0.5 * Math.sin(tNow * 3.4 + p.x * 0.001);
+      const rg = g.createRadialGradient(px, py, 2, px, py, 30);
+      rg.addColorStop(0, hexA(p.color, 0.35)); rg.addColorStop(1, hexA(p.color, 0));
+      g.fillStyle = rg; g.beginPath(); g.arc(px, py, 30, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = hexA(p.color, 0.95); g.lineWidth = 4;
+      g.beginPath(); g.arc(px, py, 16 + pulse * 2.2, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(px, py, 11.5, 0, Math.PI * 2); g.stroke();
+    } else {
+      g.strokeStyle = 'rgba(215,215,205,.75)'; g.lineWidth = 4; g.setLineDash([5, 5]);
+      g.beginPath(); g.arc(px, py, 16, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = 'rgba(225,225,215,.85)'; g.font = '900 20px "Jua", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('?', px, py + 1);
+    }
+    g.restore();
+  }
+  /* 현재 플레이어 위치 (펄스 링 + 화살표) */
+  const P = s.player;
+  const ppx = P.x * kx, ppy = P.y * ky;
+  g.save();
+  const pu = (tNow * 1.4) % 1;
+  g.strokeStyle = `rgba(255,255,255,${(1 - pu) * 0.9})`; g.lineWidth = 3;
+  g.beginPath(); g.arc(ppx, ppy, 12 + pu * 26, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#8fd8ee'; g.strokeStyle = '#ffffff'; g.lineWidth = 4;
+  g.beginPath(); g.arc(ppx, ppy, 12, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.translate(ppx, ppy); g.rotate(P.facing);
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.moveTo(22, 0); g.lineTo(8, -7); g.lineTo(8, 7); g.closePath(); g.fill();
+  g.restore();
+}
+
+/* 이정표 빠른 이동 — 페이드 아웃 → 순간이동 → 페이드 인 */
+function startTeleport(portal) {
+  const s = S;
+  if (!s || s.fade || !portal) return;
+  if (s.mapOpen) closeMap();
+  s.fade = { t: 0, dur: 0.34, phase: 'out', target: portal };
+  sfx.reward();
+  toast(`✦ <b>${portal.name}</b>(으)로 빠른 이동`);
+}
+
+function doTeleport(portal) {
+  const s = S, P = s.player;
+  if (!portal) return;
+  portal.discovered = true;
+  let tx = portal.x, ty = portal.y + 58;
+  if (blocked(tx, ty, 11)) {
+    const cand = [[portal.x + 50, portal.y + 24], [portal.x - 50, portal.y + 24], [portal.x, portal.y - 54], [portal.x + 58, portal.y], [portal.x - 58, portal.y]];
+    for (const [cx, cy] of cand) { if (!blocked(cx, cy, 11)) { tx = cx; ty = cy; break; } }
+  }
+  const boss = s.boss && !s.boss.dead ? s.boss : null;
+  P.x = tx; P.y = ty; P.vx = 0; P.vy = 0; P.kbx = 0; P.kby = 0;
+  P.dashT = 0; P.attack = null; P.lunge = null; P.ghosts = []; P.lean = 0;
+  P.invuln = Math.max(P.invuln, 1.2);
+  s.cam.x = P.x; s.cam.y = P.y; s.cam.shake = 0;
+  s.monsters = []; s.respawnQ = []; s.coins = []; s.projectiles = []; s.delayed = []; s.fx = [];
+  s.boss = null; s.bossAlive = false;
+  /* 먼 곳 청크 캔버스 해제(LRU 메모리 회수) 후 새 위치 주변을 즉시 굽는다 */
+  for (const rec of s.chunkCanvas.values()) { try { rec.canvas.width = 0; rec.canvas.height = 0; } catch { /* ignore */ } }
+  s.chunkCanvas.clear();
+  s.portalT = 0; s.portalNearId = null; s.zoneNow = null; s.zoneT = 0;
+  if (s.dom.portalHint) s.dom.portalHint.classList.remove('on');
+  s.paused = false;
+  prewarmChunksSync(1);
+  spawnNear(10, 320, 700);
+  if (boss) {
+    const sp = findSpawnSpot(260, 400);
+    if (sp) { boss.x = sp.x; boss.y = sp.y; boss.homeX = sp.x; boss.homeY = sp.y; boss.state = 'wander'; s.monsters.push(boss); s.boss = boss; s.bossAlive = true; }
+  }
+  addFloat(P.x, P.y - 84, '이정표 이동!', 'info');
+  spawnParticles(portal.x, portal.y - 10, 18, portal.color, 'star');
+  updatePortals(0.2);
+}
+
+/* ============================ v14: 미니맵 = 주변 레이더 (탭 → 전체 지도) ============================ */
 function drawMini() {
   const s = S, g = s.miniCtx;
-  if (!g || !s.miniBase) return;
-  const W = 158, k = W / MAP_W;
+  if (!g || !s.overview) return;
+  const W = 158;
+  const spanTiles = 64;                       /* 64타일 = 2,560px 반경 레이더 */
+  const spanPx = spanTiles * TILE;
+  const P = s.player;
+  const px = P.x, py = P.y;
+  const k = W / spanPx;
   g.clearRect(0, 0, W, W);
-  g.drawImage(s.miniBase, 0, 0);
+  g.fillStyle = '#6f9a54'; g.fillRect(0, 0, W, W);
+  g.imageSmoothingEnabled = true;
+  const sxT = px / TILE - spanTiles / 2, syT = py / TILE - spanTiles / 2;
+  g.drawImage(s.overview, sxT, syT, spanTiles, spanTiles, 0, 0, W, W);
+  const toMini = (x, y) => [(x - (px - spanPx / 2)) * k, (y - (py - spanPx / 2)) * k];
   /* 보물상자 */
   for (const c of s.chests) {
     if (c.opened) continue;
-    const x = c.x * k, y = c.y * k;
-    g.fillStyle = '#ffe27a'; g.strokeStyle = '#7a4e14'; g.lineWidth = 1.2;
-    rr(g, x - 3.4, y - 3.4, 6.8, 6.8, 1.6); g.fill(); g.stroke();
+    const [mx, my] = toMini(c.x, c.y);
+    if (mx < -8 || mx > W + 8 || my < -8 || my > W + 8) continue;
+    g.fillStyle = CHEST_GRADE_COL[c.grade || 0]; g.strokeStyle = '#7a4e14'; g.lineWidth = 1.2;
+    rr(g, mx - 3.4, my - 3.4, 6.8, 6.8, 1.6); g.fill(); g.stroke();
+  }
+  /* 이정표 */
+  for (const p of s.portals) {
+    const [mx, my] = toMini(p.x, p.y);
+    if (mx < -10 || mx > W + 10 || my < -10 || my > W + 10) continue;
+    g.beginPath(); g.arc(mx, my, 5.2, 0, Math.PI * 2);
+    if (p.discovered) {
+      g.fillStyle = hexA(p.color, 0.9); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.8; g.stroke();
+    } else {
+      g.strokeStyle = 'rgba(230,230,220,.8)'; g.lineWidth = 1.6; g.setLineDash([2, 2]); g.stroke(); g.setLineDash([]);
+    }
   }
   /* 몬스터 */
   for (const m of s.monsters) {
     if (m.dead || m.isBoss) continue;
-    g.fillStyle = '#e8553c';
-    g.beginPath(); g.arc(m.x * k, m.y * k, 2.6, 0, Math.PI * 2); g.fill();
+    const [mx, my] = toMini(m.x, m.y);
+    if (mx < -4 || mx > W + 4 || my < -4 || my > W + 4) continue;
+    g.fillStyle = m.elite ? '#ffb84a' : '#e8553c';
+    g.beginPath(); g.arc(mx, my, m.elite ? 3 : 2.4, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 0.8; g.stroke();
   }
   if (s.boss && !s.boss.dead) {
     const b = s.boss;
+    const [mx, my] = toMini(b.x, b.y);
     g.fillStyle = '#ff3b2a';
-    g.beginPath(); g.arc(b.x * k, b.y * k, 4.4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(mx, my, 4.6, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#ffe27a'; g.lineWidth = 1.4; g.stroke();
   }
-  /* 내 위치 (시안과 같은 하늘색 점 + 흰 테두리) */
-  const P = s.player;
+  /* 현재 위치 — 레이더 중심 */
+  const [cx, cy] = toMini(px, py);
+  g.fillStyle = 'rgba(255,255,255,.28)';
+  g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#8fd8ee'; g.strokeStyle = '#ffffff'; g.lineWidth = 2;
-  g.beginPath(); g.arc(P.x * k, P.y * k, 5.2, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.beginPath(); g.arc(cx, cy, 4.6, 0, Math.PI * 2); g.fill(); g.stroke();
   g.strokeStyle = 'rgba(40,70,90,.55)'; g.lineWidth = 0.8; g.stroke();
 }
