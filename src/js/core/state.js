@@ -1,11 +1,11 @@
-import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261222_16';
-import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261222_16';
-import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261222_16';
-import { CLASSES } from '../data/skills2.js?v=20261222_16';
-import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261222_16';
-import { DEFAULT_SKIN } from '../data/skins.js?v=20261222_16';
-import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261222_16';
-import { PART_INFO } from '../data/world.js?v=20261222_16';
+import { CHARS, CHAR_BY_ID, CHAR_MAX_LV, CHAR_CARD_NEED, CHAR_TIER, charMul } from '../data/chars.js?v=20261222_17';
+import { GEAR_BY_ID, gearMul, RARITY, migrateGearId } from '../data/gear.js?v=20261222_17';
+import { SKILL_BY_ID, skillMul } from '../data/skills.js?v=20261222_17';
+import { CLASSES } from '../data/skills2.js?v=20261222_17';
+import { ITEM_DEFAULTS, ITEM_IDS, ITEM_MAX } from '../data/items.js?v=20261222_17';
+import { DEFAULT_SKIN } from '../data/skins.js?v=20261222_17';
+import { STAGES, lapsOf, zoneOf, partOf } from '../data/stages.js?v=20261222_17';
+import { PART_INFO } from '../data/world.js?v=20261222_17';
 
 const KEY = 'eldonia-chronicle-save-v1';
 
@@ -47,7 +47,7 @@ const defaultState = () => ({
     notes: [],           // 친구 쪽지 [{ id, to, from, text, at, read }]
     friends: [],
   },
-  skills: { owned: { slash: 1, heal: 1 }, slots: ['slash', 'heal', null, null], fieldSlots: ['slash', 'heal', 'haste'] },
+  skills: { owned: { slash: 1, heal: 1 }, slots: ['slash', 'heal', null, null], fieldSlots: ['slash', 'heal', 'haste', 'firebolt', 'shield'] },
   codex: { chars: {}, gear: {}, skills: {} },
   skins: { owned: [DEFAULT_SKIN], current: DEFAULT_SKIN, seen: {} },
   keys: {},
@@ -117,8 +117,8 @@ function migrateSave(s) {
 }
 
 /* ---------------- 원정탐험 전용 스킬 슬롯 (3칸) ---------------- */
-export const FIELD_SLOT_COUNT = 3;
-export const FIELD_SLOT_DEFAULT = ['slash', 'heal', 'haste'];
+export const FIELD_SLOT_COUNT = 5;
+export const FIELD_SLOT_DEFAULT = ['slash', 'heal', 'haste', 'firebolt', 'shield'];
 /* 기존 세이브에 fieldSlots가 없거나 깨져 있으면 기본 3개 스킬로 안전하게 채운다 */
 export function normalizeFieldSlots(skills = state.skills) {
   if (!skills) return;

@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_16';
-import { sfx } from '../core/audio.js?v=20261222_16';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_16';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_16';
-import { ITEMS } from '../data/items.js?v=20261222_16';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_16';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_16';
-import { charFace, monArt } from '../art.js?v=20261222_16';
-import { openModal, toast } from '../core/ui.js?v=20261222_16';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_17';
+import { sfx } from '../core/audio.js?v=20261222_17';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_17';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_17';
+import { ITEMS } from '../data/items.js?v=20261222_17';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_17';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_17';
+import { charFace, monArt } from '../art.js?v=20261222_17';
+import { openModal, toast } from '../core/ui.js?v=20261222_17';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -199,12 +199,12 @@ const IC = {
 };
 
 /* ============================ 원정탐험 전용 스킬 (fieldSlots 3칸) ============================ */
-const FIELD_DEFAULT_IDS = ['slash', 'heal', 'haste'];
+const FIELD_DEFAULT_IDS = ['slash', 'heal', 'haste', 'firebolt', 'shield'];
 
 /* state.skills.fieldSlots(3칸) → SKILLS2 120종 스킬 데이터. 비어 있거나 알 수 없는 id는 기본 3종으로 대체 */
 function fieldSkillIds() {
   const arr = state.skills && Array.isArray(state.skills.fieldSlots) ? state.skills.fieldSlots : [];
-  return [0, 1, 2].map((i) => {
+  return [0, 1, 2, 3, 4].map((i) => {
     const id = arr[i];
     return (id && SKILL2_BY_ID[id]) ? id : FIELD_DEFAULT_IDS[i];
   });
