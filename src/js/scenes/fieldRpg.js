@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_19';
-import { sfx } from '../core/audio.js?v=20261222_19';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_19';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_19';
-import { ITEMS } from '../data/items.js?v=20261222_19';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_19';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_19';
-import { charFace, monArt } from '../art.js?v=20261222_19';
-import { openModal, toast } from '../core/ui.js?v=20261222_19';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_20';
+import { sfx } from '../core/audio.js?v=20261222_20';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_20';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_20';
+import { ITEMS } from '../data/items.js?v=20261222_20';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_20';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_20';
+import { charFace, monArt } from '../art.js?v=20261222_20';
+import { openModal, toast } from '../core/ui.js?v=20261222_20';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -3030,6 +3030,26 @@ function render() {
     }
   }
 
+  // 동심원 구역 바닥 색상 (구역마다 다른 색·경계선)
+  {
+    const pz = s.zoneById && s.zoneById.plaza;
+    if (pz) {
+      const rings = [
+        { r: 99999, c: 'rgba(70,40,110,0.34)' }, { r: 10400, c: 'rgba(150,60,50,0.30)' },
+        { r: 7800, c: 'rgba(60,90,160,0.28)' }, { r: 5200, c: 'rgba(190,150,60,0.26)' },
+        { r: 2600, c: 'rgba(80,180,90,0.20)' },
+      ];
+      for (const rg of rings) {
+        ctx.fillStyle = rg.c;
+        ctx.beginPath(); ctx.arc(pz.x - camL, pz.y - camT, rg.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255,240,200,0.55)'; ctx.lineWidth = 6; ctx.setLineDash([26, 18]);
+      for (const rr of [2600, 5200, 7800, 10400]) {
+        ctx.beginPath(); ctx.arc(pz.x - camL, pz.y - camT, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+  }
   ctx.save();
   ctx.translate(-camL, -camT);
   const l = camL - 90, r = camL + vw + 90, t0 = camT - 180, b0 = camT + vh + 140;
@@ -3395,12 +3415,7 @@ function drawPlayer(ctx, P, time) {
     // 전설·초월: 몸을 까딱이지 않고 제자리에서 빛나며 살짝 커지는 방식
     const pp = P.attack ? clamp(P.attack.t / P.attack.dur, 0, 1) : clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
     const pulse = Math.sin(pp * Math.PI);
-    const dir = P.attack ? P.attack.dir : P.skillPose.dir;
-    lungeX = Math.cos(dir) * pulse * (isMyth ? 20 : 15);
-    lungeY = Math.sin(dir) * pulse * (isMyth ? 11 : 8);
-    actRise = -pulse * (isMyth ? 7 : 5);
-    actTilt = pulse * 0.3 * (Math.cos(dir) >= 0 ? 1 : -1);
-    actSx = 1 + pulse * 0.06; actSy = 1 - pulse * 0.03;
+    lungeX = 0; lungeY = 0; actRise = 0; actTilt = 0; actSx = 1; actSy = 1;
   }
   const px = P.x + lungeX, py = P.y + lungeY + actRise;
   const auraCol = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];
