@@ -1,17 +1,17 @@
-import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261222_2';
-import { sfx } from '../core/audio.js?v=20261222_2';
-import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261222_2';
-import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261222_2';
-import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261222_2';
-import { CHARS, CHAR_BY_ID, charImg, charScale } from '../data/chars.js?v=20261222_2';
-import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261222_2';
-import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear.js?v=20261222_2';
-import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261222_2';
-import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261222_2';
-import { runBattle } from './battle.js?v=20261222_2';
-import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261222_2';
-import { enemySlots } from '../ui/arena.js?v=20261222_2';
-import { miniBoardHTML } from '../ui/skinpreview.js?v=20261222_2';
+import { h, html, icon, sleep, ri, pick, clamp, nf, addStyleVars, tint, popText, shuffle } from '../core/util.js?v=20261222_3';
+import { sfx } from '../core/audio.js?v=20261222_3';
+import { state, playerStats, addGold, addShards, grantItem, itemCount, useItemCount, clearStage, stageCleared, stageReward, hasKey, grantKey, gearLv } from '../core/state.js?v=20261222_3';
+import { STAGES, STAGE_BY_N, zoneOf, tilesFor, TILE_META, PART1_LAPS, lapsOf, isBossStage, GIMMICK_INFO, monName, partOf } from '../data/stages.js?v=20261222_3';
+import { SKINS, SKIN_BY_ID, skinLayout, SKIN_GROUPS, DEFAULT_SKIN } from '../data/skins.js?v=20261222_3';
+import { CHARS, CHAR_BY_ID, charImg, charScale } from '../data/chars.js?v=20261222_3';
+import { ITEMS, ITEM_BY_ID, STATUS_INFO } from '../data/items.js?v=20261222_3';
+import { GEAR_BY_ID, RARITY, gearUpgradeCost, gearStatText, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear.js?v=20261222_3';
+import { SKILL_BY_ID, skillCd } from '../data/skills.js?v=20261222_3';
+import { toast, openModal, confirmModal, rewardCard, bannerFlash } from '../core/ui.js?v=20261222_3';
+import { runBattle } from './battle.js?v=20261222_3';
+import { sceneMarkup, monArt, BOARD_UI, BAKED_TILES, BAKED_CENTERS, BAKED_MEDALLION, ITEM_MEDAL_ART, plateFor, skinBg, HUD_ICON, particleLayer, heroFacingClass, monFacingClass } from '../art.js?v=20261222_3';
+import { enemySlots } from '../ui/arena.js?v=20261222_3';
+import { miniBoardHTML } from '../ui/skinpreview.js?v=20261222_3';
 
 const TILE_COLORS = {
   battle: 'sword', treasure: 'chest', forge: 'anvil', heal: 'heart', luck: 'luck', tailwind: 'luck', start: 'start', boss: 'boss',
@@ -320,6 +320,18 @@ function updateMedallion() {
   m.querySelector('.med-sub').innerHTML = run.lap > need ? '<b>보스 등장!</b>' : `보스까지 ${totalToBoss}칸`;
 }
 
+function updateStageProgress() {
+  if (!boardEls?.stageBar || !run) return;
+  const TRAIL = 8;
+  const trailAt = Math.round(((run.pos || 0) / 16) * TRAIL);
+  boardEls.stageBar.querySelectorAll('.rb-dots i').forEach((el, i) => {
+    el.classList.toggle('done', i < trailAt);
+    el.classList.toggle('now', i === trailAt);
+  });
+  const lapVal = boardEls.stageBar.querySelector('.b-pill.dice .pill-val');
+  if (lapVal) lapVal.textContent = `${run.lap}/${lapsOfRun()}`;
+}
+
 function updateTokenTile() {
   if (!boardEls) return;
   boardEls.tileEls.forEach((el, i) => el.classList.toggle('now', i === run.pos));
@@ -387,6 +399,7 @@ async function moveSteps(n) {
     }
     positionToken();
     updateTokenTile();
+    updateStageProgress();
     updateMedallion();
     sfx.step();
     await sleep(190);
