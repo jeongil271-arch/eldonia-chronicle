@@ -5,17 +5,17 @@
    - 내부 데이터(state.expedition · KEYS · hasKey · grantKey)는 다른 코드가 참조하므로 그대로 유지
    (1~3부 스테이지 출발은 로비의 `모험 출발` 흐름이 담당)
    ========================================================= */
-import { h, icon, nf } from '../core/util.js?v=20261222_23';
-import { sfx } from '../core/audio.js?v=20261222_23';
-import { state } from '../core/state.js?v=20261222_23';
-import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_23';
-import { REGIONS } from '../data/world.js?v=20261222_23';
-import { ITEMS } from '../data/items.js?v=20261222_23';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_23';
-import { sceneMarkup } from '../art.js?v=20261222_23';
-import { applyScene } from './board.js?v=20261222_23';
-import { openSettings } from './lobby.js?v=20261222_23';
-import { startFieldRpg } from './fieldRpg.js?v=20261222_23';
+import { h, icon, nf } from '../core/util.js?v=20261222_24';
+import { sfx } from '../core/audio.js?v=20261222_24';
+import { state } from '../core/state.js?v=20261222_24';
+import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_24';
+import { REGIONS } from '../data/world.js?v=20261222_24';
+import { ITEMS } from '../data/items.js?v=20261222_24';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_24';
+import { sceneMarkup } from '../art.js?v=20261222_24';
+import { applyScene } from './board.js?v=20261222_24';
+import { openSettings } from './lobby.js?v=20261222_24';
+import { startFieldRpg } from './fieldRpg.js?v=20261222_24';
 
 const PART_TABS = [
   { p: 1, label: '1부 대륙', emoji: '🌿' },

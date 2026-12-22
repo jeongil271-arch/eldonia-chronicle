@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_23';
-import { sfx } from '../core/audio.js?v=20261222_23';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_23';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_23';
-import { ITEMS } from '../data/items.js?v=20261222_23';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_23';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_23';
-import { charFace, monArt } from '../art.js?v=20261222_23';
-import { openModal, toast } from '../core/ui.js?v=20261222_23';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_24';
+import { sfx } from '../core/audio.js?v=20261222_24';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_24';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_24';
+import { ITEMS } from '../data/items.js?v=20261222_24';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_24';
+import { charImg, charScale, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261222_24';
+import { charFace, monArt } from '../art.js?v=20261222_24';
+import { openModal, toast } from '../core/ui.js?v=20261222_24';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -57,6 +57,13 @@ const CHAR_AURA = {
   goldenphoenix: ['#ffd166', '#ff8a3d'],
   nebuladragon: ['#b9a6ff', '#7dd3fc'],
 };
+
+/* v16: 초월 신수(성운 창세룡) 기본 공격 3컷 키프레임 연출 */
+const MYTH_ATK_DUR = 0.44;                     /* 3컷이 눈으로 또렷이 읽히는 기본 공격 길이 */
+const MYTH_ATK_DPS_K = MYTH_ATK_DUR / 0.40;    /* 기존 0.40초 주기와 DPS 동일 유지(≈1.10배 피해) */
+const MYTH_CUT1 = 0.24, MYTH_CUT2 = 0.64;      /* 진행률 구간: 준비 <0.24 · 휘두르기 0.24~0.64 · 마무리 ≥0.64 */
+const MYTH_HIT_P = 0.42;                       /* 타격 프레임(휘두르기 중반 — 궤적이 기운 다음 적중) */
+const MYTH_SLASH_A0 = -0.98, MYTH_SLASH_A1 = 2.62; /* 초승달 궤적 각도(우측 공격 기준, 시계방향) */
 
 const THEMES = {
   forest: {
@@ -598,6 +605,7 @@ export function startFieldRpg(region) {
     respawnQ: [], coins: [], floats: [], fx: [], particles: [], ambient: [],
     projectiles: [], delayed: [],
     kills: 0, cleared: false, paused: false, time: 0, last: now, raf: 0, frame: 0,
+    hitstop: 0, /* v16: 초월 기본 공격 적중 순간의 짧은 히트스톱(초) */
     cam: { x: 0, y: 0, shake: 0 },
     cine: null, flash: null, castRitual: null,
     skills: buildSkills(),
@@ -632,6 +640,10 @@ export function startFieldRpg(region) {
   window.addEventListener('resize', S.onResize);
 
   /* ---- 초기 몬스터 — 플레이어 주변(광장 밖)에 배치 ---- */
+  /* v16: 초월 신수의 기본 공격 3컷 키프레임 프리로드 */
+  if (charTier === 'transcendent') {
+    for (const u of (atkFrames[state.char] || atkFrames.nebuladragon || [])) getImg(u);
+  }
   prewarmChunksSync(1);
   spawnNear(18, 260, 620);
   /* 첫 화면에 확실히 보이는 근처 몬스터 2~3마리 */
@@ -685,6 +697,9 @@ export function startFieldRpg(region) {
         range: sk.range || 0, radius: sk.radius || 0, healPct: sk.healPct || 0,
         atkPct: sk.atkPct || 0, shieldPct: sk.shieldPct || 0, stunDur: sk.stunDur || 0, slowDur: sk.slowDur || 0,
       })),
+      attack: S.player.attack ? { p: +clamp(S.player.attack.t / S.player.attack.dur, 0, 1).toFixed(2), t: +S.player.attack.t.toFixed(3), dur: S.player.attack.dur, dir: +S.player.attack.dir.toFixed(2), myth: !!S.player.attack.myth, spin: !!S.player.attack.spin, cast: !!S.player.attack.cast, cut: (S.player.attack.myth && !S.player.attack.spin && !S.player.attack.cast) ? (S.player.attack.t / S.player.attack.dur < MYTH_CUT1 ? 0 : S.player.attack.t / S.player.attack.dur < MYTH_CUT2 ? 1 : 2) : -1 } : null,
+      flip: !!S.player.flip, hitstop: +S.hitstop.toFixed(3), time: +S.time.toFixed(3), frame: S.frame,
+      mythFramesReady: (atkFrames[state.char] || atkFrames.nebuladragon || []).map((u) => { const im = getImg(u); return !!(im && im.complete && im.naturalWidth); }),
       fx: Array.from(new Set(S.fx.map((f) => f.kind))),
       fxDetail: S.fx.map((f) => ({ kind: f.kind, rank: f.rank || 0, el: f.el || '', r: Math.round(f.r || 0) })),
       cine: S.cine ? { t: +S.cine.t.toFixed(2), dur: S.cine.dur } : null,
@@ -721,6 +736,7 @@ export function startFieldRpg(region) {
     overviewURL: () => (S.overview ? S.overview.toDataURL('image/png') : null),
     chunkURL: (cx, cy) => { try { return getChunkCanvas(cx, cy).toDataURL('image/png'); } catch { return null; } },
     attack: () => playerAttack(),
+    face: (a) => { const P = S.player; P.facing = a; P.flip = Math.cos(a) < -0.05; P.vx = 0; P.vy = 0; },
     dash: () => playerDash(),
     skill: (i) => useSkill(i),
     nearest: () => {
@@ -736,6 +752,9 @@ export function startFieldRpg(region) {
     crit: (on) => { S.forceCrit = !!on; },
     slow: (k) => { S.timeScale = k; },
     hitAll: (n) => { for (const m of S.monsters) if (!m.dead) damageMonster(m, n, 0, 0, false); },
+    dmgScale: (k) => { S.dmgK = k; },
+    pause: (v) => { S.paused = !!v; },
+    blocked: (x, y, r = 12) => blocked(x, y, r),
   };
 
   S.raf = requestAnimationFrame(loop);
@@ -1787,9 +1806,16 @@ function playerAttack() {
   const P = S.player;
   if (P.atkCd > 0 || P.dashT > 0 || P.downT > 0) return;
   const speed = P.hasteT > 0 ? 0.78 : 1;
-  P.atkCd = 0.40 * speed;
-  P.attack = { t: 0, dur: 0.30, dir: P.facing, hit: false };
+  /* v16: 초월 신수 기본 공격은 3컷 키프레임이 또렷이 읽히도록 0.44초(피해 보정으로 DPS 동일) */
+  const myth = S.charTier === 'transcendent';
+  const dur = myth ? MYTH_ATK_DUR : 0.30;
+  P.atkCd = (myth ? MYTH_ATK_DUR : 0.40) * speed;
+  P.attack = myth
+    ? { t: 0, dur, dir: P.facing, hit: false, myth: true }
+    : { t: 0, dur, dir: P.facing, hit: false };
   P.facing = P.attack.dir;
+  /* v16: 초월 기본 공격은 공격 방향과 그림 좌우 반전을 일치시켜 프레임·궤적·마법진이 어색하지 않게 */
+  if (myth && Math.abs(Math.cos(P.attack.dir)) > 0.05) P.flip = Math.cos(P.attack.dir) < 0;
   sfx.step();
 }
 
@@ -2335,7 +2361,8 @@ function doAttackHit() {
   const baseAtk = S.stats.atk * 10;
   const R = A.spin ? 0 : 96;
   const arc = 1.15;
-  const hasteMul = (P.hasteT > 0 ? 1.12 : 1) * atkBuffMul();
+  const hasteMul = (P.hasteT > 0 ? 1.12 : 1) * atkBuffMul() * (A.myth ? MYTH_ATK_DPS_K : 1) * (S.dmgK || 1);
+  let hitCount = 0;
   for (const m of S.monsters) {
     if (m.dead) continue;
     const dx = m.x - P.x, dy = (m.y - 14) - (P.y - 20);
@@ -2347,7 +2374,13 @@ function doAttackHit() {
     const crit = (S.forceCrit || Math.random() < S.stats.crit / 100);
     let dmg = baseAtk * (0.98 + Math.random() * 0.16) * hasteMul;
     if (crit) dmg *= 1.85;
-    damageMonster(m, Math.round(dmg), P.x, P.y, crit, false);
+    damageMonster(m, Math.round(dmg), P.x, P.y, crit, false, null, !!A.myth);
+    hitCount++;
+  }
+  /* v16: 초월 기본 공격 적중 순간 — 짧은 히트스톱(60ms) + 미세 화면 흔들림 */
+  if (A.myth && hitCount > 0) {
+    S.hitstop = Math.max(S.hitstop || 0, 0.06);
+    S.cam.shake = Math.max(S.cam.shake, 4.5);
   }
   for (const c of S.chests) {
     if (c.opened) continue;
@@ -2356,16 +2389,25 @@ function doAttackHit() {
   }
 }
 
-function damageMonster(m, dmg, fromX, fromY, crit, silent, color = null) {
+function damageMonster(m, dmg, fromX, fromY, crit, silent, color = null, myth = false) {
   if (m.dead) return;
   m.hp -= dmg;
-  m.hitT = 0.15;
+  m.hitT = myth ? 0.22 : 0.15;
+  if (myth) m.mythHitT = 0.28; /* v16: 흰색 별 모양 히트 플래시 + 붉은 글로우 */
   const ang = Math.atan2(m.y - fromY, m.x - fromX);
   const kb = m.isBoss ? 26 : 150;
   m.kbx += Math.cos(ang) * kb; m.kby += Math.sin(ang) * kb;
-  addFloat(m.x + (Math.random() - 0.5) * 16, m.y - m.size * 0.9, nf(dmg), crit ? 'crit' : 'dmg');
+  addFloat(m.x + (Math.random() - 0.5) * 16, m.y - m.size * 0.9, nf(dmg), crit ? (myth ? 'critM' : 'crit') : (myth ? 'dmgM' : 'dmg'));
   if (crit) { S.cam.shake = Math.max(S.cam.shake, 4.5); sfx.crit(); } else if (!silent) sfx.hit();
-  spawnParticles(m.x, m.y - m.size * 0.5, crit ? 8 : 4, color || '#fff6c0', 'spark');
+  spawnParticles(m.x, m.y - m.size * 0.5, myth ? (crit ? 14 : 8) : (crit ? 8 : 4), myth ? '#ffd166' : (color || '#fff6c0'), 'spark');
+  if (myth) {
+    /* 초월 기본 공격 피격 — 붉은 불티 + 홍옥·금속 파편 */
+    spawnParticles(m.x, m.y - m.size * 0.52, crit ? 10 : 6, '#ff4a2e', 'ember');
+    for (let i = 0; i < (crit ? 6 : 4); i++) {
+      const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 150;
+      S.particles.push({ x: m.x, y: m.y - m.size * 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.42 + Math.random() * 0.25, age: 0, color: i % 2 ? '#d81e2c' : '#f2c14a', kind: 'shard', s: 2.2 + Math.random() * 1.8, rot: Math.random() * 6 });
+    }
+  }
   if (m.hp <= 0) killMonster(m);
 }
 
@@ -2590,7 +2632,7 @@ function iconSvg(id) {
 
 /* ============================ 파티클/이펙트 ============================ */
 function addFloat(x, y, text, kind = 'dmg', color = null) {
-  S.floats.push({ x, y, text, kind, color, age: 0, life: kind === 'crit' ? 1.05 : kind === 'info' ? 1.15 : kind === 'skill' ? 1.0 : 0.85 });
+  S.floats.push({ x, y, text, kind, color, age: 0, life: kind === 'critM' ? 1.25 : kind === 'crit' ? 1.05 : kind === 'dmgM' ? 0.95 : kind === 'info' ? 1.15 : kind === 'skill' ? 1.0 : 0.85 });
 }
 function addFx(f) { S.fx.push(f); }
 function spawnParticles(x, y, n, color, kind = 'spark') {
@@ -2608,10 +2650,16 @@ function loop(ts) {
   let dt = (ts - s.last) / 1000;
   s.last = ts;
   if (!(dt > 0)) dt = 0.016;
-  dt = Math.min(dt, 0.05) * (s.timeScale ?? 1);
+  const rawDt = Math.min(dt, 0.05);
+  dt = rawDt * (s.timeScale ?? 1);
   if (!s.paused) {
-    s.time += dt;
-    update(dt);
+    if (s.hitstop > 0) {
+      /* v16: 적중 순간 짧은 히트스톱(약 60ms) — 게임 시간만 멈추고 렌더는 계속 */
+      s.hitstop = Math.max(0, s.hitstop - rawDt);
+    } else {
+      s.time += dt;
+      update(dt);
+    }
   }
   render();
   s.raf = requestAnimationFrame(loop);
@@ -2765,16 +2813,85 @@ function update(dt) {
 
   /* --- 플레이어 공격 진행 --- */
   if (P.attack) {
-    P.attack.t += dt;
-    if (!P.attack.hit && P.attack.t >= P.attack.dur * 0.34) {
-      P.attack.hit = true;
-      if (!P.attack.spin) {
-        addFx({ kind: 'slash', x: P.x, y: P.y - 26, dir: P.attack.dir, t: 0, dur: 0.30, r: 76, arc: 1.4 });
-        spawnParticles(P.x + Math.cos(P.attack.dir) * 52, P.y - 26 + Math.sin(P.attack.dir) * 52, 5, '#cdeeff', 'spark');
+    const A = P.attack;
+    A.t += dt;
+    const p = A.t / A.dur;
+    if (A.myth) {
+      /* v16: 초월 신수 기본 공격 3컷 — 준비(컷1) → 휘두르기(컷2: 대형 초승달 궤적 + 전진 lunge + 잔상) → 마무리(컷3: 궤적 여운 페이드) */
+      const sz = 104 * charScale(state.char) * 1.20;
+      /* 컷1(준비) — 검날 붉은 기운 점화: 불티가 모여든다 */
+      if (p < MYTH_CUT1) {
+        A.ignT = (A.ignT ?? 0) - dt;
+        if (A.ignT <= 0) {
+          A.ignT = 0.024;
+          const px0 = P.x + (Math.random() - 0.5) * sz * 0.46, py0 = P.y - sz * (0.42 + Math.random() * 0.46);
+          S.particles.push({
+            x: px0 + (Math.random() - 0.5) * 14, y: py0 + 12, vx: (P.x - px0) * 0.9, vy: -22 - Math.random() * 34,
+            life: 0.22 + Math.random() * 0.14, age: 0, color: Math.random() < 0.55 ? '#ff3b2f' : '#ffd166',
+            kind: Math.random() < 0.35 ? 'star' : 'ember', s: 1.8 + Math.random() * 2.2, rot: Math.random() * 6,
+          });
+        }
+      }
+      /* 컷2(휘두르기) 진입 — 대형 초승달 검 궤적 FX + 미세 잔상 */
+      if (!A.slash && p >= MYTH_CUT1) {
+        A.slash = true;
+        addFx({ kind: 'mythSlash', x: P.x, y: P.y - sz * 0.29, r: sz, dir: A.dir, flip: P.flip, t: 0, dur: 0.38 });
+        P.ghosts.push({ x: P.x - Math.cos(A.dir) * 16, y: P.y - Math.sin(A.dir) * 8, flip: P.flip, age: 0 });
+        if (P.ghosts.length > 5) P.ghosts.shift();
+      }
+      /* 컷2 휘두르기 — 궤적 앞끝에서 불티·홍옥/금속 파편·별가루가 흩뿌려진다 */
+      if (p >= MYTH_CUT1 && p < MYTH_CUT2) {
+        const s2 = (p - MYTH_CUT1) / (MYTH_CUT2 - MYTH_CUT1);
+        A.embT = (A.embT ?? 0) - dt;
+        if (A.embT <= 0) {
+          A.embT = 0.012;
+          const flip = Math.cos(A.dir) < -0.15 ? -1 : 1;
+          const rot = flip > 0 ? A.dir : Math.PI - A.dir;
+          const ease = 1 - Math.pow(1 - s2, 2.5);
+          const aHead = MYTH_SLASH_A0 + (MYTH_SLASH_A1 - MYTH_SLASH_A0) * ease;
+          const R0 = sz * 0.62, Tm = sz * 0.245;
+          for (let i = 0; i < 4; i++) {
+            const aLoc = aHead - Math.random() * 0.5;
+            const rr = R0 + Tm * (0.15 + Math.random() * 1.0);
+            const lx = Math.cos(aLoc) * rr, ly = Math.sin(aLoc) * rr;
+            const rx = Math.cos(rot) * lx - Math.sin(rot) * ly;
+            const ry = Math.sin(rot) * lx + Math.cos(rot) * ly;
+            const wx = P.x + flip * rx, wy = (P.y - sz * 0.29) + ry * 0.90;
+            const spd = 70 + Math.random() * 150;
+            const tx = -Math.sin(aLoc), ty = Math.cos(aLoc);
+            const tx2 = Math.cos(rot) * tx - Math.sin(rot) * ty;
+            const ty2 = Math.sin(rot) * tx + Math.cos(rot) * ty;
+            const k2 = Math.random();
+            const kind = k2 < 0.18 ? 'shard' : k2 < 0.5 ? 'star' : k2 < 0.8 ? 'ember' : 'spark';
+            const col = kind === 'shard' ? (Math.random() < 0.5 ? '#d81e2c' : '#f2c14a')
+              : kind === 'star' ? '#fff2c4' : kind === 'ember' ? (Math.random() < 0.5 ? '#ff5a2a' : '#ffd166') : '#ffb347';
+            S.particles.push({
+              x: wx, y: wy,
+              vx: flip * tx2 * spd * 0.7 + flip * Math.cos(aLoc) * 34, vy: ty2 * spd * 0.7 * 0.9 + Math.sin(aLoc) * 30,
+              life: 0.34 + Math.random() * 0.36, age: 0, color: col, kind, s: (kind === 'shard' ? 2.4 : 2.2) + Math.random() * 2.6, rot: Math.random() * 6,
+            });
+          }
+        }
+      }
+      /* 컷2 중반 — 미세 잔상 한 줄 더 */
+      if (!A.ghost2 && p >= 0.46) {
+        A.ghost2 = true;
+        P.ghosts.push({ x: P.x - Math.cos(A.dir) * 10, y: P.y - Math.sin(A.dir) * 5, flip: P.flip, age: 0 });
+        if (P.ghosts.length > 5) P.ghosts.shift();
+      }
+      if (!A.hit && p >= MYTH_HIT_P) {
+        A.hit = true;
+        doAttackHit();
+      }
+    } else if (!A.hit && A.t >= A.dur * 0.34) {
+      A.hit = true;
+      if (!A.spin) {
+        addFx({ kind: 'slash', x: P.x, y: P.y - 26, dir: A.dir, t: 0, dur: 0.30, r: 76, arc: 1.4 });
+        spawnParticles(P.x + Math.cos(A.dir) * 52, P.y - 26 + Math.sin(A.dir) * 52, 5, '#cdeeff', 'spark');
       }
       doAttackHit();
     }
-    if (P.attack.t >= P.attack.dur) P.attack = null;
+    if (A.t >= A.dur) P.attack = null;
   }
 
   /* --- 몬스터 --- */
@@ -2787,6 +2904,7 @@ function update(dt) {
       continue;
     }
     m.hitT = Math.max(0, m.hitT - dt);
+    if (m.mythHitT > 0) m.mythHitT = Math.max(0, m.mythHitT - dt);
     /* 상태이상 — 화상 도트 · 빙결/봉쇄(기절) · 둔화 */
     if (m.burnT > 0) {
       m.burnT -= dt; m.burnTick -= dt;
@@ -3269,6 +3387,34 @@ function drawMonster(ctx, m, time) {
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.arc(m.x, m.y - size * 0.5, size * 0.56, 0, Math.PI * 2); ctx.fill();
   }
+  /* v16: 초월 기본 공격 피격 — 강렬한 흰색 별 모양 히트 플래시 + 붉은 글로우 */
+  if (!m.dead && m.mythHitT > 0) {
+    const mt = clamp(m.mythHitT / 0.28, 0, 1);
+    const fa = Math.min(1, mt * 1.6);
+    ctx.save();
+    ctx.translate(m.x, m.y - size * 0.46);
+    ctx.globalCompositeOperation = 'lighter';
+    const rg2 = ctx.createRadialGradient(0, 0, 2, 0, 0, size * 0.98);
+    rg2.addColorStop(0, `rgba(255,74,42,${0.62 * fa})`);
+    rg2.addColorStop(0.5, `rgba(220,20,30,${0.34 * fa})`);
+    rg2.addColorStop(1, 'rgba(180,0,20,0)');
+    ctx.fillStyle = rg2; ctx.beginPath(); ctx.arc(0, 0, size * 0.98, 0, Math.PI * 2); ctx.fill();
+    const grow = 1 + (1 - mt) * 0.55;
+    ctx.rotate((1 - mt) * 0.5);
+    const R1 = size * 0.72 * grow, R2 = R1 * 0.30;
+    /* 겉의 옅은 붉은-흰 테로 글로우 (shadowBlur 없이) */
+    ctx.fillStyle = `rgba(255,150,90,${0.42 * fa})`;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a2 = (i / 16) * Math.PI * 2; const rr2 = i % 2 ? R2 * 1.5 : R1 * 1.28; ctx.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${0.95 * fa})`;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) { const a2 = (i / 16) * Math.PI * 2; const rr2 = i % 2 ? R2 : R1; ctx.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(255,246,210,${0.9 * fa})`;
+    ctx.beginPath(); ctx.arc(0, 0, size * 0.20 * grow, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   /* 상태이상 — 봉쇄(빙결) · 둔화 · 화상 */
   if (!m.dead) {
     if (m.stunT > 0) {
@@ -3336,11 +3482,18 @@ function drawMonster(ctx, m, time) {
 function drawPlayer(ctx, P, time) {
   const img = getImg(charImg(state.char));
   const cs = charScale(state.char);          // v12: 전설·초월 신수 체급(1.0 / 1.32~1.35 / 1.48)
-  const size = 104 * cs * (S.charTier === 'transcendent' ? 1.20 : S.charTier === 'legend' ? 1.12 : 1);
   const tier = S.charTier || 'normal';       // v14: chars.js tier — normal | legend | transcendent
   const isLegend = tier === 'legend';
   const isMyth = tier === 'transcendent';
   const isHigh = isLegend || isMyth;
+  const size = 104 * cs * (isMyth ? 1.20 : isLegend ? 1.12 : 1);
+  /* v16: 초월 신수 기본 공격 3컷 키프레임 — 준비(컷1) · 휘두르기(컷2) · 마무리(컷3) */
+  const mythAtk = isMyth && !!(P.attack && P.attack.myth && !P.attack.spin && !P.attack.cast);
+  const atkP = mythAtk ? clamp(P.attack.t / P.attack.dur, 0, 1) : 0;
+  const mythCut = !mythAtk ? -1 : atkP < MYTH_CUT1 ? 0 : atkP < MYTH_CUT2 ? 1 : 2;
+  const mythFrameUrl = mythCut >= 0 ? (atkFrames[state.char] || atkFrames.nebuladragon || [])[mythCut] : null;
+  const mythFrameImg = mythFrameUrl ? getImg(mythFrameUrl) : null;
+  const useMythFrame = !!(mythFrameImg && mythFrameImg.complete && mythFrameImg.naturalWidth);
   const moving = Math.hypot(P.vx, P.vy) > 18 && P.dashT <= 0 && P.downT <= 0;
   const speedK = clamp(Math.hypot(P.vx, P.vy) / 152, 0.55, 1.6);
 
@@ -3443,10 +3596,36 @@ function drawPlayer(ctx, P, time) {
     }
   }
   if (isHigh && (P.attack || P.skillPose)) {
-    // 전설·초월: 몸을 까딱이지 않고 제자리에서 빛나며 살짝 커지는 방식
-    const pp = P.attack ? clamp(P.attack.t / P.attack.dur, 0, 1) : clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
-    const pulse = Math.sin(pp * Math.PI);
-    lungeX = 0; lungeY = 0; actRise = 0; actTilt = 0; actSx = 1; actSy = 1;
+    if (!mythAtk) {
+      // 전설·초월: 몸을 까딱이지 않고 제자리에서 빛나며 살짝 커지는 방식
+      const pp = P.attack ? clamp(P.attack.t / P.attack.dur, 0, 1) : clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
+      const pulse = Math.sin(pp * Math.PI);
+      lungeX = 0; lungeY = 0; actRise = 0; actTilt = 0; actSx = 1; actSy = 1;
+    } else {
+      /* v16: 초월 기본 공격 3컷 포즈 — 컷1 살짝 뒤로 젖힘 / 컷2 전진 lunge / 컷3 잔심 */
+      const d = P.attack.dir, sgn = Math.cos(d) >= 0 ? 1 : -1;
+      if (mythCut === 0) {
+        const w = Math.sin((atkP / MYTH_CUT1) * Math.PI * 0.5);
+        lungeX = -Math.cos(d) * 9 * w; lungeY = -Math.sin(d) * 5 * w;
+        actRise = -3 * w;
+        actTilt = -0.075 * sgn * w;
+        actSx = 1 - 0.025 * w; actSy = 1 + 0.035 * w;
+      } else if (mythCut === 1) {
+        const s = (atkP - MYTH_CUT1) / (MYTH_CUT2 - MYTH_CUT1);
+        const strike = Math.sin(s * Math.PI);
+        const punch = Math.exp(-Math.pow((s - 0.42) / 0.22, 2)); /* 타격 프레임에 살짝 더 앞으로 */
+        lungeX = Math.cos(d) * (15 * strike + 8 * punch);
+        lungeY = Math.sin(d) * (8 * strike + 4 * punch);
+        actTilt = (0.075 * strike + 0.05 * punch) * sgn;
+        actSx = 1 + 0.035 * punch; actSy = 1 - 0.02 * punch;
+      } else {
+        const r = (atkP - MYTH_CUT2) / (1 - MYTH_CUT2);
+        const settle = Math.pow(1 - r, 1.6);
+        lungeX = Math.cos(d) * 15 * settle; lungeY = Math.sin(d) * 8 * settle;
+        actTilt = -0.045 * sgn * Math.sin(r * Math.PI) * (1 - r);
+        actSx = 1 - 0.018 * settle; actSy = 1 + 0.018 * settle;
+      }
+    }
   }
   const px = P.x + lungeX, py = P.y + lungeY + actRise;
   const auraCol = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];
@@ -3469,26 +3648,36 @@ function drawPlayer(ctx, P, time) {
   }
 
   if (isHigh) {
-    const haloCol = isMyth ? '#ffb13d' : '#c9a8ff';
-    ctx.save();
-    ctx.translate(px, py - size * 0.72 + bob); ctx.rotate(Math.sin(time * .7) * .05);
-    ctx.shadowColor = haloCol; ctx.shadowBlur = isMyth ? 28 : 18;
-    ctx.strokeStyle = hexA(haloCol, .92); ctx.lineWidth = isMyth ? 5 : 3.5;
-    ctx.beginPath(); ctx.ellipse(0, 0, size * .30, size * .13, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,244,190,.85)'; ctx.lineWidth = 1.6;
-    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + time * .25; const r1 = size * .31, r2 = r1 + (i % 2 ? 8 : 15); ctx.beginPath(); ctx.moveTo(Math.cos(a)*r1, Math.sin(a)*r1*.43); ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2*.43); ctx.stroke(); }
-    ctx.restore();
-    // 붉은 균열 마법진
-    ctx.save(); ctx.translate(px, P.y + 3); ctx.scale(1, .34);
-    const mc = isMyth ? '#ff2638' : '#9d6bff'; const pulse = 1 + Math.sin(time * 4.2) * .035;
-    ctx.shadowColor = mc; ctx.shadowBlur = 18; ctx.strokeStyle = hexA(mc, .82); ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, size * .48 * pulse, 0, Math.PI*2); ctx.stroke();
-    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, size * .38 * pulse, 0, Math.PI*2); ctx.stroke();
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * .18; ctx.beginPath(); ctx.moveTo(Math.cos(a)*size*.12, Math.sin(a)*size*.12); ctx.lineTo(Math.cos(a+.22)*size*.30, Math.sin(a+.22)*size*.30); ctx.lineTo(Math.cos(a)*size*.46, Math.sin(a)*size*.46); ctx.stroke(); }
-    ctx.restore();
+    if (!mythAtk) {
+      const haloCol = isMyth ? '#ffb13d' : '#c9a8ff';
+      ctx.save();
+      ctx.translate(px, py - size * 0.72 + bob); ctx.rotate(Math.sin(time * .7) * .05);
+      ctx.shadowColor = haloCol; ctx.shadowBlur = isMyth ? 28 : 18;
+      ctx.strokeStyle = hexA(haloCol, .92); ctx.lineWidth = isMyth ? 5 : 3.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, size * .30, size * .13, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,244,190,.85)'; ctx.lineWidth = 1.6;
+      for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + time * .25; const r1 = size * .31, r2 = r1 + (i % 2 ? 8 : 15); ctx.beginPath(); ctx.moveTo(Math.cos(a)*r1, Math.sin(a)*r1*.43); ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2*.43); ctx.stroke(); }
+      ctx.restore();
+      // 붉은 균열 마법진
+      ctx.save(); ctx.translate(px, P.y + 3); ctx.scale(1, .34);
+      const mc = isMyth ? '#ff2638' : '#9d6bff'; const pulse = 1 + Math.sin(time * 4.2) * .035;
+      ctx.shadowColor = mc; ctx.shadowBlur = 18; ctx.strokeStyle = hexA(mc, .82); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, size * .48 * pulse, 0, Math.PI*2); ctx.stroke();
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, size * .38 * pulse, 0, Math.PI*2); ctx.stroke();
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * .18; ctx.beginPath(); ctx.moveTo(Math.cos(a)*size*.12, Math.sin(a)*size*.12); ctx.lineTo(Math.cos(a+.22)*size*.30, Math.sin(a+.22)*size*.30); ctx.lineTo(Math.cos(a)*size*.46, Math.sin(a)*size*.46); ctx.stroke(); }
+      ctx.restore();
+    } else {
+      /* v16: 초월 기본 공격 — 캐릭터 위쪽 노란 타원 후광은 숨기고, 발밑에 붉은·황금 8각 별 마법진이 점화·확산 */
+      const ig = Math.min(1, atkP / 0.22);
+      const pop = atkP >= MYTH_CUT1 ? Math.exp(-Math.pow((atkP - 0.42) / 0.11, 2)) : 0;
+      const env = atkP < MYTH_CUT1 ? ig * 0.92 : atkP < MYTH_CUT2 ? 1 : Math.max(0.28, 1 - ((atkP - MYTH_CUT2) / (1 - MYTH_CUT2)) * 0.72);
+      const R = size * 0.50 * (0.58 + 0.42 * ig) * (1 + 0.17 * pop);
+      const rot = time * 0.22 + (atkP < MYTH_CUT1 ? (atkP / MYTH_CUT1) * 0.25 : 0.25 + (atkP - MYTH_CUT1) * 1.1);
+      drawMythMagicCircle(ctx, px, P.y + 2, R, time, env, rot);
+    }
   }
-  /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 */
-  if (isHigh) drawPlayerAura(ctx, px, P.y, time, isMyth, cs, auraCol);
+  /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 (초월 기본 공격 중엔 8각 별 마법진이 대신한다) */
+  if (isHigh && !mythAtk) drawPlayerAura(ctx, px, P.y, time, isMyth, cs, auraCol);
 
   /* 그림자 — 숨쉬기 · 이동 바운스에 맞춰 신축 */
   ctx.fillStyle = `rgba(20,32,14,${clamp(shAlpha, 0.1, 0.4)})`;
@@ -3527,7 +3716,11 @@ function drawPlayer(ctx, P, time) {
   const flip = P.flip ? -1 : 1;
   ctx.scale(flip * sx * actSx, sy * actSy);
   if (P.invuln > 0 && P.hurtT > 0 && Math.floor(time * 26) % 2 === 0) ctx.globalAlpha = 0.55;
-  if (img && img.complete && img.naturalWidth) {
+  if (useMythFrame) {
+    /* v16: 초월 기본 공격 3컷 키프레임 — 공통 캔버스 메타로 발밑 기준선·표시 높이를 기존 신수와 맞춘다 */
+    const M = atkFrameMeta, k = size / M.figH;
+    ctx.drawImage(mythFrameImg, -M.axisX * k, 4 - M.baseY * k, M.w * k, M.h * k);
+  } else if (img && img.complete && img.naturalWidth) {
     if (isHigh) { ctx.shadowColor = isMyth ? 'rgba(255,48,48,.85)' : 'rgba(170,120,255,.8)'; ctx.shadowBlur = isMyth ? 24 : 16; }
     ctx.drawImage(img, -size / 2, -size + 4, size, size);
   } else {
@@ -3535,6 +3728,43 @@ function drawPlayer(ctx, P, time) {
     ctx.beginPath(); ctx.arc(0, -size * 0.42, size * 0.34, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
+
+  /* v16: 컷1(준비) — 검날 붉은 기운 점화 (검날을 따라 불길이 번쩍이며 모여든다) */
+  if (mythAtk && mythCut === 0) {
+    const w = clamp(atkP / MYTH_CUT1, 0, 1);
+    const env = Math.pow(w, 1.1);
+    const flick = 0.82 + 0.18 * Math.sin(time * 34);
+    const flipK = P.flip ? -1 : 1;
+    const gx = px + flipK * size * 0.02, gy = py + bob - size * 0.76;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gr = size * (0.20 + 0.20 * env);
+    const rg = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+    rg.addColorStop(0, `rgba(255,238,196,${0.85 * env * flick})`);
+    rg.addColorStop(0.28, `rgba(255,92,52,${0.66 * env * flick})`);
+    rg.addColorStop(0.65, `rgba(212,22,38,${0.38 * env})`);
+    rg.addColorStop(1, 'rgba(150,0,20,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+    /* 검날(손잡이 → 검끝)을 따라 번지는 붉은-금빛 불길 */
+    const ax = px + flipK * size * (-0.22), ay = py + bob - size * 0.62;
+    const bx = px + flipK * size * 0.13, by = py + bob - size * 0.96;
+    ctx.lineCap = 'round';
+    for (const [lw, col, al] of [[size * 0.075, '#ff2a2e', 0.24], [size * 0.034, '#ff7a3c', 0.5], [size * 0.012, '#fff2c4', 0.85]]) {
+      ctx.strokeStyle = hexA(col, al * env * flick); ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    /* 점화 스파크 — 검날 위로 떠오르는 4각 별가루 */
+    for (let i = 0; i < 6; i++) {
+      const ph = ((time * 2.7 + i * 0.19) % 1);
+      const sx0 = ax + (bx - ax) * (0.15 + 0.16 * i) + Math.sin(time * 9 + i * 2) * 3;
+      const sy0 = ay + (by - ay) * (0.15 + 0.16 * i) - ph * size * 0.16;
+      ctx.globalAlpha = clamp((1 - ph) * env * 0.95, 0, 1);
+      ctx.fillStyle = i % 2 ? '#fff2c4' : '#ff6a3a';
+      star4(ctx, sx0, sy0, 3.6 - ph * 1.5, time * 3 + i);
+    }
+    ctx.restore();
+  }
 
   /* 보호막 돔 — 방어 버프 지속 중 */
   if (P.shieldT > 0) {
@@ -3565,7 +3795,9 @@ function drawPlayer(ctx, P, time) {
     ctx.restore();
   }
 
-  if (P.attack && !P.attack.spin) {
+  if (mythAtk) {
+    /* v16: 초월 기본 공격은 3컷 키프레임 + mythSlash 궤적 FX가 담당 — 기존 검 스윙 이펙트는 그리지 않는다 */
+  } else if (P.attack && !P.attack.spin) {
     const A = P.attack;
     const ac = A.color || '#96dcff';
     const p = clamp(A.t / A.dur, 0, 1);
@@ -3660,6 +3892,243 @@ function drawSword(ctx, px, py, ang, len, glow = null) {
   gg.addColorStop(0, '#ffe9a0'); gg.addColorStop(1, '#c98a2e');
   ctx.fillStyle = gg; ctx.strokeStyle = '#7a4a16'; ctx.lineWidth = 1.5;
   rr(ctx, 2, -13, 7, 26, 3); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+/* ============================================================
+   v16: 초월 신수(성운 창세룡) 기본 공격 — 발밑 붉은·황금 8각 별 마법진 · 대형 초승달 검 궤적
+   ============================================================ */
+function drawMythMagicCircle(ctx, x, y, R, time, env, rot) {
+  env = clamp(env, 0, 1);
+  if (env <= 0.01 || R <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, 0.34);
+  ctx.rotate(rot);
+
+  /* 바닥 붉은 글로우 · 진홍 장판 — source-over로 깔아 어두운 붉은 바탕 위에 황금 선이 빛난다 */
+  const rg = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R * 1.16);
+  rg.addColorStop(0, `rgba(128,12,22,${0.60 * env})`);
+  rg.addColorStop(0.55, `rgba(122,10,20,${0.66 * env})`);
+  rg.addColorStop(0.82, `rgba(188,34,26,${0.56 * env})`);
+  rg.addColorStop(0.94, `rgba(255,120,50,${0.30 * env})`);
+  rg.addColorStop(1, 'rgba(255,90,40,0)');
+  ctx.fillStyle = rg;
+  ctx.beginPath(); ctx.arc(0, 0, R * 1.16, 0, Math.PI * 2); ctx.fill();
+
+  ctx.globalCompositeOperation = 'lighter';
+  /* 황금 선 — 비싼 shadowBlur 대신 넓고 옅은 선을 겹쳐 글로우를 만든다(소프트웨어 렌더에서도 빠름) */
+  const glowK = 0.45 + 0.55 * env;
+  const strokeGlow = (a, lw, pathFn, gk = glowK) => {
+    const A = clamp(a, 0, 1);
+    ctx.beginPath(); pathFn();
+    ctx.strokeStyle = `rgba(255,120,40,${0.12 * A * gk})`; ctx.lineWidth = lw * 4.2; ctx.stroke();
+    ctx.strokeStyle = `rgba(255,150,50,${0.25 * A * gk})`; ctx.lineWidth = lw * 2.2; ctx.stroke();
+    ctx.strokeStyle = `rgba(255,214,118,${A})`; ctx.lineWidth = lw; ctx.stroke();
+  };
+
+  /* 황금 링 */
+  strokeGlow(0.96 * env, 5.2, () => ctx.arc(0, 0, R * 0.98, 0, Math.PI * 2), 1.05);
+  strokeGlow(0.85 * env, 2.0, () => ctx.arc(0, 0, R * 0.84, 0, Math.PI * 2));
+  strokeGlow(0.70 * env, 1.6, () => ctx.arc(0, 0, R * 0.66, 0, Math.PI * 2));
+  strokeGlow(0.82 * env, 1.8, () => ctx.arc(0, 0, R * 0.30, 0, Math.PI * 2));
+
+  /* 8각 별 — 정사각형 2개(0°·45°) + 반전 8각 내별 */
+  const square = (rad, off, a, lw) => {
+    ctx.save(); ctx.rotate(off);
+    strokeGlow(a, lw, () => {
+      for (let i = 0; i < 4; i++) {
+        const an = i * Math.PI / 2;
+        const px2 = Math.cos(an) * rad, py2 = Math.sin(an) * rad;
+        if (i === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      ctx.closePath();
+    });
+    ctx.restore();
+  };
+  square(R * 0.72, 0, 0.92 * env, 2.4);
+  square(R * 0.72, Math.PI / 4, 0.92 * env, 2.4);
+  square(R * 0.44, Math.PI / 8, 0.72 * env, 1.5);
+  square(R * 0.44, Math.PI / 8 + Math.PI / 4, 0.72 * env, 1.5);
+
+  /* 별 꼭짓점 금빛 다이아몬드 (겉에 옅은 글로우 판 + 속에 진한 판) */
+  for (let pass = 0; pass < 2; pass++) {
+    const k = pass === 0 ? 1.75 : 1;
+    ctx.fillStyle = pass === 0 ? `rgba(255,150,50,${0.28 * env})` : `rgba(255,216,124,${0.96 * env})`;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const px2 = Math.cos(a) * R * 0.72, py2 = Math.sin(a) * R * 0.72;
+      const cs = Math.cos(a + Math.PI / 4) * R * 0.05 * k, sn = Math.sin(a + Math.PI / 4) * R * 0.05 * k;
+      ctx.moveTo(px2 + cs, py2 + sn); ctx.lineTo(px2 - sn, py2 + cs); ctx.lineTo(px2 - cs, py2 - sn); ctx.lineTo(px2 + sn, py2 - cs); ctx.closePath();
+    }
+    ctx.fill();
+  }
+
+  /* 바깥 링 룬 눈금 — 한 패스에 모아서 3번 스트로크 */
+  strokeGlow(0.80 * env, 1.7, () => {
+    for (let i = 0; i < 32; i++) {
+      const a = i / 32 * Math.PI * 2;
+      const long = i % 4 === 0;
+      const r1 = R * 0.86, r2 = R * (long ? 0.945 : 0.912);
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+    }
+  }, 0.7);
+
+  /* 링 위 작은 다이아몬드 점 */
+  ctx.fillStyle = `rgba(255,240,190,${0.92 * env})`;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 + Math.PI / 8;
+    const px2 = Math.cos(a) * R * 0.90, py2 = Math.sin(a) * R * 0.90;
+    const cs = Math.cos(a) * R * 0.026, sn = Math.sin(a) * R * 0.026;
+    ctx.moveTo(px2 + cs, py2 + sn); ctx.lineTo(px2 - sn, py2 + cs); ctx.lineTo(px2 - cs, py2 - sn); ctx.lineTo(px2 + sn, py2 - cs); ctx.closePath();
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
+/* 대형 초승달 검 궤적 — 스윕(휘두르기) 후 잔상 여운으로 얇고 붉게 페이드아웃 */
+function drawMythSlash(ctx, f) {
+  const sz = f.r || 214;
+  const SWEEP = 0.176;                 /* 휘두르기(컷2) 지속 ≈ 0.40 × 0.44s */
+  const t = f.t;
+  const s = clamp(t / SWEEP, 0, 1);    /* 스윕 진행 0→1 */
+  const fade = t <= SWEEP ? 1 : clamp(1 - (t - SWEEP) / Math.max(0.01, f.dur - SWEEP), 0, 1);
+  if (fade <= 0.001) return;
+  const flipK = f.flip ? -1 : 1;
+  const rot = flipK > 0 ? f.dir : Math.PI - f.dir;
+  const R0 = sz * 0.62;                /* 내경 고온선 */
+  const Tm = sz * 0.245;               /* 초승달 최대 두께 */
+  const A0 = MYTH_SLASH_A0, A1 = MYTH_SLASH_A1;
+  const aHead = A0 + (A1 - A0) * (1 - Math.pow(1 - s, 2.5));
+  const hot = Math.pow(fade, 2.2);      /* 페이드 구간엔 백색·금빛 고온선이 먼저 사라져 붉은 잔상만 남는다 */
+
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.scale(flipK, 0.90);
+  ctx.rotate(rot);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  const N = 40;
+  const ptsOut = [], ptsIn = [];
+  for (let i = 0; i <= N; i++) {
+    const k = i / N;
+    const a = A0 + (aHead - A0) * k;
+    const taper = Math.pow(Math.sin(Math.PI * Math.min(1, k)), 0.62);
+    const th = Tm * taper * (0.40 + 0.60 * fade);
+    ptsIn.push([Math.cos(a) * (R0 - 2), Math.sin(a) * (R0 - 2)]);
+    ptsOut.push([Math.cos(a) * (R0 + th), Math.sin(a) * (R0 + th)]);
+  }
+
+  /* 1) 바깥 붉은 블룸 */
+  {
+    const rb = R0 + Tm * 1.35 + 16;
+    const g = ctx.createRadialGradient(0, 0, R0 * 0.9, 0, 0, rb);
+    g.addColorStop(0, 'rgba(255,60,40,0)');
+    g.addColorStop(0.45, `rgba(255,50,36,${0.16 * fade})`);
+    g.addColorStop(0.75, `rgba(220,20,30,${0.13 * fade})`);
+    g.addColorStop(1, 'rgba(180,0,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rb, A0, aHead); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+  }
+
+  /* 2) 초승달 본체 — 안쪽 백색→금빛 고온선 · 중간 진홍 · 바깥 짙은 적색 그라데이션 */
+  {
+    const grad = ctx.createRadialGradient(0, 0, R0 - 4, 0, 0, R0 + Tm + 2);
+    grad.addColorStop(0, `rgba(255,252,232,${0.95 * hot})`);
+    grad.addColorStop(0.09, `rgba(255,232,166,${0.90 * hot})`);
+    grad.addColorStop(0.22, `rgba(255,112,58,${0.32 * hot + 0.52 * fade})`);
+    grad.addColorStop(0.50, `rgba(244,32,40,${0.80 * fade})`);
+    grad.addColorStop(0.80, `rgba(190,14,30,${0.52 * fade})`);
+    grad.addColorStop(1, `rgba(118,4,20,${0.16 * fade})`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ptsOut.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    for (let i = ptsIn.length - 1; i >= 0; i--) ctx.lineTo(ptsIn[i][0], ptsIn[i][1]);
+    ctx.closePath(); ctx.fill();
+  }
+
+  /* 3) 안쪽 고온 백→금 선 (넓고 옅은 두 겹 + 진한 속선으로 글로우) */
+  {
+    const pathIn = (n) => (i, c) => { const p = ptsIn[i]; const k = n; if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); };
+    const trace = () => { ctx.beginPath(); ptsIn.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
+    ctx.strokeStyle = `rgba(255,120,50,${0.24 * hot})`; ctx.lineWidth = 15; trace(); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,190,90,${0.5 * hot})`; ctx.lineWidth = 8; trace(); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,250,228,${0.95 * hot})`; ctx.lineWidth = 4.0 * (0.65 + 0.35 * fade); trace(); ctx.stroke();
+    /* 금빛 불꽃 물결선 */
+    ctx.strokeStyle = `rgba(255,196,86,${0.85 * hot})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const a = A0 + (aHead - A0) * (i / N);
+      const rr2 = R0 + 5 + Math.sin(i * 0.9 + t * 30) * 0.8;
+      const x = Math.cos(a) * rr2, y = Math.sin(a) * rr2;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    /* 바깥 짙은 적색 림 라인 */
+    ctx.strokeStyle = `rgba(150,8,24,${0.78 * fade})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ptsOut.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke();
+  }
+
+  /* 4) 바깥 echo arc 2~3줄 + 안쪽 엷은 동심 스트라이크 2줄 */
+  for (let e = 0; e < 3; e++) {
+    const rr2 = R0 + Tm * (1.06 + e * 0.16) + e * 4;
+    const aS = A0 + (aHead - A0) * (0.10 + e * 0.05);
+    const aE = aHead - e * 0.05;
+    if (aE <= aS) continue;
+    const A = (0.55 - e * 0.14) * fade;
+    ctx.strokeStyle = `rgba(255,70,44,${0.26 * A})`; ctx.lineWidth = 7.5 - e * 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,${96 - e * 16},${64 - e * 8},${A})`; ctx.lineWidth = 2.4 - e * 0.5;
+    ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
+  }
+  for (let e = 0; e < 2; e++) {
+    const rr2 = R0 - 10 - e * 9;
+    const aS = A0 + (aHead - A0) * 0.22, aE = aHead - 0.08;
+    if (aE <= aS) continue;
+    ctx.strokeStyle = `rgba(255,${205 + e * 20},${130 + e * 40},${(0.42 - e * 0.14) * hot})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
+  }
+
+  /* 5) 궤적을 따라 흐르는 금빛 불꽃 줄기 */
+  for (let j = 0; j < 4; j++) {
+    const base = 0.3 + j * 0.16;
+    const aS = A0 + (aHead - A0) * clamp(base - 0.12, 0, 1);
+    const aE = A0 + (aHead - A0) * clamp(base + 0.16, 0, 1);
+    if (aE <= aS) continue;
+    const rr2 = R0 + Tm * (0.28 + (j % 2) * 0.3) + Math.sin(t * 46 + j * 1.7) * 2.2;
+    ctx.strokeStyle = `rgba(255,${215 - j * 10},${140 - j * 12},${(0.5 + 0.2 * Math.sin(t * 52 + j)) * hot})`;
+    ctx.lineWidth = 2.2 - j * 0.25;
+    ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
+  }
+
+  /* 6) 검끝 시작점·현재 앞끝 십자 플레어 */
+  const flare = (a, rr2, sizeK) => {
+    const x = Math.cos(a) * rr2, y = Math.sin(a) * rr2;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.35);
+    const R1 = 22 * sizeK;
+    const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, R1);
+    g2.addColorStop(0, `rgba(255,255,246,${0.98 * fade})`);
+    g2.addColorStop(0.3, `rgba(255,220,120,${0.85 * hot})`);
+    g2.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, 0, R1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255,160,70,${0.45 * hot})`;
+    star4(ctx, 0, 0, 30 * sizeK, 0.2);
+    ctx.fillStyle = `rgba(255,255,248,${0.98 * hot})`;
+    star4(ctx, 0, 0, 26 * sizeK, 0.2);
+    ctx.fillStyle = `rgba(255,224,130,${0.9 * hot})`;
+    star4(ctx, 0, 0, 15 * sizeK, Math.PI / 4);
+    ctx.restore();
+  };
+  flare(A0 + 0.03, R0 + Tm * 0.42 + 4, 0.9 + (1 - s) * 0.4);
+  if (s < 0.999) flare(aHead, R0 + Tm * 0.2, 1.15);
   ctx.restore();
 }
 
@@ -3869,7 +4338,9 @@ function drawImpactEl(ctx, f, p) {
 
 function drawFx(ctx, f) {
   const p = clamp(f.t / f.dur, 0, 1);
-  if (f.kind === 'slash') {
+  if (f.kind === 'mythSlash') {
+    drawMythSlash(ctx, f);
+  } else if (f.kind === 'slash') {
     const alpha = 1 - p;
     const col = f.color || '#96dcff';
     ctx.save();
@@ -4618,14 +5089,34 @@ function drawParticle(ctx, p) {
 function drawFloat(ctx, f) {
   const p = f.age / f.life;
   const alpha = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
-  const rise = (f.kind === 'info' || f.kind === 'skill' ? 30 : 54) * (1 - Math.pow(1 - p, 2.2));
+  const rise = (f.kind === 'info' || f.kind === 'skill' ? 30 : f.kind === 'critM' || f.kind === 'dmgM' ? 42 : 54) * (1 - Math.pow(1 - p, 2.2));
   const pop = p < 0.16 ? 0.62 + (p / 0.16) * 0.5 : 1.12 - Math.min(0.12, (p - 0.16) * 0.5);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(f.x, f.y - rise);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  if (f.kind === 'crit') {
+  if (f.kind === 'critM') {
+    /* v16: 초월 기본 공격 치명타 — 골드 그라데이션 CRITICAL 라벨 + 큰 데미지 숫자 */
+    ctx.scale(pop * 1.08, pop * 1.08);
+    ctx.rotate(-0.05);
+    ctx.font = '400 18px "Jua", sans-serif';
+    ctx.lineWidth = 6.5; ctx.strokeStyle = '#3a0c0c';
+    ctx.strokeText('CRITICAL', -3, -17);
+    const g0 = ctx.createLinearGradient(0, -31, 0, -6);
+    g0.addColorStop(0, '#fff7c2'); g0.addColorStop(0.45, '#ffc24a'); g0.addColorStop(1, '#d9861e');
+    ctx.fillStyle = g0; ctx.fillText('CRITICAL', -3, -17);
+    ctx.font = '400 30px "Jua", sans-serif';
+    ctx.lineWidth = 8; ctx.strokeStyle = '#3a0c0c'; ctx.strokeText(f.text, 0, 12);
+    ctx.lineWidth = 2.6; ctx.strokeStyle = '#fff3e0'; ctx.strokeText(f.text, 0, 12);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(f.text, 0, 12);
+  } else if (f.kind === 'dmgM') {
+    /* v16: 초월 기본 공격 일반타 — 또렷한 큰 숫자 */
+    ctx.scale(pop * 1.04, pop * 1.04);
+    ctx.font = '400 24px "Jua", sans-serif';
+    ctx.lineWidth = 5.6; ctx.strokeStyle = '#3a0c0c'; ctx.strokeText(f.text, 0, 0);
+    ctx.fillStyle = '#fffdf2'; ctx.fillText(f.text, 0, 0);
+  } else if (f.kind === 'crit') {
     ctx.scale(pop, pop);
     ctx.rotate(-0.06);
     ctx.font = '400 19px "Jua", sans-serif';

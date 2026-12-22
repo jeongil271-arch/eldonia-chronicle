@@ -1,11 +1,11 @@
 /* =========================================================
    2단계 성장 시스템 — 강화석 · 장비 분해/강화 · 전직
    ========================================================= */
-import { state, persist, addGold } from './state.js?v=20261222_23';
+import { state, persist, addGold } from './state.js?v=20261222_24';
 import {
   GEAR2_BY_ID, RARITY2, EQ2_MAX, enhanceCost, enhanceRate, gear2StatText, gear2Power,
-} from '../data/gear2.js?v=20261222_23';
-import { CLASSES, SKILLS2, canUseSkill } from '../data/skills2.js?v=20261222_23';
+} from '../data/gear2.js?v=20261222_24';
+import { CLASSES, SKILLS2, canUseSkill } from '../data/skills2.js?v=20261222_24';
 
 /* ---------------- 강화석 ---------------- */
 export const stones = () => state.gear.stones || 0;

@@ -32,6 +32,18 @@ export const charImg = (id) => id === 'nebuladragon'
   ? (NEBULA_FORMS.find((f) => f.id === nebulaForm()) || NEBULA_FORMS[0]).img
   : `assets/chars/${id}.png`;
 
+/* v16: 초월 신수 기본 공격 3컷 키프레임 — 준비(1) · 휘두르기(2) · 마무리(3)
+   공통 캔버스 1400×920 · 몸통 중심축 x=700(axisX) · 발밑 기준선 y=902(baseY) · 표시 높이 900(figH)
+   → 프레임이 바뀌어도 발밑·표시 높이가 같아 캐릭터가 위아래로 튀지 않는다. */
+export const atkFrames = {
+  nebuladragon: [
+    'assets/chars/nebuladragon-atk1.webp',
+    'assets/chars/nebuladragon-atk2.webp',
+    'assets/chars/nebuladragon-atk3.webp',
+  ],
+};
+export const atkFrameMeta = { w: 1400, h: 920, axisX: 700, baseY: 902, figH: 900 };
+
 export const CHAR_TIER = {
   normal: { base: 1.00, per: 0.06, label: '일반', stars: 3 },
   legend: { base: 1.45, per: 0.10, label: '전설 신수', stars: 5 },
