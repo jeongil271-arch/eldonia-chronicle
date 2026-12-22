@@ -1,22 +1,22 @@
-import { h, icon, sleep, nf, ri, pick, clamp, popText } from '../core/util.js?v=20261222_17';
-import { sfx } from '../core/audio.js?v=20261222_17';
+import { h, icon, sleep, nf, ri, pick, clamp, popText } from '../core/util.js?v=20261222_18';
+import { sfx } from '../core/audio.js?v=20261222_18';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   playerStats, codexCount, CODEX_MAX, CODEX_TIERS, codexBonus, gearHas, gearLv, addGear, equipGear, unequipGear,
   skillHas, addSkill, equipSkill, unequipSkill, hasKey, grantKey, ownSkin, skinOwned,
   charOwned, charLevel, charCards,
-} from '../core/state.js?v=20261222_17';
-import { GEAR, GEAR_BY_ID, SLOTS, RARITY, RARITY_ORDER, EQ_MAX, EQ_DRAW_COST, randomGear, gearUpgradeCost, gearStatText, gearMul } from '../data/gear.js?v=20261222_17';
-import { SKILLS, SKILL_BY_ID, SK_DRAW_COST, SK_MAX, SKILL_SLOTS, skillUpCost, skillCd, skillDmg, randomSkill } from '../data/skills.js?v=20261222_17';
-import { CHARS, CHAR_BY_ID, charImg, CHAR_TIER } from '../data/chars.js?v=20261222_17';
-import { ITEMS } from '../data/items.js?v=20261222_17';
-import { REGIONS, DURATIONS, KEYS, RANKS } from '../data/expedition.js?v=20261222_17';
-import { STAGE_BY_N, zoneOf } from '../data/stages.js?v=20261222_17';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_17';
-import { toast, openModal, confirmModal, rewardCard, sheet } from '../core/ui.js?v=20261222_17';
-import { sceneMarkup, UIA, EQ_UI, EXP_UI, SKILL_ART, ITEM_ICON_ART, gearCellArt, gearItemArt } from '../art.js?v=20261222_17';
-import { applyScene, openSkinPicker, openShop } from './board.js?v=20261222_17';
-import { openSettings } from './lobby.js?v=20261222_17';
+} from '../core/state.js?v=20261222_18';
+import { GEAR, GEAR_BY_ID, SLOTS, RARITY, RARITY_ORDER, EQ_MAX, EQ_DRAW_COST, randomGear, gearUpgradeCost, gearStatText, gearMul } from '../data/gear.js?v=20261222_18';
+import { SKILLS, SKILL_BY_ID, SK_DRAW_COST, SK_MAX, SKILL_SLOTS, skillUpCost, skillCd, skillDmg, randomSkill } from '../data/skills.js?v=20261222_18';
+import { CHARS, CHAR_BY_ID, charImg, CHAR_TIER } from '../data/chars.js?v=20261222_18';
+import { ITEMS } from '../data/items.js?v=20261222_18';
+import { REGIONS, DURATIONS, KEYS, RANKS } from '../data/expedition.js?v=20261222_18';
+import { STAGE_BY_N, zoneOf } from '../data/stages.js?v=20261222_18';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_18';
+import { toast, openModal, confirmModal, rewardCard, sheet } from '../core/ui.js?v=20261222_18';
+import { sceneMarkup, UIA, EQ_UI, EXP_UI, SKILL_ART, ITEM_ICON_ART, gearCellArt, gearItemArt } from '../art.js?v=20261222_18';
+import { applyScene, openSkinPicker, openShop } from './board.js?v=20261222_18';
+import { openSettings } from './lobby.js?v=20261222_18';
 
 const pageHead = (ico, title, sub, right) => {
   const el = h('div', { class: 'page-head' });

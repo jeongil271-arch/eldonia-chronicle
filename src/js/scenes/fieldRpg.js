@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_17';
-import { sfx } from '../core/audio.js?v=20261222_17';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_17';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_17';
-import { ITEMS } from '../data/items.js?v=20261222_17';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_17';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_17';
-import { charFace, monArt } from '../art.js?v=20261222_17';
-import { openModal, toast } from '../core/ui.js?v=20261222_17';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_18';
+import { sfx } from '../core/audio.js?v=20261222_18';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_18';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_18';
+import { ITEMS } from '../data/items.js?v=20261222_18';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_18';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_18';
+import { charFace, monArt } from '../art.js?v=20261222_18';
+import { openModal, toast } from '../core/ui.js?v=20261222_18';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -3495,8 +3495,23 @@ function drawPlayer(ctx, P, time) {
     ctx.restore();
   }
 
-  /* 무기 + 검기 — 공격 중에만 (스킬 속성 색을 입힌다) */
-  if (P.attack && !P.attack.spin) {
+  /* 전설·초월 기본공격: 칼 대신 에너지 구체 발사 */
+  if (P.attack && !P.attack.spin && isHigh) {
+    const A = P.attack;
+    const p = clamp(A.t / A.dur, 0, 1);
+    const col = isMyth ? '#ff7a5c' : '#c9a8ff';
+    const dist = 30 + p * 150;
+    const ox = px + Math.cos(A.dir) * dist, oy = py - 42 * cs + Math.sin(A.dir) * dist * 0.7;
+    ctx.save();
+    ctx.shadowColor = col; ctx.shadowBlur = 26;
+    const g = ctx.createRadialGradient(ox, oy, 2, ox, oy, 26);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, col); g.addColorStop(1, 'rgba(255,122,92,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(ox, oy, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.globalAlpha = 0.65 * (1 - p);
+    ctx.beginPath(); ctx.moveTo(px + Math.cos(A.dir) * 24, py - 42 * cs + Math.sin(A.dir) * 16); ctx.lineTo(ox, oy); ctx.stroke();
+    ctx.restore();
+  } else if (P.attack && !P.attack.spin) {
     const A = P.attack;
     const ac = A.color || '#96dcff';
     const p = clamp(A.t / A.dur, 0, 1);
