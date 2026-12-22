@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_13';
-import { sfx } from '../core/audio.js?v=20261222_13';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_13';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_13';
-import { ITEMS } from '../data/items.js?v=20261222_13';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_13';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_13';
-import { charFace, monArt } from '../art.js?v=20261222_13';
-import { openModal, toast } from '../core/ui.js?v=20261222_13';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_14';
+import { sfx } from '../core/audio.js?v=20261222_14';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_14';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_14';
+import { ITEMS } from '../data/items.js?v=20261222_14';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_14';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_14';
+import { charFace, monArt } from '../art.js?v=20261222_14';
+import { openModal, toast } from '../core/ui.js?v=20261222_14';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -3383,6 +3383,13 @@ function drawPlayer(ctx, P, time) {
       actSx = 1 - thrust * 0.04;
       actSy = 1 + thrust * 0.07;
     }
+  }
+  if (isHigh && (P.attack || P.skillPose)) {
+    // 전설·초월: 몸을 까딱이지 않고 제자리에서 빛나며 살짝 커지는 방식
+    const pp = P.attack ? clamp(P.attack.t / P.attack.dur, 0, 1) : clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
+    const pulse = Math.sin(pp * Math.PI);
+    lungeX = 0; lungeY = 0; actRise = -pulse * (isMyth ? 6 : 4);
+    actTilt = 0; actSx = 1 + pulse * 0.07; actSy = 1 + pulse * 0.07;
   }
   const px = P.x + lungeX, py = P.y + lungeY + actRise;
   const auraCol = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];

@@ -20,11 +20,10 @@ export const CHARS = [
 
 export const CHAR_BY_ID = Object.fromEntries(CHARS.map((c) => [c.id, c]));
 export const NEBULA_FORMS = [
-  { id: 'b', name: '암흑 성운형', img: 'assets/chars/nebuladragon-b.svg' },
   { id: 'd', name: '황금 성운형', img: 'assets/chars/nebuladragon-d.svg' },
 ];
 export const nebulaForm = () => {
-  try { return localStorage.getItem('eldonia-nebula-form') || 'b'; } catch { return 'b'; }
+  try { return 'd'; } catch { return 'd'; }
 };
 export const setNebulaForm = (form) => {
   try { localStorage.setItem('eldonia-nebula-form', form); } catch {}
