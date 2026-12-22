@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_7';
-import { sfx } from '../core/audio.js?v=20261222_7';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_7';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_7';
-import { ITEMS } from '../data/items.js?v=20261222_7';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_7';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_7';
-import { charFace, monArt } from '../art.js?v=20261222_7';
-import { openModal, toast } from '../core/ui.js?v=20261222_7';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_8';
+import { sfx } from '../core/audio.js?v=20261222_8';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_8';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_8';
+import { ITEMS } from '../data/items.js?v=20261222_8';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_8';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_8';
+import { charFace, monArt } from '../art.js?v=20261222_8';
+import { openModal, toast } from '../core/ui.js?v=20261222_8';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -1869,7 +1869,7 @@ function useSkill(i) {
   const rank = sk.rank || 1;
   const cs = charScale(state.char);
   sk.cdLeft = sk.cd;
-  P.skillPose = { t: 0, dur: 0.34, dir: P.facing };
+  P.skillPose = { t: 0, dur: (S.charTier === 'transcendent' ? 0.62 : S.charTier === 'legend' ? 0.5 : 0.34), dir: P.facing };
   addFx({ kind: 'castflash', x: P.x, y: P.y - 34 * cs, t: 0, dur: 0.24 + rank * 0.05, r: 38 + rank * 13, color: sk.color, hot: sk.hot, el: sk.element, rank });
   castRitual(sk);
   addFloat(P.x, P.y - 82 * cs, sk.name, 'skill', sk.color);
@@ -3293,18 +3293,31 @@ function drawPlayer(ctx, P, time) {
   }
 
   /* ---- 기본 공격 / 스킬 사용 시 바라보는 방향으로 살짝 돌진 + 기울어진 반동 (전설·초월은 절제) ---- */
-  let lungeX = 0, lungeY = 0, actTilt = 0, actSx = 1, actSy = 1;
+  let lungeX = 0, lungeY = 0, actTilt = 0, actSx = 1, actSy = 1, actRise = 0;
   const reactK = isHigh ? 0.3 : 1;
   if (P.attack) {
     const p = clamp(P.attack.t / P.attack.dur, 0, 1);
     const thrust = Math.sin(p * Math.PI);
     if (!P.attack.spin) {
       const d = P.attack.dir;
-      lungeX = Math.cos(d) * thrust * (P.attack.lunge ? 5 : 17) * (isHigh ? 0.6 : 1);
-      lungeY = Math.sin(d) * thrust * (P.attack.lunge ? 3 : 9) * (isHigh ? 0.6 : 1);
-      actTilt = thrust * 0.22 * (Math.cos(d) >= 0 ? 1 : -1) * reactK;
-      actSx = 1 - thrust * 0.055 * reactK;
-      actSy = 1 + thrust * 0.085 * reactK;
+      if (isHigh) {
+        // 전설·초월: 뒤로 젖혔다가(준비) 날개를 펼치듯 앞으로 쏘는 위엄 있는 공격
+        const wind = p < 0.35 ? Math.sin((p / 0.35) * Math.PI * 0.5) : 0;
+        const strike = p < 0.35 ? 0 : Math.sin(((p - 0.35) / 0.65) * Math.PI);
+        const amp = isMyth ? 30 : 22;
+        lungeX = Math.cos(d) * (strike * amp - wind * amp * 0.45);
+        lungeY = Math.sin(d) * (strike * amp * 0.55 - wind * amp * 0.25);
+        actRise = -(wind * (isMyth ? 14 : 9) + strike * (isMyth ? 8 : 5));
+        actTilt = (strike * 0.34 - wind * 0.2) * (Math.cos(d) >= 0 ? 1 : -1);
+        actSx = 1 + strike * 0.1 - wind * 0.04;
+        actSy = 1 + wind * 0.12 - strike * 0.03;
+      } else {
+        lungeX = Math.cos(d) * thrust * (P.attack.lunge ? 5 : 17);
+        lungeY = Math.sin(d) * thrust * (P.attack.lunge ? 3 : 9);
+        actTilt = thrust * 0.22 * (Math.cos(d) >= 0 ? 1 : -1);
+        actSx = 1 - thrust * 0.055;
+        actSy = 1 + thrust * 0.085;
+      }
     } else {
       actSx = 1 + thrust * 0.06 * reactK;
       actSy = 1 - thrust * 0.04 * reactK;
@@ -3314,13 +3327,24 @@ function drawPlayer(ctx, P, time) {
     const p = clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
     const thrust = Math.sin(p * Math.PI);
     const d = P.skillPose.dir;
-    lungeX = Math.cos(d) * thrust * 8 * (isHigh ? 0.6 : 1);
-    lungeY = Math.sin(d) * thrust * 4 * (isHigh ? 0.6 : 1);
-    actTilt = thrust * 0.14 * (Math.cos(d) >= 0 ? 1 : -1) * reactK;
-    actSx = 1 - thrust * 0.04 * reactK;
-    actSy = 1 + thrust * 0.07 * reactK;
+    if (isHigh) {
+      // 전설·초월 스킬: 천천히 떠올랐다가 앞으로 방출
+      const rise = Math.sin(Math.min(p * 1.4, 1) * Math.PI * 0.5);
+      actRise = -rise * (isMyth ? 26 : 16) * (p > 0.75 ? (1 - p) / 0.25 : 1);
+      lungeX = Math.cos(d) * thrust * (isMyth ? 18 : 13);
+      lungeY = Math.sin(d) * thrust * (isMyth ? 10 : 7);
+      actTilt = thrust * 0.26 * (Math.cos(d) >= 0 ? 1 : -1);
+      actSx = 1 + thrust * 0.09;
+      actSy = 1 + thrust * 0.13;
+    } else {
+      lungeX = Math.cos(d) * thrust * 8;
+      lungeY = Math.sin(d) * thrust * 4;
+      actTilt = thrust * 0.14 * (Math.cos(d) >= 0 ? 1 : -1);
+      actSx = 1 - thrust * 0.04;
+      actSy = 1 + thrust * 0.07;
+    }
   }
-  const px = P.x + lungeX, py = P.y + lungeY;
+  const px = P.x + lungeX, py = P.y + lungeY + actRise;
   const auraCol = CHAR_AURA[state.char] || ['#ffe27a', '#fff2c0'];
 
   /* 초월 — 잔상(afterimage): 본체보다 먼저 뒤쪽에 그린다 */
