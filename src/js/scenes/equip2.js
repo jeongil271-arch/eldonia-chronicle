@@ -2,24 +2,24 @@
    장비실 (2단계) — 장비 315종 · 분해/강화 · 전직/스킬 120종 · 도감
    시안 톤 유지: 나무·금테 패널, 시안 컷아웃 아이콘 + 등급 테두리
    ========================================================= */
-import { h, icon, nf, clamp } from '../core/util.js?v=20261222_12';
-import { sfx } from '../core/audio.js?v=20261222_12';
+import { h, icon, nf, clamp } from '../core/util.js?v=20261222_13';
+import { sfx } from '../core/audio.js?v=20261222_13';
 import {
   state, persist, addShards, spendShards, playerStats, gearHas, gearLv, addGear, codexCount, CODEX_TIERS,
   charOwned, charLevel, equipFieldSkill, FIELD_SLOT_COUNT,
-} from '../core/state.js?v=20261222_12';
+} from '../core/state.js?v=20261222_13';
 import {
   GEAR2, GEAR2_BY_ID, SLOTS2, RARITY2, RARITY2_ORDER, EQ2_MAX, EQ2_DRAW_COST, randomGear2,
   enhanceCost, enhanceRate, gear2StatText, gear2Power, gear2Mul,
   gear2Art, gear2RarityClass, gear2RarityLabel, GEAR2_UNIQUE_COUNT, GEAR2_UNIQUE_LIST, GEAR_ELEMENTS,
-} from '../data/gear2.js?v=20261222_12';
-import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261222_12';
-import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261222_12';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_12';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261222_12';
-import { applyScene } from './board.js?v=20261222_12';
-import { openSettings } from './lobby.js?v=20261222_12';
-import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261222_12';
+} from '../data/gear2.js?v=20261222_13';
+import { SKILLS2, CLASSES, ELEMENTS, SK_DRAW_COST, SK_MAX, skillUpCost, randomSkill, canUseSkill, SKILL2_COUNT } from '../data/skills2.js?v=20261222_13';
+import { CHARS, charImg, CHAR_TIER } from '../data/chars.js?v=20261222_13';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_13';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261222_13';
+import { applyScene } from './board.js?v=20261222_13';
+import { openSettings } from './lobby.js?v=20261222_13';
+import { stones, addStones, g2, g2lv, g2has, toggleEquip, dismantle, enhance, setClass, resetClass, CLASS_COST, TRANSCEND_COST, canTranscend, classSkills } from '../core/progress.js?v=20261222_13';
 
 let tab = 'gear';         // gear | skill | codex
 export const setEquipTab = (t) => { tab = t; };
@@ -450,8 +450,18 @@ function skillTab() {
       <span class="nm">${sk.name}</span>
       <span class="ds">${owned ? `Lv.${lv}` : (ok ? '미보유' : '직업 전용')}</span>
       ${nIdx >= 0 ? `<span class="sk-eq n" title="일반 ${nIdx + 1}번 슬롯">일${nIdx + 1}</span>` : ''}
-      ${fIdx >= 0 ? `<span class="sk-eq f" title="원정탐험 ${fIdx + 1}번 슬롯">원${fIdx + 1}</span>` : ''}`;
-    cell.addEventListener('click', () => {
+      ${fIdx >= 0 ? `<span class="sk-eq f" title="원정탐험 ${fIdx + 1}번 슬롯">원${fIdx + 1}</span>` : ''}
+      <span class="sk-info" title="스킬 설명">ⓘ</span>`;
+    cell.addEventListener('click', (e) => {
+      if (e.target.closest('.sk-info')) {
+        openModal({
+          title: sk.name,
+          sub: `${RAR[sk.rarity].name} · ${ELEMENTS[sk.element].name} 속성${owned ? ` · Lv.${lv}` : ' · 미보유'}`,
+          body: h('div', { class: 'confirm-body', html: `${sk.desc}<br><br>피해 배율 <b>${sk.dmg}배</b> · 타격 <b>${sk.hits}회</b> · 쿨타임 <b>${sk.cd}초</b>` }),
+          actions: [{ label: '닫기', kind: 'ghost' }],
+        });
+        return;
+      }
       if (!owned) { toast(ok ? '스킬 뽑기에서 획득할 수 있어요' : `${sk.cls === 'all' ? '' : CLASSES[sk.cls]?.name + ' 전용 스킬입니다'}`); return; }
       if (!ok) { toast('이 직업은 사용할 수 없는 스킬입니다'); return; }
       if (skillTarget === 'field') {

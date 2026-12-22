@@ -515,3 +515,6 @@
 .exp-medal .mlv { position: absolute; top: -3px; right: 2px; font-size: 9px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #6ec6ff, #2a7fce); border: 1.5px solid #fff; border-radius: 999px; padding: 0 4px; }
 .exp-medal.empty img { filter: grayscale(1) brightness(.6); }
 .exp-medal.empty .mnm { color: #8a7250; }
+
+.sk-info{position:absolute;top:2px;right:2px;width:20px;height:20px;display:grid;place-items:center;font-size:14px;color:#5a4632;background:rgba(255,250,240,.9);border-radius:50%;z-index:3}
+.sk-cell{position:relative}
