@@ -4,20 +4,20 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_8';
-import { sfx } from '../core/audio.js?v=20261222_8';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_8';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_8';
-import { ITEMS } from '../data/items.js?v=20261222_8';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_8';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_8';
-import { charFace, monArt } from '../art.js?v=20261222_8';
-import { openModal, toast } from '../core/ui.js?v=20261222_8';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_9';
+import { sfx } from '../core/audio.js?v=20261222_9';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_9';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_9';
+import { ITEMS } from '../data/items.js?v=20261222_9';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_9';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_9';
+import { charFace, monArt } from '../art.js?v=20261222_9';
+import { openModal, toast } from '../core/ui.js?v=20261222_9';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
-const MW = 440;            /* v14: 44 → 440 (면적 100배) */
-const MH = 440;
+const MW = 620;            /* v14: 44 → 440 (면적 100배) */
+const MH = 620;
 const MAP_W = MW * TILE;   /* 17,600px */
 const MAP_H = MH * TILE;   /* 17,600px */
 const CHUNK_PX = 640;      /* 640×640px 청크 단위 스트리밍 (16×16 타일) */
@@ -1869,7 +1869,7 @@ function useSkill(i) {
   const rank = sk.rank || 1;
   const cs = charScale(state.char);
   sk.cdLeft = sk.cd;
-  P.skillPose = { t: 0, dur: (S.charTier === 'transcendent' ? 0.62 : S.charTier === 'legend' ? 0.5 : 0.34), dir: P.facing };
+  P.skillPose = { t: 0, dur: 0.34, dir: P.facing };
   addFx({ kind: 'castflash', x: P.x, y: P.y - 34 * cs, t: 0, dur: 0.24 + rank * 0.05, r: 38 + rank * 13, color: sk.color, hot: sk.hot, el: sk.element, rank });
   castRitual(sk);
   addFloat(P.x, P.y - 82 * cs, sk.name, 'skill', sk.color);
@@ -2379,17 +2379,22 @@ function spawnMonster(key, x, y, isBoss, tier) {
   const zt = tier != null ? tier : zoneTierAt(x, y);
   const elite = !isBoss && zt >= 2 && Math.random() < clamp((zt - 1) * 0.075, 0, 0.32);
   const tierHp = 1 + zt * 0.34;
-  const hp = Math.round(hpBase * (isBoss ? 6 : elite ? 2.4 : 1) * tierHp * (0.92 + Math.random() * 0.2));
+  const pz = S.zoneById && S.zoneById.plaza;
+  const distK = pz ? clamp(Math.hypot(x - pz.x, y - pz.y) / 9000, 0, 1) : 0;
+  const hp = Math.round(hpBase * (isBoss ? 6 : elite ? 2.4 : 1) * tierHp * (1 + distK * 0.9) * (0.92 + Math.random() * 0.2));
+  const pattern = isBoss ? 'boss' : zt >= 4 ? ['charger','spitter','aoe'][Math.floor(Math.random()*3)]
+    : zt >= 3 ? ['charger','spitter'][Math.floor(Math.random()*2)]
+    : zt >= 2 && Math.random() < 0.45 ? 'charger' : 'normal';
   const m = {
     key, name: elite ? `엘리트 ${monName(key)}` : monName(key), isBoss: !!isBoss, elite, zt,
-    dmgMul: (1 + zt * 0.16) * (elite ? 1.45 : 1),
+    dmgMul: (1 + zt * 0.16) * (1 + distK * 0.55) * (elite ? 1.45 : 1), pattern, distK,
     x, y, homeX: x, homeY: y,
     hp, maxHp: hp,
     size: (MON_SIZE[key] || 58) * (isBoss ? 1.0 : (0.92 + Math.random() * 0.16) * (elite ? 1.18 : 1)),
     r: isBoss ? 34 : (elite ? 23 : 19),
-    aggro: isBoss ? 300 : 150 + zt * 14,
-    speed: isBoss ? 74 : 50 + Math.random() * 14 + zt * 2.5,
-    reach: isBoss ? 66 : 42,
+    aggro: isBoss ? 300 : 150 + zt * 14 + distK * 70,
+    speed: isBoss ? 74 : 50 + Math.random() * 14 + zt * 2.5 + distK * 16,
+    reach: isBoss ? 66 : pattern === 'spitter' ? 230 : pattern === 'aoe' ? 78 : 42,
     state: 'wander', wt: 0, wx: x, wy: y, windup: 0, atkCd: 0.6 + Math.random() * 0.8,
     hitT: 0, kbx: 0, kby: 0, seed: Math.random() * 10, flip: false,
     dead: false, deadT: 0, lunge: 0, shock: 0, shockT: 0,
@@ -2753,6 +2758,9 @@ function update(dt) {
             addFx({ kind: 'nova', x: m.x, y: m.y - 24, t: 0, dur: 0.45, r: 96, color: '#ff8a5a' });
             if (d < m.reach + 40) damagePlayer(Math.round(42 * Math.pow(1.35, s.regionIdx) * (m.dmgMul || 1)), m.x, m.y);
             s.cam.shake = Math.max(s.cam.shake, 4);
+          } else if (m.pattern === 'aoe') {
+            addFx({ kind: 'nova', x: m.x, y: m.y - 20, t: 0, dur: 0.5, r: 104, color: '#ff8a5a' });
+            if (d < 104) damagePlayer(Math.round(30 * Math.pow(1.35, s.regionIdx) * (m.dmgMul || 1)), m.x, m.y);
           } else if (d < m.reach + 16) {
             damagePlayer(Math.round(24 * Math.pow(1.35, s.regionIdx) * (m.dmgMul || 1)), m.x, m.y);
           }
@@ -2762,10 +2770,12 @@ function update(dt) {
       } else {
         m.atkCd -= dt;
         if (m.atkCd <= 0 && d < m.reach + 6) {
-          m.windup = m.isBoss ? 0.62 : 0.42;
-        } else if (d > m.reach - 4) {
-          const sp = m.speed * (m.windup > 0 ? 0 : 1) * (m.slowT > 0 ? 0.45 : 1);
-          const nx = (dx / d) * sp * dt, ny = (dy / d) * sp * dt;
+          m.windup = m.isBoss ? 0.62 : m.pattern === 'spitter' ? 0.7 : m.pattern === 'aoe' ? 0.8 : 0.42;
+        } else if (d > m.reach - 4 || (m.pattern === 'spitter' && d < 130)) {
+          const charging = m.pattern === 'charger' && d > 130 && d < 300;
+          const sp = m.speed * (charging ? 2.6 : 1) * (m.windup > 0 ? 0 : 1) * (m.slowT > 0 ? 0.45 : 1);
+          const dirK = (m.pattern === 'spitter' && d < 130) ? -1 : 1;
+          const nx = (dx / d) * sp * dt * dirK, ny = (dy / d) * sp * dt * dirK;
           if (!moveEnt(m, nx, ny, 10)) {
             /* 막히면 옆으로 우회 */
             moveEnt(m, -ny * 0.8, nx * 0.8, 10);
@@ -3300,7 +3310,7 @@ function drawPlayer(ctx, P, time) {
     const thrust = Math.sin(p * Math.PI);
     if (!P.attack.spin) {
       const d = P.attack.dir;
-      if (isHigh) {
+      if (false) {
         // 전설·초월: 뒤로 젖혔다가(준비) 날개를 펼치듯 앞으로 쏘는 위엄 있는 공격
         const wind = p < 0.35 ? Math.sin((p / 0.35) * Math.PI * 0.5) : 0;
         const strike = p < 0.35 ? 0 : Math.sin(((p - 0.35) / 0.65) * Math.PI);
@@ -3327,7 +3337,7 @@ function drawPlayer(ctx, P, time) {
     const p = clamp(P.skillPose.t / P.skillPose.dur, 0, 1);
     const thrust = Math.sin(p * Math.PI);
     const d = P.skillPose.dir;
-    if (isHigh) {
+    if (false) {
       // 전설·초월 스킬: 천천히 떠올랐다가 앞으로 방출
       const rise = Math.sin(Math.min(p * 1.4, 1) * Math.PI * 0.5);
       actRise = -rise * (isMyth ? 26 : 16) * (p > 0.75 ? (1 - p) / 0.25 : 1);
