@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_11';
-import { sfx } from '../core/audio.js?v=20261222_11';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_11';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_11';
-import { ITEMS } from '../data/items.js?v=20261222_11';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_11';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_11';
-import { charFace, monArt } from '../art.js?v=20261222_11';
-import { openModal, toast } from '../core/ui.js?v=20261222_11';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_12';
+import { sfx } from '../core/audio.js?v=20261222_12';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_12';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_12';
+import { ITEMS } from '../data/items.js?v=20261222_12';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_12';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_12';
+import { charFace, monArt } from '../art.js?v=20261222_12';
+import { openModal, toast } from '../core/ui.js?v=20261222_12';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -38,6 +38,12 @@ const ZONE_DEFS = [
   { id: 'lake',    name: '달빛 호수',         icon: '🌙', fx: 0.62, fy: 0.80, r: 15, tier: 3,   tint: '#4aa8dc', mapColor: '#3f88b8' },
   { id: 'altar',   name: '숨겨진 보물 제단',   icon: '💎', fx: 0.14, fy: 0.80, r: 12, tier: 4,   tint: '#d8b040', mapColor: '#c9a13a' },
   { id: 'nest',    name: '몬스터 둥지',       icon: '💀', fx: 0.87, fy: 0.76, r: 16, tier: 5,   tint: '#8a3a2a', mapColor: '#8a3a2a' },
+  { id: 'meadow',  name: '바람 꽃밭',         icon: '🌸', fx: 0.30, fy: 0.18, r: 13, tier: 1.5, tint: '#ffb7d5', mapColor: '#e88bb8' },
+  { id: 'cave',    name: '수정 동굴 입구',     icon: '🔮', fx: 0.08, fy: 0.30, r: 12, tier: 2.5, tint: '#9f8fe8', mapColor: '#7a68c8' },
+  { id: 'falls',   name: '은빛 폭포',         icon: '💧', fx: 0.45, fy: 0.42, r: 12, tier: 2,   tint: '#5ec8e8', mapColor: '#4aa6cc' },
+  { id: 'grove',   name: '달빛 숲',           icon: '🌙', fx: 0.28, fy: 0.88, r: 13, tier: 3.5, tint: '#7fd3ff', mapColor: '#5a8fc8' },
+  { id: 'peak',    name: '바람 봉우리',       icon: '⛰️', fx: 0.92, fy: 0.52, r: 13, tier: 4,   tint: '#c9d4e8', mapColor: '#9aa8c8' },
+  { id: 'abyss',   name: '심연의 구덩이',     icon: '🕳️', fx: 0.55, fy: 0.94, r: 12, tier: 5,   tint: '#5a4a8a', mapColor: '#4a3a7a' },
 ];
 
 /* v14: 전설·초월 신수 발밑 오라·꼬리 색 */
@@ -512,7 +518,7 @@ export function startFieldRpg(region) {
       </div>
       <div class="fr-banner">
         <div class="fr-title"><i class="fr-cap l"></i><span>${region.name} · ${idx + 1}지역</span><i class="fr-cap r"></i></div>
-        <div class="fr-kills"><span>처치 <b id="frKills">0</b>/${TARGET}</span></div>
+        <div class="fr-kills"><span>처치 <b id="frKills">0</b></span></div>
         <div class="fr-zone" id="frZoneChip"><span id="frZoneIco">🏛️</span><span id="frZoneName">시작 광장</span></div>
       </div>
       <div class="fr-tr">
@@ -623,7 +629,7 @@ export function startFieldRpg(region) {
 
   /* ---- 초기 몬스터 — 플레이어 주변(광장 밖)에 배치 ---- */
   prewarmChunksSync(1);
-  spawnNear(10, 260, 560);
+  spawnNear(18, 260, 620);
   /* 첫 화면에 확실히 보이는 근처 몬스터 2~3마리 */
   for (let i = 0; i < 3; i++) {
     const nx = S.player.x + (i - 1) * 105, ny = S.player.y - 285 - i * 34;
@@ -954,7 +960,7 @@ function buildWorld() {
   /* 8) 이정표(포탈) 8개 — 시작 광장은 처음부터 활성화 */
   S_.portals = zones.map((z) => ({
     id: z.id, name: z.name, icon: z.icon, color: z.color || '#8fe8ff',
-    x: z.portalX, y: z.portalY, discovered: z.id === 'plaza',
+    x: z.portalX, y: z.portalY, discovered: z.id === 'plaza' || portalSaved(S.region.id).includes(z.id),
   }));
   S_.portalById = Object.fromEntries(S_.portals.map((p) => [p.id, p]));
 
@@ -2333,7 +2339,7 @@ function damageMonster(m, dmg, fromX, fromY, crit, silent, color = null) {
 function killMonster(m) {
   if (m.dead) return;
   m.dead = true; m.deadT = 0;
-  S.kills = Math.min(TARGET, S.kills + 1);
+  S.kills += 1;
   S.killsShown = -1;
   const region = S.region;
   const tierBonus = 1 + (m.zt || 0) * 0.14;
@@ -2364,12 +2370,20 @@ function killMonster(m) {
     toast(`👑 <b>${m.name}</b> 격파! 보상이 쏟아집니다`);
   }
   /* 재등장 예약 (목표 달성 전까지) */
-  if (S.kills < TARGET || S.cleared) {
+  if (true) {
     S.respawnQ.push({ t: m.isBoss ? 99 : 1.6 + Math.random() * 1.2, key: m.key });
   }
-  if (m.entryBoss) S.entryBossKills = (S.entryBossKills || 0) + 1;
+  if (m.entryBoss) {
+    S.entryBossKills = (S.entryBossKills || 0) + 1;
+    const need = S.region.id === 'ember' ? 4 : 1;
+    if (S.region.key && !hasKey(S.region.key) && S.entryBossKills >= need) {
+      grantKey(S.region.key);
+      toast(`🧭 <b>${KEYS[S.region.key].name}</b> 획득! 다음 부가 열렸어요`);
+      sfx.win();
+    }
+  }
   if (!m.isBoss && S.kills >= BOSS_AT && !S.bossSpawned) spawnBoss();
-  if (S.kills >= TARGET && !S.cleared) onClear();
+  
 }
 
 function spawnMonster(key, x, y, isBoss, tier) {
@@ -2855,7 +2869,7 @@ function update(dt) {
   if (s.spawnPulseT <= 0 && P.downT <= 0) {
     s.spawnPulseT = 0.8;
     const alive = s.monsters.filter((m) => !m.dead && !m.isBoss).length;
-    if (alive < 9) spawnNear(Math.min(9 - alive, 3), 300, 660);
+    if (alive < 18) spawnNear(Math.min(18 - alive, 4), 300, 700);
   }
 
   /* --- 이정표 자동 발견 · 근처 안내 · 구역 라벨 --- */
@@ -5063,6 +5077,12 @@ function spawnNear(n, minD = 300, maxD = 640) {
 }
 
 /* ============================ v14: 이정표 자동 발견 · 근처 안내 · 구역 라벨 ============================ */
+function portalSaved(regionId) {
+  try { return JSON.parse(localStorage.getItem(`eldonia-portals-${regionId}`) || '[]'); } catch { return []; }
+}
+function portalSave() {
+  try { localStorage.setItem(`eldonia-portals-${S.region.id}`, JSON.stringify(S.portals.filter((p) => p.discovered).map((p) => p.id))); } catch {}
+}
 function updatePortals(dt) {
   const s = S, P = s.player;
   s.portalT -= dt;
@@ -5072,7 +5092,7 @@ function updatePortals(dt) {
   for (const p of s.portals) {
     const d = Math.hypot(p.x - P.x, p.y - P.y);
     if (!p.discovered && d < 88) {
-      p.discovered = true;
+      p.discovered = true; portalSave();
       toast(`✦ <b>이정표 발견</b> · ${p.name}`);
       sfx.reward();
       spawnParticles(p.x, p.y - 10, 18, p.color, 'star');
@@ -5264,7 +5284,7 @@ function startTeleport(portal) {
 function doTeleport(portal) {
   const s = S, P = s.player;
   if (!portal) return;
-  portal.discovered = true;
+  portal.discovered = true; portalSave();
   let tx = portal.x, ty = portal.y + 58;
   if (blocked(tx, ty, 11)) {
     const cand = [[portal.x + 50, portal.y + 24], [portal.x - 50, portal.y + 24], [portal.x, portal.y - 54], [portal.x + 58, portal.y], [portal.x - 58, portal.y]];
@@ -5284,7 +5304,7 @@ function doTeleport(portal) {
   if (s.dom.portalHint) s.dom.portalHint.classList.remove('on');
   s.paused = false;
   prewarmChunksSync(1);
-  spawnNear(10, 320, 700);
+  spawnNear(16, 320, 720);
   if (boss) {
     const sp = findSpawnSpot(260, 400);
     if (sp) { boss.x = sp.x; boss.y = sp.y; boss.homeX = sp.x; boss.homeY = sp.y; boss.state = 'wander'; s.monsters.push(boss); s.boss = boss; s.bossAlive = true; }
