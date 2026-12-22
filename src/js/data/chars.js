@@ -19,7 +19,19 @@ export const CHARS = [
 ];
 
 export const CHAR_BY_ID = Object.fromEntries(CHARS.map((c) => [c.id, c]));
-export const charImg = (id) => `assets/chars/${id}.png`;
+export const NEBULA_FORMS = [
+  { id: 'b', name: '암흑 성운형', img: 'assets/chars/nebuladragon-b.svg' },
+  { id: 'd', name: '황금 성운형', img: 'assets/chars/nebuladragon-d.svg' },
+];
+export const nebulaForm = () => {
+  try { return localStorage.getItem('eldonia-nebula-form') || 'b'; } catch { return 'b'; }
+};
+export const setNebulaForm = (form) => {
+  try { localStorage.setItem('eldonia-nebula-form', form); } catch {}
+};
+export const charImg = (id) => id === 'nebuladragon'
+  ? (NEBULA_FORMS.find((f) => f.id === nebulaForm()) || NEBULA_FORMS[0]).img
+  : `assets/chars/${id}.png`;
 
 export const CHAR_TIER = {
   normal: { base: 1.00, per: 0.06, label: '일반', stars: 3 },
