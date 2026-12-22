@@ -1,4 +1,4 @@
-import { $, h, icon, sleep } from './util.js?v=20261222_20';
+import { $, h, icon, sleep } from './util.js?v=20261222_21';
 
 const overlay = () => $('#overlay');
 

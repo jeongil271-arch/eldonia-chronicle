@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_20';
-import { sfx } from '../core/audio.js?v=20261222_20';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_20';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_20';
-import { ITEMS } from '../data/items.js?v=20261222_20';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_20';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_20';
-import { charFace, monArt } from '../art.js?v=20261222_20';
-import { openModal, toast } from '../core/ui.js?v=20261222_20';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_21';
+import { sfx } from '../core/audio.js?v=20261222_21';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_21';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_21';
+import { ITEMS } from '../data/items.js?v=20261222_21';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_21';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_21';
+import { charFace, monArt } from '../art.js?v=20261222_21';
+import { openModal, toast } from '../core/ui.js?v=20261222_21';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -3527,13 +3527,13 @@ function drawPlayer(ctx, P, time) {
         const ga = ang - gi * 0.22;
         ctx.save(); ctx.globalAlpha = 0.28 - gi * 0.05;
         ctx.shadowColor = hexA(isMyth ? '#ff7a5c' : '#c9a8ff', 0.9); ctx.shadowBlur = 16;
-        drawSword(ctx, px + Math.cos(ga) * 20 * cs, py - 30 * cs + Math.sin(ga) * 12 * cs, ga, 56 * cs, isMyth ? '#ff7a5c' : '#c9a8ff');
+        drawSword(ctx, px + Math.cos(ga) * 20 * cs, py - 30 * cs + Math.sin(ga) * 12 * cs, ga, 92 * cs, isMyth ? '#ff7a5c' : '#c9a8ff');
         ctx.restore();
       }
     }
     ctx.save();
     ctx.shadowColor = hexA(ac, 0.9); ctx.shadowBlur = 10;
-    drawSword(ctx, hx, hy, ang, (isHigh ? 56 : 50) * cs, isHigh ? (isMyth ? '#ff7a5c' : '#c9a8ff') : ac);
+    drawSword(ctx, hx, hy, ang, (isHigh ? 92 : 50) * cs, isHigh ? (isMyth ? '#ff7a5c' : '#c9a8ff') : ac);
     ctx.restore();
     if (p < 0.9) {
       const a0 = Math.max(A.dir - arcHalf, ang - 1.15);
@@ -3541,12 +3541,12 @@ function drawPlayer(ctx, P, time) {
       ctx.save();
       ctx.translate(px, py - 24 * cs);
       ctx.lineCap = 'round';
-      ctx.strokeStyle = hexA(ac, 0.52 * alpha); ctx.lineWidth = 25 * (1 - p * 0.3) * (0.75 + 0.25 * cs);
+      ctx.strokeStyle = hexA(isHigh ? (isMyth ? '#ff7a5c' : '#c9a8ff') : ac, (isHigh ? 0.85 : 0.52) * alpha); ctx.lineWidth = (isHigh ? 52 : 25) * (1 - p * 0.3) * (0.75 + 0.25 * cs);
       ctx.shadowColor = hexA(ac, 0.95); ctx.shadowBlur = 18;
-      ctx.beginPath(); ctx.arc(0, 0, 70 * cs, a0, ang + 0.08); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, (isHigh ? 118 : 70) * cs, a0, ang + 0.08); ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = `rgba(255,255,255,${0.95 * alpha})`; ctx.lineWidth = 9.5 * (1 - p * 0.25) * (0.75 + 0.25 * cs);
-      ctx.beginPath(); ctx.arc(0, 0, 75 * cs, Math.min(ang, a0 + 0.95), ang + 0.12); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, (isHigh ? 126 : 75) * cs, Math.min(ang, a0 + 0.95), ang + 0.12); ctx.stroke();
       ctx.strokeStyle = hexA(tint(ac, -0.25), 0.6 * alpha); ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.arc(0, 0, 57 * cs, a0, ang - 0.12); ctx.stroke();
       ctx.restore();
