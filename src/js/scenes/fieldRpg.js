@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_2';
-import { sfx } from '../core/audio.js?v=20261222_2';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_2';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_2';
-import { ITEMS } from '../data/items.js?v=20261222_2';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_2';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_2';
-import { charFace, monArt } from '../art.js?v=20261222_2';
-import { openModal, toast } from '../core/ui.js?v=20261222_2';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_3';
+import { sfx } from '../core/audio.js?v=20261222_3';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_3';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_3';
+import { ITEMS } from '../data/items.js?v=20261222_3';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_3';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_3';
+import { charFace, monArt } from '../art.js?v=20261222_3';
+import { openModal, toast } from '../core/ui.js?v=20261222_3';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;

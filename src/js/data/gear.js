@@ -1,11 +1,11 @@
 /* 장비 카탈로그 — 2단계 315종(gear2.js)을 정식 카탈로그로 사용한다.
    기존 1단계 코드와의 호환을 위해 이름을 그대로 다시 내보낸다. */
-export * from './gear2.js?v=20261222_2';
+export * from './gear2.js?v=20261222_3';
 
 import {
   GEAR2, GEAR2_BY_ID, RARITY2, RARITY2_ORDER, SLOTS2,
   gear2Mul, gear2StatText, EQ2_MAX, EQ2_DRAW_COST, randomGear2, enhanceCost,
-} from './gear2.js?v=20261222_2';
+} from './gear2.js?v=20261222_3';
 
 export const GEAR = GEAR2;
 export const GEAR_BY_ID = GEAR2_BY_ID;
