@@ -32,7 +32,8 @@ export const charImg = (id) => id === 'nebuladragon'
   ? (NEBULA_FORMS.find((f) => f.id === nebulaForm()) || NEBULA_FORMS[0]).img
   : `assets/chars/${id}.png`;
 
-/* v16: 초월 신수 기본 공격 3컷 키프레임 — 준비(1) · 휘두르기(2) · 마무리(3)
+/* v18: 초월 신수 기본 공격 5컷 키프레임 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5)
+   1·3·5는 v16 확정 3컷 그대로, 2·4는 그 중간 자세를 새로 그려 같은 캔버스로 정규화했다.
    공통 캔버스 1400×920 · 몸통 중심축 x=700(axisX) · 발밑 기준선 y=902(baseY) · 표시 높이 900(figH)
    → 프레임이 바뀌어도 발밑·표시 높이가 같아 캐릭터가 위아래로 튀지 않는다. */
 export const atkFrames = {
@@ -40,6 +41,8 @@ export const atkFrames = {
     'assets/chars/nebuladragon-atk1.webp',
     'assets/chars/nebuladragon-atk2.webp',
     'assets/chars/nebuladragon-atk3.webp',
+    'assets/chars/nebuladragon-atk4.webp',
+    'assets/chars/nebuladragon-atk5.webp',
   ],
 };
 export const atkFrameMeta = { w: 1400, h: 920, axisX: 700, baseY: 902, figH: 900 };

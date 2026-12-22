@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_25';
-import { sfx } from '../core/audio.js?v=20261222_25';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_25';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_25';
-import { ITEMS } from '../data/items.js?v=20261222_25';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_25';
-import { charImg, charScale, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261222_25';
-import { charFace, monArt } from '../art.js?v=20261222_25';
-import { openModal, toast } from '../core/ui.js?v=20261222_25';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_26';
+import { sfx } from '../core/audio.js?v=20261222_26';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_26';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_26';
+import { ITEMS } from '../data/items.js?v=20261222_26';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_26';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261222_26';
+import { charFace, monArt } from '../art.js?v=20261222_26';
+import { openModal, toast } from '../core/ui.js?v=20261222_26';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -58,19 +58,22 @@ const CHAR_AURA = {
   nebuladragon: ['#b9a6ff', '#7dd3fc'],
 };
 
-/* v16: 초월 신수(성운 창세룡) 기본 공격 3컷 키프레임 연출 */
-const MYTH_ATK_DUR = 0.44;                     /* 3컷이 눈으로 또렷이 읽히는 기본 공격 길이 */
-const MYTH_ATK_DPS_K = MYTH_ATK_DUR / 0.40;    /* 기존 0.40초 주기와 DPS 동일 유지(≈1.10배 피해) */
-const MYTH_CUT1 = 0.24, MYTH_CUT2 = 0.64;      /* 진행률 구간: 준비 <0.24 · 휘두르기 0.24~0.64 · 마무리 ≥0.64 */
-const MYTH_HIT_P = 0.42;                       /* 타격 프레임(휘두르기 중반 — 궤적이 기운 다음 적중) */
+/* v18: 초월 신수(성운 창세룡) 기본 공격 5컷 키프레임 연출 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5) */
+const MYTH_ATK_DUR = 0.50;                     /* 5컷이 매끄럽게 읽히는 기본 공격 길이 */
+const MYTH_ATK_DPS_K = MYTH_ATK_DUR / 0.40;    /* 기존 0.40초 주기와 DPS 동일 유지(1.25배 피해) */
+const MYTH_CUT1 = 0.18, MYTH_CUT2 = 0.36, MYTH_CUT3 = 0.60, MYTH_CUT4 = 0.80; /* 진행률 구간: 준비 <0.18 · 가속 <0.36 · 정점 휘두르기 <0.60 · 팔로우스루 <0.80 · 마무리 ≥0.80 */
+const MYTH_HIT_P = 0.48;                       /* 타격 프레임(정점 휘두르기 중반 — 궤적이 기운 다음 적중) */
+const MYTH_SWEEP_P = MYTH_CUT3 - MYTH_CUT1;    /* 초승달 궤적 스윕 구간(컷2 시작 → 컷3 끝) */
 const MYTH_SLASH_A0 = -0.98, MYTH_SLASH_A1 = 2.62; /* 초승달 궤적 각도(우측 공격 기준, 시계방향) */
+const mythCutOf = (p) => p < MYTH_CUT1 ? 0 : p < MYTH_CUT2 ? 1 : p < MYTH_CUT3 ? 2 : p < MYTH_CUT4 ? 3 : 4;
 
-/* v17: 원정 필드 전용 초월 신수 체급 — 로비·장비실 등 다른 화면의 초월 크기(chars.js charScale 1.72)는 그대로 두고,
-   필드에서만 기존 대비 30% 축소(×0.70). 몸·그림자·후광·마법진·기본 공격 궤적·잔상·스킬 시전 높이가 모두 이 체급을 따른다. */
-const FIELD_TRANSCENDENT_SCALE = 0.70;
+/* v18: 원정 필드 전용 체급 — 일반 1.00배(104px) · 전설 신수 1.20배(124.8px) · 초월 신수 1.35배(140.4px).
+   로비·장비실·도감 등 다른 화면의 chars.js CHAR_DISPLAY_SCALE(charScale 1.55/1.72)은 그대로 두고,
+   원정 필드에서만 이 체급을 쓴다. 몸·그림자·후광·마법진·기본 공격 궤적·잔상·스킬 시전 높이가 모두 이 체급을 따른다. */
+const FIELD_TIER_SCALE = { normal: 1.00, legend: 1.20, transcendent: 1.35 };
 function fieldCharScale(id) {
-  const tier = (CHAR_BY_ID[id] || {}).tier;
-  return charScale(id) * (tier === 'transcendent' ? FIELD_TRANSCENDENT_SCALE : 1);
+  const tier = (CHAR_BY_ID[id] || {}).tier || 'normal';
+  return FIELD_TIER_SCALE[tier] || FIELD_TIER_SCALE.normal;
 }
 
 const THEMES = {
@@ -650,7 +653,7 @@ export function startFieldRpg(region) {
   window.addEventListener('resize', S.onResize);
 
   /* ---- 초기 몬스터 — 플레이어 주변(광장 밖)에 배치 ---- */
-  /* v16: 초월 신수의 기본 공격 3컷 키프레임 프리로드 */
+  /* v18: 초월 신수의 기본 공격 5컷 키프레임 프리로드 */
   if (charTier === 'transcendent') {
     for (const u of (atkFrames[state.char] || atkFrames.nebuladragon || [])) getImg(u);
   }
@@ -709,7 +712,7 @@ export function startFieldRpg(region) {
         range: sk.range || 0, radius: sk.radius || 0, healPct: sk.healPct || 0,
         atkPct: sk.atkPct || 0, shieldPct: sk.shieldPct || 0, stunDur: sk.stunDur || 0, slowDur: sk.slowDur || 0,
       })),
-      attack: S.player.attack ? { p: +clamp(S.player.attack.t / S.player.attack.dur, 0, 1).toFixed(2), t: +S.player.attack.t.toFixed(3), dur: S.player.attack.dur, dir: +S.player.attack.dir.toFixed(2), myth: !!S.player.attack.myth, spin: !!S.player.attack.spin, cast: !!S.player.attack.cast, cut: (S.player.attack.myth && !S.player.attack.spin && !S.player.attack.cast) ? (S.player.attack.t / S.player.attack.dur < MYTH_CUT1 ? 0 : S.player.attack.t / S.player.attack.dur < MYTH_CUT2 ? 1 : 2) : -1 } : null,
+      attack: S.player.attack ? { p: +clamp(S.player.attack.t / S.player.attack.dur, 0, 1).toFixed(2), t: +S.player.attack.t.toFixed(3), dur: S.player.attack.dur, dir: +S.player.attack.dir.toFixed(2), myth: !!S.player.attack.myth, spin: !!S.player.attack.spin, cast: !!S.player.attack.cast, cut: (S.player.attack.myth && !S.player.attack.spin && !S.player.attack.cast) ? mythCutOf(S.player.attack.t / S.player.attack.dur) : -1 } : null,
       flip: !!S.player.flip, hitstop: +S.hitstop.toFixed(3), time: +S.time.toFixed(3), frame: S.frame,
       mythFramesReady: (atkFrames[state.char] || atkFrames.nebuladragon || []).map((u) => { const im = getImg(u); return !!(im && im.complete && im.naturalWidth); }),
       fx: Array.from(new Set(S.fx.map((f) => f.kind))),
@@ -1818,7 +1821,7 @@ function playerAttack() {
   const P = S.player;
   if (P.atkCd > 0 || P.dashT > 0 || P.downT > 0) return;
   const speed = P.hasteT > 0 ? 0.78 : 1;
-  /* v16: 초월 신수 기본 공격은 3컷 키프레임이 또렷이 읽히도록 0.44초(피해 보정으로 DPS 동일) */
+  /* v18: 초월 신수 기본 공격은 5컷 키프레임이 매끄럽게 읽히도록 0.50초(피해 보정 MYTH_ATK_DPS_K로 DPS 동일) */
   const myth = S.charTier === 'transcendent';
   const dur = myth ? MYTH_ATK_DUR : 0.30;
   P.atkCd = (myth ? MYTH_ATK_DUR : 0.40) * speed;
@@ -2829,8 +2832,8 @@ function update(dt) {
     A.t += dt;
     const p = A.t / A.dur;
     if (A.myth) {
-      /* v16: 초월 신수 기본 공격 3컷 — 준비(컷1) → 휘두르기(컷2: 대형 초승달 궤적 + 전진 lunge + 잔상) → 마무리(컷3: 궤적 여운 페이드) */
-      const sz = 104 * fieldCharScale(state.char) * 1.20;
+      /* v18: 초월 신수 기본 공격 5컷 — 준비(컷1) → 가속(컷2) → 정점 휘두르기(컷3: 대형 초승달 궤적·타격) → 팔로우스루(컷4: 궤적 확산) → 마무리(컷5: 궤적 페이드아웃) */
+      const sz = 104 * fieldCharScale(state.char);
       /* 컷1(준비) — 검날 붉은 기운 점화: 불티가 모여든다 */
       if (p < MYTH_CUT1) {
         A.ignT = (A.ignT ?? 0) - dt;
@@ -2844,16 +2847,17 @@ function update(dt) {
           });
         }
       }
-      /* 컷2(휘두르기) 진입 — 대형 초승달 검 궤적 FX + 미세 잔상 */
+      /* 컷2(가속) 진입 — 대형 초승달 검 궤적 FX 시작(컷2~컷3 스윕 → 컷4 확산 → 컷5 페이드아웃) + 미세 잔상 */
       if (!A.slash && p >= MYTH_CUT1) {
         A.slash = true;
-        addFx({ kind: 'mythSlash', x: P.x, y: P.y - sz * 0.29, r: sz, dir: A.dir, flip: P.flip, t: 0, dur: 0.38 });
+        addFx({ kind: 'mythSlash', x: P.x, y: P.y - sz * 0.29, r: sz, dir: A.dir, flip: P.flip, t: 0,
+          dur: (1 - MYTH_CUT1) * MYTH_ATK_DUR, sweep: MYTH_SWEEP_P * MYTH_ATK_DUR, spread: (MYTH_CUT4 - MYTH_CUT3) * MYTH_ATK_DUR });
         P.ghosts.push({ x: P.x - Math.cos(A.dir) * 16, y: P.y - Math.sin(A.dir) * 8, flip: P.flip, age: 0 });
         if (P.ghosts.length > 5) P.ghosts.shift();
       }
-      /* 컷2 휘두르기 — 궤적 앞끝에서 불티·홍옥/금속 파편·별가루가 흩뿌려진다 */
-      if (p >= MYTH_CUT1 && p < MYTH_CUT2) {
-        const s2 = (p - MYTH_CUT1) / (MYTH_CUT2 - MYTH_CUT1);
+      /* 컷2~컷3(가속·정점 휘두르기) — 궤적 앞끝에서 불티·홍옥/금속 파편·별가루가 흩뿌려진다 */
+      if (p >= MYTH_CUT1 && p < MYTH_CUT3) {
+        const s2 = (p - MYTH_CUT1) / MYTH_SWEEP_P;
         A.embT = (A.embT ?? 0) - dt;
         if (A.embT <= 0) {
           A.embT = 0.012;
@@ -2885,10 +2889,15 @@ function update(dt) {
           }
         }
       }
-      /* 컷2 중반 — 미세 잔상 한 줄 더 */
-      if (!A.ghost2 && p >= 0.46) {
+      /* 컷2 중반(가속) · 컷3 중반(타격 직전) — 미세 잔상 한 줄씩 더 */
+      if (!A.ghost2 && p >= 0.27) {
         A.ghost2 = true;
-        P.ghosts.push({ x: P.x - Math.cos(A.dir) * 10, y: P.y - Math.sin(A.dir) * 5, flip: P.flip, age: 0 });
+        P.ghosts.push({ x: P.x - Math.cos(A.dir) * 12, y: P.y - Math.sin(A.dir) * 6, flip: P.flip, age: 0 });
+        if (P.ghosts.length > 5) P.ghosts.shift();
+      }
+      if (!A.ghost3 && p >= 0.42) {
+        A.ghost3 = true;
+        P.ghosts.push({ x: P.x - Math.cos(A.dir) * 8, y: P.y - Math.sin(A.dir) * 4, flip: P.flip, age: 0 });
         if (P.ghosts.length > 5) P.ghosts.shift();
       }
       if (!A.hit && p >= MYTH_HIT_P) {
@@ -3494,16 +3503,16 @@ function drawMonster(ctx, m, time) {
 
 function drawPlayer(ctx, P, time) {
   const img = getImg(charImg(state.char));
-  const cs = fieldCharScale(state.char);     // v17: v12 전설·초월 체급(1.0 / 1.55 / 1.72) × 필드 전용(초월만 ×0.70)
+  const cs = fieldCharScale(state.char);     // v18: 필드 전용 체급 — 일반 1.00 / 전설 1.20 / 초월 1.35
   const tier = S.charTier || 'normal';       // v14: chars.js tier — normal | legend | transcendent
   const isLegend = tier === 'legend';
   const isMyth = tier === 'transcendent';
   const isHigh = isLegend || isMyth;
-  const size = 104 * cs * (isMyth ? 1.20 : isLegend ? 1.12 : 1);
-  /* v16: 초월 신수 기본 공격 3컷 키프레임 — 준비(컷1) · 휘두르기(컷2) · 마무리(컷3) */
+  const size = 104 * cs;                     // v18: 104×1.00=104px · 104×1.20=124.8px · 104×1.35=140.4px
+  /* v18: 초월 신수 기본 공격 5컷 키프레임 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5) */
   const mythAtk = isMyth && !!(P.attack && P.attack.myth && !P.attack.spin && !P.attack.cast);
   const atkP = mythAtk ? clamp(P.attack.t / P.attack.dur, 0, 1) : 0;
-  const mythCut = !mythAtk ? -1 : atkP < MYTH_CUT1 ? 0 : atkP < MYTH_CUT2 ? 1 : 2;
+  const mythCut = !mythAtk ? -1 : mythCutOf(atkP);
   const mythFrameUrl = mythCut >= 0 ? (atkFrames[state.char] || atkFrames.nebuladragon || [])[mythCut] : null;
   const mythFrameImg = mythFrameUrl ? getImg(mythFrameUrl) : null;
   const useMythFrame = !!(mythFrameImg && mythFrameImg.complete && mythFrameImg.naturalWidth);
@@ -3615,7 +3624,7 @@ function drawPlayer(ctx, P, time) {
       const pulse = Math.sin(pp * Math.PI);
       lungeX = 0; lungeY = 0; actRise = 0; actTilt = 0; actSx = 1; actSy = 1;
     } else {
-      /* v16: 초월 기본 공격 3컷 포즈 — 컷1 살짝 뒤로 젖힘 / 컷2 전진 lunge / 컷3 잔심 */
+      /* v18: 초월 기본 공격 5컷 포즈 — 컷1 살짝 뒤로 젖힘 / 컷2 가속(상체 회전 시작) / 컷3 정점 전진 lunge / 컷4 팔로우스루 / 컷5 잔심 */
       const d = P.attack.dir, sgn = Math.cos(d) >= 0 ? 1 : -1;
       if (mythCut === 0) {
         const w = Math.sin((atkP / MYTH_CUT1) * Math.PI * 0.5);
@@ -3624,18 +3633,33 @@ function drawPlayer(ctx, P, time) {
         actTilt = -0.075 * sgn * w;
         actSx = 1 - 0.025 * w; actSy = 1 + 0.035 * w;
       } else if (mythCut === 1) {
+        /* 컷2(가속) — 컷1의 젖힘(−9)에서 앞으로 가속하며 상체가 돌기 시작한다 */
         const s = (atkP - MYTH_CUT1) / (MYTH_CUT2 - MYTH_CUT1);
+        lungeX = Math.cos(d) * (-9 + 15 * s * s); lungeY = Math.sin(d) * (-5 + 9 * s * s);
+        actRise = -3 * (1 - s);
+        actTilt = sgn * (-0.075 + 0.13 * s);
+        actSx = 1 - 0.025 * (1 - s); actSy = 1 + 0.035 * (1 - s);
+      } else if (mythCut === 2) {
+        /* 컷3(정점 휘두르기) — 타격 프레임(0.48)에 맞춰 가장 크게 앞으로; 양 끝은 컷2·컷4와 값이 이어진다 */
+        const s = (atkP - MYTH_CUT2) / (MYTH_CUT3 - MYTH_CUT2);
         const strike = Math.sin(s * Math.PI);
-        const punch = Math.exp(-Math.pow((s - 0.42) / 0.22, 2)); /* 타격 프레임에 살짝 더 앞으로 */
-        lungeX = Math.cos(d) * (15 * strike + 8 * punch);
-        lungeY = Math.sin(d) * (8 * strike + 4 * punch);
-        actTilt = (0.075 * strike + 0.05 * punch) * sgn;
-        actSx = 1 + 0.035 * punch; actSy = 1 - 0.02 * punch;
+        const punch = Math.exp(-Math.pow((s - 0.5) / 0.20, 2)); /* 타격 프레임에 살짝 더 앞으로 */
+        lungeX = Math.cos(d) * (6 + 10 * strike + 7 * punch);
+        lungeY = Math.sin(d) * (4 + 5 * strike + 3.5 * punch);
+        actTilt = sgn * (0.055 + 0.03 * strike + 0.04 * punch);
+        actSx = 1 + 0.03 * punch - 0.02 * strike; actSy = 1 - 0.02 * punch + 0.015 * strike;
+      } else if (mythCut === 3) {
+        /* 컷4(팔로우스루) — 회전 관성으로 앞으로 쏠림이 천천히 풀리고 살짝 반동(기울기 −) */
+        const s = (atkP - MYTH_CUT3) / (MYTH_CUT4 - MYTH_CUT3);
+        lungeX = Math.cos(d) * (6 - 4 * s); lungeY = Math.sin(d) * (4 - 2.5 * s);
+        actTilt = sgn * (0.055 * (1 - s) - 0.02 * Math.sin(s * Math.PI));
+        actSx = 1 - 0.018 * s; actSy = 1 + 0.018 * s;
       } else {
-        const r = (atkP - MYTH_CUT2) / (1 - MYTH_CUT2);
+        /* 컷5(마무리) — 잔심으로 제자리 회복 */
+        const r = (atkP - MYTH_CUT4) / (1 - MYTH_CUT4);
         const settle = Math.pow(1 - r, 1.6);
-        lungeX = Math.cos(d) * 15 * settle; lungeY = Math.sin(d) * 8 * settle;
-        actTilt = -0.045 * sgn * Math.sin(r * Math.PI) * (1 - r);
+        lungeX = Math.cos(d) * 2 * settle; lungeY = Math.sin(d) * 1.5 * settle;
+        actTilt = -0.03 * sgn * Math.sin(r * Math.PI) * (1 - r);
         actSx = 1 - 0.018 * settle; actSy = 1 + 0.018 * settle;
       }
     }
@@ -3680,14 +3704,15 @@ function drawPlayer(ctx, P, time) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * .18; ctx.beginPath(); ctx.moveTo(Math.cos(a)*size*.12, Math.sin(a)*size*.12); ctx.lineTo(Math.cos(a+.22)*size*.30, Math.sin(a+.22)*size*.30); ctx.lineTo(Math.cos(a)*size*.46, Math.sin(a)*size*.46); ctx.stroke(); }
       ctx.restore();
     } else {
-      /* v16: 초월 기본 공격 — 캐릭터 위쪽 노란 타원 후광은 숨기고, 발밑에 붉은·황금 8각 별 마법진이 점화·확산 */
-      const ig = Math.min(1, atkP / 0.22);
-      const pop = atkP >= MYTH_CUT1 ? Math.exp(-Math.pow((atkP - 0.42) / 0.11, 2)) : 0;
-      const env = atkP < MYTH_CUT1 ? ig * 0.92 : atkP < MYTH_CUT2 ? 1 : Math.max(0.28, 1 - ((atkP - MYTH_CUT2) / (1 - MYTH_CUT2)) * 0.72);
+      /* v18: 초월 기본 공격 — 캐릭터 위쪽 노란 타원 후광은 숨기고, 발밑에 붉은·황금 8각 별 마법진이 점화·확산 */
+      const ig = Math.min(1, atkP / MYTH_CUT1);
+      const pop = atkP >= MYTH_CUT2 ? Math.exp(-Math.pow((atkP - MYTH_HIT_P) / 0.10, 2)) : 0;
+      const env = atkP < MYTH_CUT2 ? 0.92 * ig + (atkP >= MYTH_CUT1 ? 0.08 * ((atkP - MYTH_CUT1) / (MYTH_CUT2 - MYTH_CUT1)) : 0)
+        : atkP < MYTH_CUT3 ? 1 : Math.max(0.22, 1 - ((atkP - MYTH_CUT3) / (1 - MYTH_CUT3)) * 0.78);
       const R = size * 0.50 * (0.58 + 0.42 * ig) * (1 + 0.17 * pop);
       const rot = time * 0.22 + (atkP < MYTH_CUT1 ? (atkP / MYTH_CUT1) * 0.25 : 0.25 + (atkP - MYTH_CUT1) * 1.1);
-      /* v17: 마법진 반경은 size(0.70×)를 따르고, 선 두께도 같은 비율(cs/1.72 = 0.70)로 줄인다 */
-      drawMythMagicCircle(ctx, px, P.y + 2, R, time, env, rot, cs / 1.72);
+      /* v18: 마법진 반경은 size(필드 초월 1.35배 = 140.4px)를 따르고, 선 두께도 v16 기준 크기(214.7px) 대비 비율로 맞춘다 */
+      drawMythMagicCircle(ctx, px, P.y + 2, R, time, env, rot, cs / (1.72 * 1.20));
     }
   }
   /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 (초월 기본 공격 중엔 8각 별 마법진이 대신한다) */
@@ -3731,7 +3756,7 @@ function drawPlayer(ctx, P, time) {
   ctx.scale(flip * sx * actSx, sy * actSy);
   if (P.invuln > 0 && P.hurtT > 0 && Math.floor(time * 26) % 2 === 0) ctx.globalAlpha = 0.55;
   if (useMythFrame) {
-    /* v16: 초월 기본 공격 3컷 키프레임 — 공통 캔버스 메타로 발밑 기준선·표시 높이를 기존 신수와 맞춘다 */
+    /* v18: 초월 기본 공격 5컷 키프레임 — 공통 캔버스 메타로 발밑 기준선·표시 높이를 기존 신수와 맞춘다 */
     const M = atkFrameMeta, k = size / M.figH;
     ctx.drawImage(mythFrameImg, -M.axisX * k, 4 - M.baseY * k, M.w * k, M.h * k);
   } else if (img && img.complete && img.naturalWidth) {
@@ -3810,7 +3835,7 @@ function drawPlayer(ctx, P, time) {
   }
 
   if (mythAtk) {
-    /* v16: 초월 기본 공격은 3컷 키프레임 + mythSlash 궤적 FX가 담당 — 기존 검 스윙 이펙트는 그리지 않는다 */
+    /* v18: 초월 기본 공격은 5컷 키프레임 + mythSlash 궤적 FX가 담당 — 기존 검 스윙 이펙트는 그리지 않는다 */
   } else if (P.attack && !P.attack.spin) {
     const A = P.attack;
     const ac = A.color || '#96dcff';
@@ -3819,8 +3844,8 @@ function drawPlayer(ctx, P, time) {
     const arcHalf = isHigh ? 1.48 : 1.15;
     const ang = A.dir - arcHalf + arcHalf * 2 * ease;
     const hx = px + Math.cos(ang) * 20 * cs, hy = py - 30 * cs + Math.sin(ang) * 12 * cs;
-    /* v17: 전설 신수 기본 공격 궤적 — 캐릭터 크기(size = 104×cs×1.12 = 180.5px)에 비례하도록 축소.
-       v15 대형 궤적(검 132×cs=205px · 호 반경 182~205×cs=282~318px · 두께 82×cs=127px) → 검 0.52×size=94px · 호 반경 0.67~0.755×size=121~136px · 두께 0.30×size=54px. 캐릭터 크기는 그대로. */
+    /* v18: 전설 신수 기본 공격 궤적 — 캐릭터 크기(size = 104×1.20 = 124.8px)에 비례하도록 축소.
+       검 0.52×size=64.9px · 호 반경 0.67~0.755×size=83.6~94.2px · 두께 0.30×size=37.4px. 판정(doAttackHit R=96)은 기존 그대로. */
     const swLen = isLegend ? size * 0.52 : (isHigh ? 132 : 50) * cs;
     if (isHigh) {
       for (let gi = 1; gi <= 4; gi++) {
@@ -4014,20 +4039,22 @@ function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1) {
   ctx.restore();
 }
 
-/* 대형 초승달 검 궤적 — 스윕(휘두르기) 후 잔상 여운으로 얇고 붉게 페이드아웃 */
+/* 대형 초승달 검 궤적 — 스윕(컷2 가속 → 컷3 정점) 후 컷4에서 확산하며 잔상 여운으로 얇고 붉게 페이드아웃 */
 function drawMythSlash(ctx, f) {
-  const sz = f.r || 214;
-  /* v17: sz(반경·두께)는 fieldCharScale(0.70×)을 따르고, 절대 픽셀 선 두께·플레어·오프셋도 같은 비율 U로 축소 */
+  const sz = f.r || 140.4;
+  /* v18: sz(반경·두께)는 필드 초월 체급(1.35배)을 따르고, 절대 픽셀 선 두께·플레어·오프셋도 v16 기준 크기(104×1.72×1.20) 대비 비율 U로 축소 */
   const U = sz / (104 * 1.72 * 1.20);
-  const SWEEP = 0.176;                 /* 휘두르기(컷2) 지속 ≈ 0.40 × 0.44s */
+  const SWEEP = f.sweep || 0.21;       /* 스윕 지속: 컷2 시작 → 컷3 끝 ≈ 0.42 × 0.50s (기본값) */
   const t = f.t;
   const s = clamp(t / SWEEP, 0, 1);    /* 스윕 진행 0→1 */
   const fade = t <= SWEEP ? 1 : clamp(1 - (t - SWEEP) / Math.max(0.01, f.dur - SWEEP), 0, 1);
   if (fade <= 0.001) return;
+  /* v18: 컷4(팔로우스루)에서 궤적이 바깥으로 확산(+10% 반경)하며 두께가 빠진다 → 컷5에서 붉게 페이드아웃 */
+  const spread = t <= SWEEP ? 0 : clamp((t - SWEEP) / Math.max(0.01, f.spread || 0.10), 0, 1);
   const flipK = f.flip ? -1 : 1;
   const rot = flipK > 0 ? f.dir : Math.PI - f.dir;
-  const R0 = sz * 0.62;                /* 내경 고온선 */
-  const Tm = sz * 0.245;               /* 초승달 최대 두께 */
+  const R0 = sz * 0.62 * (1 + 0.10 * spread);   /* 내경 고온선 */
+  const Tm = sz * 0.245 * (1 - 0.55 * spread);  /* 초승달 최대 두께 (컷4 확산 중 얇아진다) */
   const A0 = MYTH_SLASH_A0, A1 = MYTH_SLASH_A1;
   const aHead = A0 + (A1 - A0) * (1 - Math.pow(1 - s, 2.5));
   const hot = Math.pow(fade, 2.2);      /* 페이드 구간엔 백색·금빛 고온선이 먼저 사라져 붉은 잔상만 남는다 */

@@ -3,19 +3,19 @@
    시안: downloads/myroom_opt1_isometric.png → assets/ui/myroom_hall.webp (방 영역 크롭)
    슬롯 배치: 진열장 2 · 중앙 단상 1 · 갑옷/트로피 2 · 벽면 1 · 바닥 1
    ========================================================= */
-import { h, icon, nf, pick } from '../core/util.js?v=20261222_25';
-import { sfx } from '../core/audio.js?v=20261222_25';
-import { state, persist, addGold } from '../core/state.js?v=20261222_25';
-import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261222_25';
-import { GEAR2_BY_ID, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear2.js?v=20261222_25';
-import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261222_25';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_25';
-import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261222_25';
-import { applyScene } from './board.js?v=20261222_25';
-import { openSettings } from './lobby.js?v=20261222_25';
-import { g2, g2lv } from '../core/progress.js?v=20261222_25';
-import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261222_25';
-import { RARITY2 } from '../data/gear2.js?v=20261222_25';
+import { h, icon, nf, pick } from '../core/util.js?v=20261222_26';
+import { sfx } from '../core/audio.js?v=20261222_26';
+import { state, persist, addGold } from '../core/state.js?v=20261222_26';
+import { CHARS, charImg, CHAR_BY_ID } from '../data/chars.js?v=20261222_26';
+import { GEAR2_BY_ID, gear2Art, gear2RarityClass, gear2RarityLabel } from '../data/gear2.js?v=20261222_26';
+import { CLASSES, SKILLS2 } from '../data/skills2.js?v=20261222_26';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_26';
+import { toast, openModal, confirmModal, rewardCard } from '../core/ui.js?v=20261222_26';
+import { applyScene } from './board.js?v=20261222_26';
+import { openSettings } from './lobby.js?v=20261222_26';
+import { g2, g2lv } from '../core/progress.js?v=20261222_26';
+import { api, hashSeed, mulberry, weekKey } from '../net/api.js?v=20261222_26';
+import { RARITY2 } from '../data/gear2.js?v=20261222_26';
 
 /* ---------- 서버 유일 장식 10종 ---------- */
 export const UNIQUE_DECOR = [

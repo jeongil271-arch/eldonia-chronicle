@@ -1,6 +1,6 @@
 # HANDOFF.md — 《엘도니아 크로니클》 AI 협업 인수인계 문서
 
-> 최종 갱신: 2026-12-22 (v17) · 공용 문서 (피클 ↔ 뮤즈)
+> 최종 갱신: 2026-12-22 (v18) · 공용 문서 (피클 ↔ 뮤즈)
 > 이 파일은 두 AI 비서가 같은 저장소에서 안전하게 함께 작업하기 위한 **규칙 + 현재 상태** 기록이다.
 > 작업 전에 항상 최신 `main`을 받은 뒤, 이 문서를 먼저 읽는다.
 
@@ -11,7 +11,7 @@
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
 - **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug`
-- **현재 버전**: **v17** · 커밋 `b2d260d`(+ 문서 커밋) · 캐시 버스터 **`?v=20261222_25`**
+- **현재 버전**: **v18** · 커밋 `__V18_SHA__`(+ 문서 커밋) · 캐시 버스터 **`?v=20261222_26`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
@@ -99,8 +99,13 @@ eldonia-chronicle/
 
 ---
 
-## 5. 현재 최신 상태 — v17 (2026-12-22)
+## 5. 현재 최신 상태 — v18 (2026-12-22)
 
+- **v18: 원정 필드 체급 통일(일반 1.00 · 전설 1.20 · 초월 1.35) + 초월 신수(성운 창세룡) 기본 공격 3컷 → 5컷 확장** — 수정 파일: `src/js/scenes/fieldRpg.js` · `src/js/data/chars.js` · `assets/chars/nebuladragon-atk{1..5}.webp` · `tools/make_v18_nebula_atk.py` · `HANDOFF.md` · `README.md` (그 외 21개 파일은 `?v=20261222_26` 치환만).
+  1. **원정 필드 체급 통일** — `fieldRpg.js`의 v17 `FIELD_TRANSCENDENT_SCALE = 0.70` · `charScale(id)` 곱셈을 제거하고 필드 전용 `FIELD_TIER_SCALE = { normal: 1.00, legend: 1.20, transcendent: 1.35 }` · `fieldCharScale(id)`로 교체. `drawPlayer` `size = 104 × cs` → 일반 **104px** · 전설 **124.8px** · 초월 **140.4px** (v17: 전설 180.5px · 초월 150.3px). 그림자(`29×cs` 등)·후광·오라·마법진(R = `0.50×size` = 70.2px · 선 두께 `u = cs/(1.72×1.20)` = 0.654)·전설 기본 공격 궤적(검 `0.52×size` = 64.9px · 호 `0.67~0.755×size` = 83.6~94.2px · 두께 `0.30×size` = 37.4px)·초월 초승달 궤적(`sz = 104×cs` = 140.4px · 내경 `0.62×sz` = 87.0px · 두께 `0.245×sz` = 34.4px · `U = sz/(104×1.72×1.20)` = 0.654)·잔상·스킬 시전 높이가 모두 새 체급에 비례. **`chars.js` `CHAR_DISPLAY_SCALE`(1.55/1.72)은 무변경** → 로비·장비실·도감 등 다른 화면 크기 불변. 판정(`doAttackHit` R=96)은 기존 그대로.
+  2. **초월 기본 공격 3컷 → 5컷** — 기존 확정 3컷 재활용(준비 → `atk1`, 정점 휘두르기 `atk2` → `atk3`, 마무리 `atk3` → `atk5`), 중간 2컷만 신규 생성(`downloads/transcendent_atk_preview/extra_cutA_midswing_key.png` ← 컷1 기준 편집 = 가속·내려치기 초입, `extra_cutB_follow_key.png` ← 정점 휘두르기 기준 편집 = 팔로우스루, 크로마 블루 #0000FC 배경 제거) → `tools/make_v18_nebula_atk.py`로 공통 캔버스 1400×920(axisX 700 · baseY 902 · figH 900) 정규화 → `nebuladragon-atk2.webp` · `atk4.webp`. `chars.js` `atkFrames.nebuladragon` 5장 배열.
+  3. **5컷 진행률 매핑**(`MYTH_CUT1~4 = 0.18 / 0.36 / 0.60 / 0.80`, `mythCutOf(p)`) — `<0.18` 컷1 준비(살짝 뒤로 젖힘 + 검날 붉은 기운 점화) / `<0.36` 컷2 가속(상체 회전 시작 + 초승달 궤적 스윕 시작 + 불티) / `<0.60` 컷3 정점 휘두르기(전진 lunge 최대 · 타격 `MYTH_HIT_P = 0.48` · 잔상 2줄) / `<0.80` 컷4 팔로우스루(움직임 완화 + 궤적 바깥 +10% 확산하며 두께 감소) / `≥0.80` 컷5 마무리(잔심 회복 + 궤적 붉게 페이드아웃). 기본 공격 **dur 0.44 → 0.50초**, `atkCd` 0.50초(가속 0.78배 동일), `MYTH_ATK_DPS_K = 0.50/0.40 = 1.25`로 피해 1.25배 보정 → 기존 0.40초 주기 DPS 동일. `mythSlash` FX는 컷2 진입(0.18)에 생성(`dur` 0.41s · `sweep` 0.21s · `spread` 0.10s).
+  - 캐시 버스터 `?v=20261222_25` → `?v=20261222_26` 일괄 갱신(22개 파일: `index.html` + `src/**`). 정일님 지시("캡처는 할 필요없어")에 따라 스크린샷 캡처·픽셀 diff는 생략하고 `node --check` + `npm run web:build` + 헤드리스 로드 확인.
 - **v17: 정일님 실플레이 피드백 3건 핀셋 수정** — `src/js/scenes/fieldRpg.js` · `src/css/fieldRpg.css`만 수정(다른 화면·다른 모듈 무변경, 변경은 `?v=20261222_25` 치환뿐).
   1. **초월 신수(성운 창세룡) 원정 필드 체급 ×0.70(30% 축소)** — `fieldRpg.js`에 필드 전용 `FIELD_TRANSCENDENT_SCALE = 0.70` · `fieldCharScale(id)`를 추가하고 `drawPlayer`의 `size`(214.7→**150.3px**)·그림자·후광·오라·마법진(`drawMythMagicCircle` R 107.3→**75.1px**, 선 두께 ×0.70)·기본 공격 궤적(`mythSlash` sz 214.7→**150.3px** · 내경 R0 133.1→**93.2px** · 최대 두께 Tm 52.6→**36.8px** · 선 두께/플레어/오프셋 ×0.70)·3컷 프레임·잔상·스킬 시전 높이가 모두 함께 축소. `chars.js` `charScale`(1.72)은 그대로 → 로비·장비실 등 다른 화면의 초월 크기 불변.
   2. **전설 신수(수정 용·천둥 백호·황금 불사조) 기본 공격 궤적만 축소, 캐릭터 크기 유지** — 캐릭터 `size = 104×cs×1.12 = 180.5px` 그대로. `drawPlayer` 전설 스윙(`isLegend`)을 `size` 비례로: 검 길이 132×cs(204.6px)→**0.52×size(93.9px)**(잔상 검 4줄 동일), 호 반경 196·188·184·182·205×cs(303.8·291.4·285.2·282.1·317.8px)→**0.72·0.69·0.675·0.67·0.755×size(130.0·124.6·121.9·121.0·136.3px)**, 두께 82·58·34·17·7×cs·1.1375→**0.30·0.20·0.12·0.06·0.026×size(54.2·36.1·21.7·10.8·4.7px)**, 궤적 파편 반경 291~344→**123~139px**·크기 26→**18px**. 판정(`doAttackHit` R=96+몬스터 반경 ≈110~116px)과 시각 내경(121~136px) 정합.
@@ -142,7 +147,8 @@ eldonia-chronicle/
 
 ## 6. 열려 있는 논의 · 다음 단계
 
-- **v17 적용 완료 — 초월 체급 30% 축소·전설 궤적 축소·원정 스킬 5칸**: 정일님 실플레이 피드백 3건을 원정 필드(`fieldRpg.js`·`fieldRpg.css`)에만 핀셋 반영. 초월 체급은 `FIELD_TRANSCENDENT_SCALE = 0.70` 한 곳에서 조절, 전설 궤적은 `legendLayers`(size 배수)·`swLen`(0.52×size)에서 조절, 스킬 버튼은 `frSk0~4`/`.fr-medal.sk0~4` 5칸 부채꼴.
+- **v18 적용 완료 — 원정 필드 체급 통일 + 초월 5컷 공격**: 필드 체급은 `fieldRpg.js` 상단 `FIELD_TIER_SCALE`(normal 1.00 · legend 1.20 · transcendent 1.35) 한 곳에서 조절, 초월 기본 공격 컷 경계·길이·타격 프레임은 같은 파일 `MYTH_CUT1~4` · `MYTH_ATK_DUR` · `MYTH_HIT_P` 상수에서 조절. 새 중간 2컷 재현 스크립트 `tools/make_v18_nebula_atk.py`.
+- **v17 적용 완료 — 초월 체급 30% 축소·전설 궤적 축소·원정 스킬 5칸**: 정일님 실플레이 피드백 3건을 원정 필드(`fieldRpg.js`·`fieldRpg.css`)에만 핀셋 반영. 초월 체급은 `FIELD_TRANSCENDENT_SCALE = 0.70` 한 곳에서 조절(v18에서 `FIELD_TIER_SCALE`로 대체), 전설 궤적은 `legendLayers`(size 배수)·`swLen`(0.52×size)에서 조절, 스킬 버튼은 `frSk0~4`/`.fr-medal.sk0~4` 5칸 부채꼴.
 - **v16 적용 완료 — 초월 신수(성운 창세룡) 기본 공격 3컷 모션·궤적·마법진·타격감**: 확정 시안(`downloads/transcendent_atk_preview/02_ingame_swing_390x844.png`)과 같은 느낌으로 원정 필드 초월 기본 공격에만 적용. 3컷 키프레임은 `assets/chars/nebuladragon-atk{1,2,3}.webp`(공통 1400×920 캔버스), 연출 상수는 `fieldRpg.js` 상단 `MYTH_*`(진행률 컷 경계 0.24/0.64 · 타격 0.42 · 공격 길이 0.44s). 검증 캡처 `downloads/eldonia_v16_transcendent_atk/`.
 - **v15에서 결정·적용 완료 — 원정 카드 버튼 통합/단순화**: 정일님 질문(2026-12-22) "탐험 시작과 출발 버튼 두 가지잖아? 굳이 15초 2분 10분 따로 둘 필요 있니?" → 정일님 결정 "방치형은 아예 빼면 좋겠어. 1번으로 하자"에 따라 방치형 `출발`(15초/2분/10분)을 제거하고 `필드 탐험 시작` 하나로 통일. 남은 참고: `world2.js`·`data/world.js`의 `DURATIONS`·`state.expedition` 데이터는 다른 코드 호환을 위해 남겨 두었음(재활성화 요청 시 UI만 복구 가능).
 - **보드 진행도 버그**: `muse/board-progress` 브랜치에서 수정 완료, 머지 대기(2026-12-22 뮤즈).
@@ -158,6 +164,7 @@ eldonia-chronicle/
 
 | 날짜 | 담당 | 브랜치 | 상태 | 수정 파일 | 내용 |
 |---|---|---|---|---|---|
+| 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/nebuladragon-atk{1..5}.webp`, `tools/make_v18_nebula_atk.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v18: 원정 필드 체급 통일(일반 1.00 · 전설 1.20 · 초월 1.35 = 104 / 124.8 / 140.4px, `FIELD_TIER_SCALE`) · 초월 신수 기본 공격 3컷→5컷(컷 경계 0.18/0.36/0.60/0.80 · dur 0.50s · `MYTH_ATK_DPS_K` 1.25 · 신규 중간 2컷 생성·정규화) · `?v=20261222_26` (`__V18_SHA__` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/css/fieldRpg.css`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v17: 초월 신수 원정 필드 체급 ×0.70(30% 축소)+마법진·초승달 궤적 비례 축소 · 전설 신수 기본 공격 궤적 size 비례 축소(캐릭터 크기 유지) · 원정 스킬 버튼 3→5칸(표시·쿨타임·키 4/5·부채꼴 배치) · `?v=20261222_25` (`b2d260d` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/nebuladragon-atk{1,2,3}.webp`, `tools/make_v16_nebula_atk.py`, `tools/eldonia_v16_check.py`, `tools/compose_v16_seq.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v16: 초월 신수(성운 창세룡) 기본 공격 3컷 키프레임 + 대형 초승달 검 궤적 + 붉은·황금 8각 별 마법진 + 타격감(흰색 별 히트 플래시·CRITICAL·히트스톱 60ms·흔들림 4.5px) · `?v=20261222_24` (`8dea32a` + 이 문서 커밋) |
 | 2026-12-22 | 뮤즈 | muse/field-difficulty | 완료(머지 대기) | `src/js/scenes/fieldRpg.js`, `HANDOFF.md`, 캐시버스터(`src/**`, `index.html`) | 원정 필드 지역 고정 난이도: 일반 몬스터 체력 850×1.42^지역순번, 엘리트 2.4배·보스 6배, 몬스터 피해 지역 고정값+방어력 반영 · `?v=20261222_4` |
