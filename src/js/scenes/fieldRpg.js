@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_10';
-import { sfx } from '../core/audio.js?v=20261222_10';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_10';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_10';
-import { ITEMS } from '../data/items.js?v=20261222_10';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_10';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_10';
-import { charFace, monArt } from '../art.js?v=20261222_10';
-import { openModal, toast } from '../core/ui.js?v=20261222_10';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_11';
+import { sfx } from '../core/audio.js?v=20261222_11';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_11';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_11';
+import { ITEMS } from '../data/items.js?v=20261222_11';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_11';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_11';
+import { charFace, monArt } from '../art.js?v=20261222_11';
+import { openModal, toast } from '../core/ui.js?v=20261222_11';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -2367,6 +2367,7 @@ function killMonster(m) {
   if (S.kills < TARGET || S.cleared) {
     S.respawnQ.push({ t: m.isBoss ? 99 : 1.6 + Math.random() * 1.2, key: m.key });
   }
+  if (m.entryBoss) S.entryBossKills = (S.entryBossKills || 0) + 1;
   if (!m.isBoss && S.kills >= BOSS_AT && !S.bossSpawned) spawnBoss();
   if (S.kills >= TARGET && !S.cleared) onClear();
 }
@@ -2407,11 +2408,25 @@ function spawnMonster(key, x, y, isBoss, tier) {
 
 function spawnBoss() {
   S.bossSpawned = true;
-  const key = FIELD_BOSS[S.region.id] || 'm-treeking';
+  const maxCleared = Math.max(0, ...(state.cleared || []));
+  const fourKings = S.region.id === 'ember' && maxCleared >= 26 && !hasKey('seal');
+  const demonKing = S.region.id === 'darkthrone' && maxCleared >= 50 && !hasKey('heavenkey');
   let best = findSpawnSpot(280, 420) || { x: S.player.x + 200, y: S.player.y - 200 };
-  spawnMonster(key, best.x, best.y, true, zoneTierAt(best.x, best.y));
+  let label;
+  if (fourKings) {
+    ['m-golem','m-wisp','m-obknight','m-firedragon'].forEach((key, i) => {
+      const m = spawnMonster(key, best.x + (i % 2) * 130 - 65, best.y + Math.floor(i / 2) * 120 - 60, true, zoneTierAt(best.x, best.y));
+      m.hp = m.maxHp = Math.round(m.maxHp * 0.42); m.dmgMul *= 0.55; m.entryBoss = true;
+    });
+    label = '사천왕 등장!';
+  } else {
+    const key = demonKing ? 'm-demonking' : (FIELD_BOSS[S.region.id] || 'm-treeking');
+    const m = spawnMonster(key, best.x, best.y, true, zoneTierAt(best.x, best.y));
+    if (demonKing) { m.hp = m.maxHp = Math.round(m.maxHp * 1.9); m.dmgMul *= 1.55; m.entryBoss = true; }
+    label = `${monName(key)} 등장!`;
+  }
   const b = S.dom.bossTxt;
-  b.textContent = `${monName(key)} 등장!`;
+  b.textContent = label;
   S.dom.boss.classList.add('on');
   S.bossAlertT = 2.6;
   S.cam.shake = 8;
@@ -2477,7 +2492,8 @@ function onClear() {
   const it = ITEMS.find((x) => x.id === region.rewards.item) || { name: region.rewards.item, ico: 'i-chest' };
   addGold(gold); addShards(shards); grantItem(region.rewards.item, 1);
   let keyName = null;
-  if (region.key && !hasKey(region.key)) { grantKey(region.key); keyName = KEYS[region.key].name; }
+  const needKills = region.id === 'ember' ? 4 : 1;
+  if (region.key && !hasKey(region.key) && (S.entryBossKills || 0) >= needKills) { grantKey(region.key); keyName = KEYS[region.key].name; }
   sfx.win();
   spawnParticles(P.x, P.y - 30, 26, '#ffe17a', 'spark');
   addFx({ kind: 'nova', x: P.x, y: P.y, t: 0, dur: 0.8, r: 130, color: '#ffe58a' });

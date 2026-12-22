@@ -5,17 +5,17 @@
    - 내부 데이터(state.expedition · KEYS · hasKey · grantKey)는 다른 코드가 참조하므로 그대로 유지
    (1~3부 스테이지 출발은 로비의 `모험 출발` 흐름이 담당)
    ========================================================= */
-import { h, icon, nf } from '../core/util.js?v=20261222_10';
-import { sfx } from '../core/audio.js?v=20261222_10';
-import { state } from '../core/state.js?v=20261222_10';
-import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_10';
-import { REGIONS } from '../data/world.js?v=20261222_10';
-import { ITEMS } from '../data/items.js?v=20261222_10';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_10';
-import { sceneMarkup } from '../art.js?v=20261222_10';
-import { applyScene } from './board.js?v=20261222_10';
-import { openSettings } from './lobby.js?v=20261222_10';
-import { startFieldRpg } from './fieldRpg.js?v=20261222_10';
+import { h, icon, nf } from '../core/util.js?v=20261222_11';
+import { sfx } from '../core/audio.js?v=20261222_11';
+import { state } from '../core/state.js?v=20261222_11';
+import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_11';
+import { REGIONS } from '../data/world.js?v=20261222_11';
+import { ITEMS } from '../data/items.js?v=20261222_11';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_11';
+import { sceneMarkup } from '../art.js?v=20261222_11';
+import { applyScene } from './board.js?v=20261222_11';
+import { openSettings } from './lobby.js?v=20261222_11';
+import { startFieldRpg } from './fieldRpg.js?v=20261222_11';
 
 const PART_TABS = [
   { p: 1, label: '1부 대륙', emoji: '🌿' },
@@ -42,7 +42,7 @@ export function renderWorld2(root, hud, backdrop) {
   const head = h('div', { class: 'page-head' });
   const partNow = partOf(Math.min(TOTAL_STAGES, state.stageMax));
   const maxCleared = Math.max(0, ...(state.cleared || []));
-  const visibleParts = maxCleared >= 50 ? 3 : maxCleared >= 26 ? 2 : 1;
+  const visibleParts = state.keys && state.keys.heavenkey ? 3 : state.keys && state.keys.seal ? 2 : 1;
   const visibleStages = visibleParts === 3 ? TOTAL_STAGES : visibleParts === 2 ? 50 : 26;
   const visibleRegions = visibleParts === 3 ? 13 : visibleParts === 2 ? 9 : 5;
   head.innerHTML = `${icon('i-compass')}<div><h2>원정</h2><p>${visibleStages}스테이지 · ${visibleRegions}지역 · ${PART_INFO[Math.min(partNow, visibleParts)].name}</p></div>
@@ -65,7 +65,7 @@ function regionView() {
   wrap.append(h('div', { class: 'eq2-empty', html: '아래 지역을 골라 직접 필드를 탐험해 보세요' }));
 
   const maxCleared = Math.max(0, ...(state.cleared || []));
-  const visibleParts = maxCleared >= 50 ? 3 : maxCleared >= 26 ? 2 : 1;
+  const visibleParts = state.keys && state.keys.heavenkey ? 3 : state.keys && state.keys.seal ? 2 : 1;
   [1, 2, 3].filter((p) => p <= visibleParts).forEach((p) => {
     const info = PART_INFO[p];
     const list = REGIONS.filter((r) => r.part === p);

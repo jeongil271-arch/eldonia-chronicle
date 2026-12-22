@@ -18,7 +18,7 @@ export const ZONES = [
     note: '기본 보드 · 주사위 감각을 익혀요', color: '#7fc86a', key: null },
   { id: 'earth', part: 1, emoji: '⛰️', name: '어둠의 던전', from: 11, to: 14, theme: 'canyon',
     gimmick: 'armor', boss: { name: '대지천왕', v: 'm-golem' }, bossStage: 14,
-    note: '적 방어력 상승 — 관통·고정 피해가 유리', color: '#d8a15a', key: 'compass' },
+    note: '적 방어력 상승 — 관통·고정 피해가 유리', color: '#d8a15a', key: null },
   { id: 'wind', part: 1, emoji: '🌪️', name: '별빛 탑', from: 15, to: 18, theme: 'sky',
     gimmick: 'tailwind', boss: { name: '바람천왕', v: 'm-wisp' }, bossStage: 18,
     note: '순풍 칸(주사위 2배) · 적 회피율 존재', color: '#7fd3c8', key: null },
@@ -204,10 +204,10 @@ export const DURATIONS = [
 export const REGIONS = [
   /* 대륙 5 */
   { id: 'moss', part: 1, name: '햇살 숲길', emoji: '🌿', theme: 'forest', unlock: 1, focus: '골드 · 생명의 물약', rewards: { gold: 90, shards: 8, item: 'potion' }, key: null },
-  { id: 'canyon', part: 1, name: '붉은 협곡', emoji: '⛰️', theme: 'canyon', unlock: 11, focus: '강화 골드 · 정령의 나침반', rewards: { gold: 150, shards: 12, item: 'fury' }, key: 'compass' },
+  { id: 'canyon', part: 1, name: '붉은 협곡', emoji: '⛰️', theme: 'canyon', unlock: 11, focus: '강화 골드 · 정령의 나침반', rewards: { gold: 150, shards: 12, item: 'fury' }, key: null },
   { id: 'skyline', part: 1, name: '구름 능선', emoji: '🌪️', theme: 'sky', unlock: 15, focus: '별 조각 · 주사위 지정권', rewards: { gold: 130, shards: 22, item: 'dice_pick' }, key: null },
   { id: 'frost', part: 1, name: '서리 호수', emoji: '❄️', theme: 'ice', unlock: 19, focus: '별 조각 · 정화의 물약', rewards: { gold: 160, shards: 26, item: 'purify' }, key: null },
-  { id: 'ember', part: 1, name: '불꽃 제단', emoji: '🔥', theme: 'fire', unlock: 23, focus: '골드 · 부활의 깃털', rewards: { gold: 220, shards: 30, item: 'feather' }, key: null },
+  { id: 'ember', part: 1, name: '불꽃 제단', emoji: '🔥', theme: 'fire', unlock: 23, focus: '골드 · 부활의 깃털', rewards: { gold: 220, shards: 30, item: 'feather' }, key: 'seal' },
   /* 마계 4 */
   { id: 'rift', part: 2, name: '마계 균열', emoji: '😈', theme: 'fire', unlock: 27, focus: '마계 골드 · 봉인석 파편', rewards: { gold: 420, shards: 60, item: 'fury' }, key: null },
   { id: 'bloodgarden', part: 2, name: '핏빛 정원', emoji: '🦇', theme: 'canyon', unlock: 33, focus: '별 조각 · 흡혈 결정', rewards: { gold: 480, shards: 78, item: 'purify' }, key: null },
@@ -217,7 +217,7 @@ export const REGIONS = [
   { id: 'halloflight', part: 3, name: '빛의 전당', emoji: '⚖️', theme: 'sky', unlock: 51, focus: '신계 골드 · 성광 조각', rewards: { gold: 900, shards: 160, item: 'purify' }, key: null },
   { id: 'timerift', part: 3, name: '시간의 틈', emoji: '⏳', theme: 'ice', unlock: 57, focus: '별 조각 · 시간의 모래', rewards: { gold: 1000, shards: 190, item: 'dice_pick' }, key: null },
   { id: 'genesisgarden', part: 3, name: '창세의 정원', emoji: '🪽', theme: 'forest', unlock: 63, focus: '강화석 · 창세의 깃털', rewards: { gold: 1150, shards: 220, item: 'feather' }, key: null },
-  { id: 'throneofgod', part: 3, name: '신의 옥좌', emoji: '✨', theme: 'sky', unlock: 69, focus: '최대 보상 · 신의 파편', rewards: { gold: 1500, shards: 300, item: 'feather' }, key: 'heavenkey' },
+  { id: 'throneofgod', part: 3, name: '신의 옥좌', emoji: '✨', theme: 'sky', unlock: 69, focus: '최대 보상 · 신의 파편', rewards: { gold: 1500, shards: 300, item: 'feather' }, key: null },
 ];
 
 /* ---------- 아레나 등급 15단계 ---------- */
