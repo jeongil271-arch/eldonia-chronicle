@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_15';
-import { sfx } from '../core/audio.js?v=20261222_15';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_15';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_15';
-import { ITEMS } from '../data/items.js?v=20261222_15';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_15';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_15';
-import { charFace, monArt } from '../art.js?v=20261222_15';
-import { openModal, toast } from '../core/ui.js?v=20261222_15';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_16';
+import { sfx } from '../core/audio.js?v=20261222_16';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_16';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_16';
+import { ITEMS } from '../data/items.js?v=20261222_16';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_16';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_16';
+import { charFace, monArt } from '../art.js?v=20261222_16';
+import { openModal, toast } from '../core/ui.js?v=20261222_16';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -546,7 +546,7 @@ export function startFieldRpg(region) {
     <button class="fr-portal-hint" id="frPortalHint" aria-label="이정표 빠른 이동"><b>✦ 이정표</b><span>탭하여 지도에서 이동</span></button>
     <div class="fr-mapmodal" id="frMapModal" hidden>
       <div class="fr-mapbox" role="dialog" aria-label="월드 지도">
-        <div class="fr-maphead"><b>🗺️ 월드 지도</b><span>${region.name} · 8개 구역 · 17,600 × 17,600</span><button class="fr-mapx" id="frMapX" aria-label="지도 닫기">✕</button></div>
+        <div class="fr-maphead"><b>🗺️ 월드 지도</b><span></span><button class="fr-mapx" id="frMapX" aria-label="지도 닫기">✕</button></div>
         <div class="fr-mapcanvas-wrap"><canvas id="frMapCanvas" width="720" height="720"></canvas></div>
         <div class="fr-maplegend">
           <span><i class="lg me"></i>현재 위치</span>
@@ -840,12 +840,15 @@ function zoneAt(x, y) {
   return best;
 }
 function zoneTierAt(x, y) {
-  const z = zoneAt(x, y);
-  if (z) return z.tier;
   const pz = S.zoneById && S.zoneById.plaza;
   if (!pz) return 1;
   const d = Math.hypot(x - pz.x, y - pz.y);
-  return clamp(1 + Math.floor(d / 4200), 1, 4);
+  // 시작 광장 기준 동심원 5구역: 멀어질수록 단계적으로 난이도 상승
+  if (d < 2600) return 0.5;
+  if (d < 5200) return 1.5;
+  if (d < 7800) return 2.5;
+  if (d < 10400) return 3.5;
+  return 5;
 }
 
 function buildWorld() {
