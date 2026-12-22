@@ -10,14 +10,14 @@
    - 마이룸 서버 유일 장식 10종 보유(테스트 전시 가능)
    - 설정의 [일반 세이브로 초기화]로 언제든 일반 초기 상태로 복귀
    ========================================================= */
-import { state, persist, normalizeFieldSlots } from './state.js?v=20261222_26';
-import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261222_26';
-import { GEAR2 } from '../data/gear2.js?v=20261222_26';
-import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261222_26';
-import { ITEM_IDS } from '../data/items.js?v=20261222_26';
-import { SKINS } from '../data/skins.js?v=20261222_26';
-import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261222_26';
-import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261222_26';
+import { state, persist, normalizeFieldSlots } from './state.js?v=20261222_27';
+import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261222_27';
+import { GEAR2 } from '../data/gear2.js?v=20261222_27';
+import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261222_27';
+import { ITEM_IDS } from '../data/items.js?v=20261222_27';
+import { SKINS } from '../data/skins.js?v=20261222_27';
+import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261222_27';
+import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261222_27';
 
 export const UNLOCK_GOLD = 9999999;
 export const UNLOCK_SHARDS = 99999;

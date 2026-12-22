@@ -35,7 +35,9 @@ export const charImg = (id) => id === 'nebuladragon'
 /* v18: 초월 신수 기본 공격 5컷 키프레임 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5)
    1·3·5는 v16 확정 3컷 그대로, 2·4는 그 중간 자세를 새로 그려 같은 캔버스로 정규화했다.
    공통 캔버스 1400×920 · 몸통 중심축 x=700(axisX) · 발밑 기준선 y=902(baseY) · 표시 높이 900(figH)
-   → 프레임이 바뀌어도 발밑·표시 높이가 같아 캐릭터가 위아래로 튀지 않는다. */
+   → 프레임이 바뀌어도 발밑·표시 높이가 같아 캐릭터가 위아래로 튀지 않는다.
+   v19: 전설 신수 3종(천둥 백호 · 황금 불사조 · 수정 용)도 같은 공통 캔버스·표시 높이로 5컷 키프레임을 등록
+   (tools/make_v19_legend_atk.py · 준비 → 가속 → 정점 타격 → 팔로우스루 → 마무리). */
 export const atkFrames = {
   nebuladragon: [
     'assets/chars/nebuladragon-atk1.webp',
@@ -43,6 +45,27 @@ export const atkFrames = {
     'assets/chars/nebuladragon-atk3.webp',
     'assets/chars/nebuladragon-atk4.webp',
     'assets/chars/nebuladragon-atk5.webp',
+  ],
+  thundertiger: [
+    'assets/chars/thundertiger-atk1.webp',
+    'assets/chars/thundertiger-atk2.webp',
+    'assets/chars/thundertiger-atk3.webp',
+    'assets/chars/thundertiger-atk4.webp',
+    'assets/chars/thundertiger-atk5.webp',
+  ],
+  goldenphoenix: [
+    'assets/chars/goldenphoenix-atk1.webp',
+    'assets/chars/goldenphoenix-atk2.webp',
+    'assets/chars/goldenphoenix-atk3.webp',
+    'assets/chars/goldenphoenix-atk4.webp',
+    'assets/chars/goldenphoenix-atk5.webp',
+  ],
+  crystaldragon: [
+    'assets/chars/crystaldragon-atk1.webp',
+    'assets/chars/crystaldragon-atk2.webp',
+    'assets/chars/crystaldragon-atk3.webp',
+    'assets/chars/crystaldragon-atk4.webp',
+    'assets/chars/crystaldragon-atk5.webp',
   ],
 };
 export const atkFrameMeta = { w: 1400, h: 920, axisX: 700, baseY: 902, figH: 900 };
