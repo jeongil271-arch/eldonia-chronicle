@@ -1,20 +1,20 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261222_14';
-import { sfx } from '../core/audio.js?v=20261222_14';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261222_15';
+import { sfx } from '../core/audio.js?v=20261222_15';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261222_14';
-import { CHARS, CHAR_BY_ID, charImg, charScale, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul, NEBULA_FORMS, setNebulaForm } from '../data/chars.js?v=20261222_14';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261222_14';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_14';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261222_14';
-import { RANKS } from '../data/expedition.js?v=20261222_14';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261222_14';
-import { playerStats } from '../core/state.js?v=20261222_14';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261222_14';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261222_14';
-import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261222_14';
+} from '../core/state.js?v=20261222_15';
+import { CHARS, CHAR_BY_ID, charImg, charScale, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul, NEBULA_FORMS, setNebulaForm } from '../data/chars.js?v=20261222_15';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261222_15';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_15';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261222_15';
+import { RANKS } from '../data/expedition.js?v=20261222_15';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261222_15';
+import { playerStats } from '../core/state.js?v=20261222_15';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261222_15';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261222_15';
+import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261222_15';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -354,11 +354,6 @@ export function openFuse() {
   });
   const target = h('div', { class: 'fuse-card' });
   target.innerHTML = `<img class="${already ? '' : 'silhouette'}" src="${charImg(FUSE_TARGET)}" alt=""><div class="nm">${already ? '성운 창세룡' : '???'}</div>`;
-  if (already) {
-    target.style.cursor = 'pointer';
-    target.title = '외형 바꾸기';
-    target.addEventListener('click', async () => { await chooseNebulaForm(); window.__navigate && window.__navigate('lobby'); });
-  }
   const resultRow = h('div', { class: 'fuse-result' }, [h('span', { class: 'fuse-plus', text: '↓' }), target]);
 
   body.append(
@@ -409,22 +404,6 @@ export function openFuse() {
         },
       },
     ],
-  });
-}
-
-export function chooseNebulaForm() {
-  return new Promise((resolve) => {
-    const body = h('div');
-    body.append(h('div', { class: 'confirm-body', html: '초월 신수의 외형을 골라주세요.<br>능력치는 똑같고, 나중에 초월 합성 화면에서 바꿀 수 있어요.' }));
-    const row = h('div', { class: 'fuse-slot' });
-    NEBULA_FORMS.forEach((f) => {
-      const card = h('button', { class: 'fuse-card' });
-      card.innerHTML = `<img src="${f.img}" alt=""><div class="nm">${f.name}</div>`;
-      card.addEventListener('click', () => { setNebulaForm(f.id); resolve(f.id); });
-      row.append(card);
-    });
-    body.append(row);
-    openModal({ title: '🌌 초월 외형 선택', sub: '성운 창세룡', body, actions: [] });
   });
 }
 

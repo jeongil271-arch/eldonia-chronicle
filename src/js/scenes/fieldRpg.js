@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_14';
-import { sfx } from '../core/audio.js?v=20261222_14';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_14';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_14';
-import { ITEMS } from '../data/items.js?v=20261222_14';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_14';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_14';
-import { charFace, monArt } from '../art.js?v=20261222_14';
-import { openModal, toast } from '../core/ui.js?v=20261222_14';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_15';
+import { sfx } from '../core/audio.js?v=20261222_15';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_15';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_15';
+import { ITEMS } from '../data/items.js?v=20261222_15';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_15';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_15';
+import { charFace, monArt } from '../art.js?v=20261222_15';
+import { openModal, toast } from '../core/ui.js?v=20261222_15';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -44,6 +44,10 @@ const ZONE_DEFS = [
   { id: 'grove',   name: '달빛 숲',           icon: '🌙', fx: 0.28, fy: 0.88, r: 13, tier: 3.5, tint: '#7fd3ff', mapColor: '#5a8fc8' },
   { id: 'peak',    name: '바람 봉우리',       icon: '⛰️', fx: 0.92, fy: 0.52, r: 13, tier: 4,   tint: '#c9d4e8', mapColor: '#9aa8c8' },
   { id: 'abyss',   name: '심연의 구덩이',     icon: '🕳️', fx: 0.55, fy: 0.94, r: 12, tier: 5,   tint: '#5a4a8a', mapColor: '#4a3a7a' },
+  { id: 'orchard', name: '황금 과수원',       icon: '🍎', fx: 0.62, fy: 0.58, r: 11, tier: 2.5, tint: '#ffd166', mapColor: '#e8b84a' },
+  { id: 'marsh',   name: '안개 습지',         icon: '🌫️', fx: 0.10, fy: 0.58, r: 11, tier: 3,   tint: '#9fc8b8', mapColor: '#7aa894' },
+  { id: 'shrine',  name: '별빛 사당',         icon: '⭐', fx: 0.72, fy: 0.20, r: 11, tier: 3.5, tint: '#ffe9a8', mapColor: '#e8d088' },
+  { id: 'cliff',   name: '붉은 절벽',         icon: '🧗', fx: 0.38, fy: 0.72, r: 11, tier: 4,   tint: '#e88a6a', mapColor: '#c86a4a' },
 ];
 
 /* v14: 전설·초월 신수 발밑 오라·꼬리 색 */
@@ -5213,7 +5217,7 @@ function drawFullMap() {
     g.beginPath(); g.arc(zx, zy, zr, 0, Math.PI * 2);
     g.fillStyle = hexA(z.mapColor, 0.16); g.fill();
     g.strokeStyle = hexA(z.tint, 0.95); g.lineWidth = 4; g.stroke();
-    g.font = '900 30px "Jua", "Noto Sans KR", sans-serif';
+    g.font = '900 21px "Jua", "Noto Sans KR", sans-serif';
     g.lineWidth = 8; g.strokeStyle = 'rgba(18,12,6,.9)';
     let ly = zy - zr - 22;
     if (ly < 24) ly = zy + zr + 24;

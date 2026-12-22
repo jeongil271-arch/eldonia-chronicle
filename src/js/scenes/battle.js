@@ -1,13 +1,13 @@
-import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261222_14';
-import { sfx } from '../core/audio.js?v=20261222_14';
-import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261222_14';
-import { SKILL_BY_ID, skillCd, ELEMENTS } from '../data/skills.js?v=20261222_14';
-import { monName } from '../data/stages.js?v=20261222_14';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_14';
-import { playMinigame } from '../minigames/index.js?v=20261222_14';
-import { toast } from '../core/ui.js?v=20261222_14';
-import { monArt, heroFacingClass, monFacingClass } from '../art.js?v=20261222_14';
-import { enemySlots } from '../ui/arena.js?v=20261222_14';
+import { h, icon, sleep, rand, clamp, popText } from '../core/util.js?v=20261222_15';
+import { sfx } from '../core/audio.js?v=20261222_15';
+import { state, playerStats, itemCount, useItemCount } from '../core/state.js?v=20261222_15';
+import { SKILL_BY_ID, skillCd, ELEMENTS } from '../data/skills.js?v=20261222_15';
+import { monName } from '../data/stages.js?v=20261222_15';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_15';
+import { playMinigame } from '../minigames/index.js?v=20261222_15';
+import { toast } from '../core/ui.js?v=20261222_15';
+import { monArt, heroFacingClass, monFacingClass } from '../art.js?v=20261222_15';
+import { enemySlots } from '../ui/arena.js?v=20261222_15';
 
 /* 전투 연출과 턴 진행. run 객체를 직접 갱신한다. */
 export async function runBattle({ run, enemies: enemyDefs, boss = false, arenaSlot, stage, gimmick = 'none' }) {
