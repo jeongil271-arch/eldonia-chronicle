@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_3';
-import { sfx } from '../core/audio.js?v=20261222_3';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_3';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_3';
-import { ITEMS } from '../data/items.js?v=20261222_3';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_3';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_3';
-import { charFace, monArt } from '../art.js?v=20261222_3';
-import { openModal, toast } from '../core/ui.js?v=20261222_3';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_4';
+import { sfx } from '../core/audio.js?v=20261222_4';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_4';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_4';
+import { ITEMS } from '../data/items.js?v=20261222_4';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_4';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_4';
+import { charFace, monArt } from '../art.js?v=20261222_4';
+import { openModal, toast } from '../core/ui.js?v=20261222_4';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -2362,12 +2362,13 @@ function killMonster(m) {
 
 function spawnMonster(key, x, y, isBoss, tier) {
   if (!key) key = 'm-slime';
-  const hpBase = S.stats.atk * 10;
-  const scale = 1 + S.regionIdx * 0.14 + (S.part - 1) * 0.3;
+  /* 지역 고정 난이도: 몬스터 체력은 플레이어 공격력에 맞추지 않는다.
+     처음엔 할 만하다가 지역이 뒤로 갈수록 버거워지고, 스펙업하면 초반 지역은 학살 구간이 된다. */
+  const hpBase = 850 * Math.pow(1.42, S.regionIdx);
   const zt = tier != null ? tier : zoneTierAt(x, y);
   const elite = !isBoss && zt >= 2 && Math.random() < clamp((zt - 1) * 0.075, 0, 0.32);
   const tierHp = 1 + zt * 0.34;
-  const hp = Math.round(hpBase * (isBoss ? 11 : 2.2 * scale) * tierHp * (elite ? 2.1 : 1) * (0.92 + Math.random() * 0.2));
+  const hp = Math.round(hpBase * (isBoss ? 6 : elite ? 2.4 : 1) * tierHp * (0.92 + Math.random() * 0.2));
   const m = {
     key, name: elite ? `엘리트 ${monName(key)}` : monName(key), isBoss: !!isBoss, elite, zt,
     dmgMul: (1 + zt * 0.16) * (elite ? 1.45 : 1),
@@ -2405,7 +2406,8 @@ function damagePlayer(amount, fromX, fromY) {
   const P = S.player;
   if (P.invuln > 0 || P.dashT > 0 || P.downT > 0) return;
   const red = clamp((S.stats.red || 0) + (P.shieldT > 0 ? P.shieldPct : 0), 0, 0.85);
-  const dmg = Math.max(1, Math.round(amount * (1 - red)));
+  const defMul = 100 / (100 + Math.max(0, S.stats.def || 0));
+  const dmg = Math.max(1, Math.round(amount * defMul * (1 - red)));
   if (P.shieldT > 0) addFx({ kind: 'shieldHit', x: P.x, y: P.y - 34, t: 0, dur: 0.25, color: '#ffe9a0' });
   P.hp = Math.max(0, P.hp - dmg);
   P.invuln = 0.85; P.hurtT = 0.32;
@@ -2738,10 +2740,10 @@ function update(dt) {
           if (m.isBoss) {
             m.shock = 1; m.shockT = 0.05;
             addFx({ kind: 'nova', x: m.x, y: m.y - 24, t: 0, dur: 0.45, r: 96, color: '#ff8a5a' });
-            if (d < m.reach + 40) damagePlayer(Math.round(P.maxHp * (0.085 + s.regionIdx * 0.006) * (m.dmgMul || 1)), m.x, m.y);
+            if (d < m.reach + 40) damagePlayer(Math.round(42 * Math.pow(1.35, s.regionIdx) * (m.dmgMul || 1)), m.x, m.y);
             s.cam.shake = Math.max(s.cam.shake, 4);
           } else if (d < m.reach + 16) {
-            damagePlayer(Math.round(P.maxHp * (0.052 + s.regionIdx * 0.007) * (m.dmgMul || 1)), m.x, m.y);
+            damagePlayer(Math.round(24 * Math.pow(1.35, s.regionIdx) * (m.dmgMul || 1)), m.x, m.y);
           }
           m.atkCd = m.isBoss ? 1.7 : 1.1 + Math.random() * 0.4;
           addFx({ kind: 'claw', x: m.x + (dx / d) * 26, y: m.y - 18 + (dy / d) * 14, dir: Math.atan2(dy, dx), t: 0, dur: 0.22 });
