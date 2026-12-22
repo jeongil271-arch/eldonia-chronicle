@@ -11,7 +11,7 @@
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
 - **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug`
-- **현재 버전**: **v17** · 커밋 `v17 구현 커밋`(+ 문서 커밋) · 캐시 버스터 **`?v=20261222_25`**
+- **현재 버전**: **v17** · 커밋 `b2d260d`(+ 문서 커밋) · 캐시 버스터 **`?v=20261222_25`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
@@ -158,7 +158,7 @@ eldonia-chronicle/
 
 | 날짜 | 담당 | 브랜치 | 상태 | 수정 파일 | 내용 |
 |---|---|---|---|---|---|
-| 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/css/fieldRpg.css`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v17: 초월 신수 원정 필드 체급 ×0.70(30% 축소)+마법진·초승달 궤적 비례 축소 · 전설 신수 기본 공격 궤적 size 비례 축소(캐릭터 크기 유지) · 원정 스킬 버튼 3→5칸(표시·쿨타임·키 4/5·부채꼴 배치) · `?v=20261222_25` (`v17 구현 커밋` + 이 문서 커밋) |
+| 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/css/fieldRpg.css`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v17: 초월 신수 원정 필드 체급 ×0.70(30% 축소)+마법진·초승달 궤적 비례 축소 · 전설 신수 기본 공격 궤적 size 비례 축소(캐릭터 크기 유지) · 원정 스킬 버튼 3→5칸(표시·쿨타임·키 4/5·부채꼴 배치) · `?v=20261222_25` (`b2d260d` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/nebuladragon-atk{1,2,3}.webp`, `tools/make_v16_nebula_atk.py`, `tools/eldonia_v16_check.py`, `tools/compose_v16_seq.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v16: 초월 신수(성운 창세룡) 기본 공격 3컷 키프레임 + 대형 초승달 검 궤적 + 붉은·황금 8각 별 마법진 + 타격감(흰색 별 히트 플래시·CRITICAL·히트스톱 60ms·흔들림 4.5px) · `?v=20261222_24` (`8dea32a` + 이 문서 커밋) |
 | 2026-12-22 | 뮤즈 | muse/field-difficulty | 완료(머지 대기) | `src/js/scenes/fieldRpg.js`, `HANDOFF.md`, 캐시버스터(`src/**`, `index.html`) | 원정 필드 지역 고정 난이도: 일반 몬스터 체력 850×1.42^지역순번, 엘리트 2.4배·보스 6배, 몬스터 피해 지역 고정값+방어력 반영 · `?v=20261222_4` |
 | 2026-12-22 | 뮤즈 | muse/board-progress | 완료(머지 대기) | `src/js/scenes/board.js`, `HANDOFF.md`, 캐시버스터(`src/**`, `index.html`) | 보드 상단 진행도 점·바퀴 수(`1/3`)가 이동 시 갱신되지 않던 버그 수정: `updateStageProgress()` 추가해 매 이동마다 갱신 · `?v=20261222_3` |
