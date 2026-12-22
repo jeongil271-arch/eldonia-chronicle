@@ -3,7 +3,7 @@
    - 상단 좌: 초상화 + HP 바 + 실시간 미니맵
    - 상단 중앙: 크림 배너(지역명 · N지역) + 처치 X/20
    - 상단 우: 골드 코인 알약 + 빨간 나가기 버튼
-   - 좌하: 반투명 조이스틱 / 우하: 공격 · 대시 · 스킬 메달 3개
+   - 좌하: 반투명 조이스틱 / 우하: 공격 · 대시 · 스킬 메달 5개 (v17: 부채꼴 5칸)
    ========================================================= */
 
 body.field-active #hud,
@@ -240,12 +240,16 @@ body.field-active .toast-root { top: calc(env(safe-area-inset-top, 0px) + 170px)
   box-shadow: 0 0 0 1.5px #6d4a20, 0 0 10px -1px var(--gc, rgba(255, 220, 140, .5)), inset 0 2px 2px rgba(255, 255, 255, .4), inset 0 -4px 6px rgba(0, 0, 0, .35), 0 4px 8px rgba(0, 0, 0, .42);
 }
 .fr-medal .fr-ico { width: 31px; height: 31px; }
-.fr-medal.sk0 { right: 61px; bottom: calc(env(safe-area-inset-bottom, 0px) + 118px); background: radial-gradient(circle at 42% 34%, #9be4f5 0%, #4fb2d8 45%, #2a7fa8 78%, #1c5a7e 100%); }
-.fr-medal.sk1 { right: 112px; bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); background: radial-gradient(circle at 42% 34%, #d4f79c 0%, #74c84f 45%, #3f9a35 78%, #286b2a 100%); }
-.fr-medal.sk2 { right: 115px; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); background: radial-gradient(circle at 42% 34%, #b3f2ab 0%, #4eb864 45%, #2a8a4a 78%, #1b6536 100%); }
+/* v17: 스킬 메달 5개 부채꼴 배치 — 공격 버튼 중심(우 66 · 아래 63)에서 반경 110px, 78°~185° (간격 ≈51px → 42px 메달끼리 겹침 없음)
+   390×844 · 360×660 모두 우측 여백 22px 이상 · 좌하 조이스틱(우끝 139px)과 24px 이상 이격 · 스킬명 라벨은 메달 위 3px */
+.fr-medal.sk0 { right: 22px; bottom: calc(env(safe-area-inset-bottom, 0px) + 150px); background: radial-gradient(circle at 42% 34%, #9be4f5 0%, #4fb2d8 45%, #2a7fa8 78%, #1c5a7e 100%); }
+.fr-medal.sk1 { right: 73px; bottom: calc(env(safe-area-inset-bottom, 0px) + 148px); background: radial-gradient(circle at 42% 34%, #d4f79c 0%, #74c84f 45%, #3f9a35 78%, #286b2a 100%); }
+.fr-medal.sk2 { right: 119px; bottom: calc(env(safe-area-inset-bottom, 0px) + 125px); background: radial-gradient(circle at 42% 34%, #b3f2ab 0%, #4eb864 45%, #2a8a4a 78%, #1b6536 100%); }
+.fr-medal.sk3 { right: 147px; bottom: calc(env(safe-area-inset-bottom, 0px) + 83px); background: radial-gradient(circle at 42% 34%, #f5c9a0 0%, #e08a4f 45%, #b85f2f 78%, #7e3d1c 100%); }
+.fr-medal.sk4 { right: 157px; bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); background: radial-gradient(circle at 42% 34%, #d9c4ff 0%, #9b7ae8 45%, #6a4bc0 78%, #46307e 100%); }
 .fr-medal:active { transform: scale(.94); }
 
-/* 장착한 원정탐험 스킬(3칸) — 스킬 메달 아트 + 속성 컬러 글로우 + 스킬명 */
+/* 장착한 원정탐험 스킬(5칸) — 스킬 메달 아트 + 속성 컬러 글로우 + 스킬명 */
 .fr-actions .fr-medal { overflow: visible; }
 .fr-medal .fr-skart {
   width: 31px; height: 31px; object-fit: contain; border-radius: 50%; pointer-events: none;
@@ -259,6 +263,13 @@ body.field-active .toast-root { top: calc(env(safe-area-inset-top, 0px) + 170px)
   text-shadow: 0 1px 1px rgba(0, 0, 0, .7);
   box-shadow: 0 2px 5px rgba(0, 0, 0, .3);
 }
+/* v17: 왼쪽 아래 메달(sk3·sk4)은 이름표를 메달 오른쪽(부채꼴 안쪽 빈 공간)에 둔다 — 이웃 메달·공격 버튼과 겹침 없음 */
+.fr-medal.sk3 .fr-skname,
+.fr-medal.sk4 .fr-skname {
+  left: calc(100% + 4px); right: auto; bottom: auto; top: 50%;
+  transform: translateY(-50%);
+}
+.fr-medal.sk3 .fr-skname { top: calc(50% - 4px); }
 .cooling > .fr-skart { opacity: .5; filter: grayscale(.45) drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 
 .fr-dodge {
