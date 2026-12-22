@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_6';
-import { sfx } from '../core/audio.js?v=20261222_6';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_6';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_6';
-import { ITEMS } from '../data/items.js?v=20261222_6';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_6';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_6';
-import { charFace, monArt } from '../art.js?v=20261222_6';
-import { openModal, toast } from '../core/ui.js?v=20261222_6';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_7';
+import { sfx } from '../core/audio.js?v=20261222_7';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_7';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_7';
+import { ITEMS } from '../data/items.js?v=20261222_7';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_7';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_7';
+import { charFace, monArt } from '../art.js?v=20261222_7';
+import { openModal, toast } from '../core/ui.js?v=20261222_7';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -1888,11 +1888,20 @@ function castRitual(sk) {
   S.castRitual = { id: sk.id, rank, t: 0 };
   /* 영웅 이상 — 이중 충격파 + 파티클 2배 + 글로우 강화 */
   addFx({ kind: 'ringwave', x, y: y - 8, t: 0, dur: 0.62, r: 56 + rank * 16, color: col, hot, el, rank });
-  spawnParticles(x, y - 36, 6 * rank, col, 'spark');
+  spawnParticles(x, y - 36, 10 * rank, col, 'spark');
+  spawnParticles(x, y - 30, 6 * rank, hot, el === 'ice' ? 'hex' : el === 'fire' ? 'ember' : el === 'star' || el === 'void' || el === 'holy' ? 'star' : 'shard');
+  for (let k = 1; k <= rank; k++) {
+    S.delayed.push({ t: k * 0.09, fn: () => {
+      addFx({ kind: 'ringwave', x, y: y - 8, t: 0, dur: 0.55, r: (56 + rank * 16) * (0.7 + k * 0.28), color: k % 2 ? col : hot, hot, el, rank, thin: true });
+      spawnParticles(x, y - 38, 5 * rank, k % 2 ? hot : col, 'spark');
+    } });
+  }
   if (rank >= 3) {
     S.cam.shake = Math.max(S.cam.shake, 4 + rank);
     addFx({ kind: 'magic_circle', x, y: y - 4, t: 0, dur: 1.2, r: 84 + (rank - 3) * 36, color: col, hot, dark: sk.dark, el, rank, seed: Math.random() * 10 });
     addFx({ kind: 'aura', x, y, t: 0, dur: 1.05, color: col, hot, el, rank });
+    addFx({ kind: 'pillar', x, y, t: 0, dur: 0.9, r: 42 + rank * 10, color: col, hot, el, rank, soft: true });
+    addFx({ kind: 'nova', x, y: y - 42, t: 0.05, dur: 0.6, r: 74 + rank * 14, color: col, hot, el, rank });
     spawnParticles(x, y - 40, 10 * rank, hot, 'spark');
     spawnParticles(x, y - 26, 12, el === 'ice' ? '#d9f4ff' : el === 'fire' ? '#ffd166' : el === 'earth' ? '#c9a06a' : col,
       el === 'ice' ? 'hex' : el === 'fire' ? 'ember' : el === 'star' || el === 'void' ? 'star' : 'shard');
@@ -1912,8 +1921,10 @@ function castRitual(sk) {
           const mx = m.x, my = m.y - m.size * 0.4;
           addFx({ kind: 'burst', x: mx, y: my, t: 0, dur: 0.4, r: 46 + k * 22, color: col, hot, el, rank: 4 });
           addFx({ kind: 'nova', x: mx, y: my, t: 0, dur: 0.38, r: 44 + k * 26, color: col, hot, el, rank: 4 });
-          spawnParticles(mx, my, 9, hot, 'spark');
-          spawnParticles(mx, my, 4, col, el === 'ice' ? 'hex' : el === 'fire' ? 'ember' : 'star');
+          spawnParticles(mx, my, 16, hot, 'spark');
+          spawnParticles(mx, my, 8, col, el === 'ice' ? 'hex' : el === 'fire' ? 'ember' : 'star');
+          if (k === 0) addFx({ kind: 'pillar', x: mx, y: my + 26, t: 0, dur: 0.75, r: 38, color: col, hot, el, rank: 4 });
+          if (k === 1) addFx({ kind: 'ringwave', x: mx, y: my + 18, t: 0, dur: 0.6, r: 92, color: hot, hot, el, rank: 4, thin: true });
         } });
       }
     });
