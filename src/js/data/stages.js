@@ -4,9 +4,9 @@ export {
   STAGES, STAGE_BY_N, ZONES, PART_INFO, TOTAL_STAGES, zoneOf, zonesOfPart,
   isBossStage, isZoneStart, partOf, capOfStage, tilesFor, TILE_META, GIMMICK_INFO,
   monName, MON_NAME, KEYS, REGIONS, DURATIONS, RANKS, rankOf, nextRankOf,
-} from './world.js?v=20261222_1';
+} from './world.js?v=20261222_2';
 
-import { STAGE_BY_N } from './world.js?v=20261222_1';
+import { STAGE_BY_N } from './world.js?v=20261222_2';
 
 /* 보스 등장까지 필요한 바퀴 수 (1부 1 · 2부 2 · 3부 3) */
 export const lapsOf = (stage) => (STAGE_BY_N[stage] ? STAGE_BY_N[stage].laps : 1);
