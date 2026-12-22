@@ -5,17 +5,17 @@
    - 내부 데이터(state.expedition · KEYS · hasKey · grantKey)는 다른 코드가 참조하므로 그대로 유지
    (1~3부 스테이지 출발은 로비의 `모험 출발` 흐름이 담당)
    ========================================================= */
-import { h, icon, nf } from '../core/util.js?v=20261222_9';
-import { sfx } from '../core/audio.js?v=20261222_9';
-import { state } from '../core/state.js?v=20261222_9';
-import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_9';
-import { REGIONS } from '../data/world.js?v=20261222_9';
-import { ITEMS } from '../data/items.js?v=20261222_9';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_9';
-import { sceneMarkup } from '../art.js?v=20261222_9';
-import { applyScene } from './board.js?v=20261222_9';
-import { openSettings } from './lobby.js?v=20261222_9';
-import { startFieldRpg } from './fieldRpg.js?v=20261222_9';
+import { h, icon, nf } from '../core/util.js?v=20261222_10';
+import { sfx } from '../core/audio.js?v=20261222_10';
+import { state } from '../core/state.js?v=20261222_10';
+import { PART_INFO, TOTAL_STAGES, partOf } from '../data/world.js?v=20261222_10';
+import { REGIONS } from '../data/world.js?v=20261222_10';
+import { ITEMS } from '../data/items.js?v=20261222_10';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261222_10';
+import { sceneMarkup } from '../art.js?v=20261222_10';
+import { applyScene } from './board.js?v=20261222_10';
+import { openSettings } from './lobby.js?v=20261222_10';
+import { startFieldRpg } from './fieldRpg.js?v=20261222_10';
 
 const PART_TABS = [
   { p: 1, label: '1부 대륙', emoji: '🌿' },
@@ -41,8 +41,12 @@ export function renderWorld2(root, hud, backdrop) {
 
   const head = h('div', { class: 'page-head' });
   const partNow = partOf(Math.min(TOTAL_STAGES, state.stageMax));
-  head.innerHTML = `${icon('i-compass')}<div><h2>원정</h2><p>1~3부 ${TOTAL_STAGES}스테이지 · 13지역 · ${PART_INFO[partNow].name}</p></div>
-    <div class="right"><span class="tag gold">${state.cleared.length}/${TOTAL_STAGES}</span></div>`;
+  const maxCleared = Math.max(0, ...(state.cleared || []));
+  const visibleParts = maxCleared >= 50 ? 3 : maxCleared >= 26 ? 2 : 1;
+  const visibleStages = visibleParts === 3 ? TOTAL_STAGES : visibleParts === 2 ? 50 : 26;
+  const visibleRegions = visibleParts === 3 ? 13 : visibleParts === 2 ? 9 : 5;
+  head.innerHTML = `${icon('i-compass')}<div><h2>원정</h2><p>${visibleStages}스테이지 · ${visibleRegions}지역 · ${PART_INFO[Math.min(partNow, visibleParts)].name}</p></div>
+    <div class="right"><span class="tag gold">${state.cleared.length}/${visibleStages}</span></div>`;
   page.append(head);
 
   /* v14: 월드맵 전환 탭 제거 — 원정 탭에 들어오면 바로 13지역 필드 탐험 화면 */
@@ -60,7 +64,9 @@ function regionView() {
   const wrap = h('div', { class: 'world-body' });
   wrap.append(h('div', { class: 'eq2-empty', html: '아래 지역을 골라 직접 필드를 탐험해 보세요' }));
 
-  [1, 2, 3].forEach((p) => {
+  const maxCleared = Math.max(0, ...(state.cleared || []));
+  const visibleParts = maxCleared >= 50 ? 3 : maxCleared >= 26 ? 2 : 1;
+  [1, 2, 3].filter((p) => p <= visibleParts).forEach((p) => {
     const info = PART_INFO[p];
     const list = REGIONS.filter((r) => r.part === p);
     const sec = h('div', { class: `part-sec p${p}` });

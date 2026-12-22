@@ -1,11 +1,11 @@
 /* =========================================================
    아레나 (비동기 1:1 · 1:1:1) · 랭크 · 주간 명예의 전당
    ========================================================= */
-import { state, persist, playerStats, addGold, addShards } from './state.js?v=20261222_9';
-import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261222_9';
-import { api, weekKey, weekLabel } from '../net/api.js?v=20261222_9';
-import { CLASSES } from '../data/skills2.js?v=20261222_9';
-import { g2, g2lv } from './progress.js?v=20261222_9';
+import { state, persist, playerStats, addGold, addShards } from './state.js?v=20261222_10';
+import { RANKS, rankOf, nextRankOf } from '../data/world.js?v=20261222_10';
+import { api, weekKey, weekLabel } from '../net/api.js?v=20261222_10';
+import { CLASSES } from '../data/skills2.js?v=20261222_10';
+import { g2, g2lv } from './progress.js?v=20261222_10';
 
 export const myPower = () => {
   const s = playerStats();
