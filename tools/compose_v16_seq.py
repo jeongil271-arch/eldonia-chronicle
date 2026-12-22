@@ -6,15 +6,15 @@ from PIL import Image, ImageDraw, ImageFont
 OUT = '/workspace/downloads/eldonia_v16_transcendent_atk'
 FONT = '/workspace/eldonia-chronicle/assets/fonts/Jua-Regular.ttf'
 ITEMS = [
-    ('01_attack_windup_390x844.png', '1  준비  WIND-UP', '컷1 · 살짝 뒤로 젖힘 + 검날 붉은 기운 점화 + 마법진'),
-    ('02_attack_swing_live_390x844.png', '2  휘두르기  SWING', '컷2 · 전진 돌진 + 대형 초승달 궤적 + 8각 별 마법진'),
-    ('03_attack_recovery_390x844.png', '3  마무리  RECOVERY', '컷3 · 잔심 + 궤적 여운이 얇고 붉게 페이드아웃'),
+    ('01_attack_windup_390x844.png', '1  준비  WIND-UP', '컷1 - 살짝 뒤로 젖힘 + 검날 붉은 기운 점화 + 마법진'),
+    ('02_attack_swing_live_390x844.png', '2  휘두르기  SWING', '컷2 - 전진 돌진 + 대형 초승달 궤적 + 8각 별 마법진'),
+    ('03_attack_recovery_390x844.png', '3  마무리  RECOVERY', '컷3 - 잔심 + 궤적 여운이 얇고 붉게 페이드아웃'),
 ]
 SCALE = 0.5
 W = 390 * 3 + 16 * 4
 TOP = 86
 BOTTOM = 74
-H = int(844 * SCALE * 2) + TOP + BOTTOM  # 원본이 2x(780×1688) → SCALE 0.5로 390×844
+H = int(844 * SCALE * 2) + TOP + BOTTOM  # 원본이 2x(780×1688) → SCALE 0.5로 390x844
 
 canvas = Image.new('RGB', (W, H), (18, 13, 34))
 d = ImageDraw.Draw(canvas)
