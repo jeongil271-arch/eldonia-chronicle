@@ -1,17 +1,17 @@
-import { $, $$, h, icon, sleep } from './core/util.js?v=20261222_22';
-import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261222_22';
-import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261222_22';
-import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261222_22';
-import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261222_22';
-import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261222_22';
-import { renderWorld2 } from './scenes/world2.js?v=20261222_22';
-import { renderArena2 } from './scenes/arena2.js?v=20261222_22';
-import { renderRoom2 } from './scenes/room2.js?v=20261222_22';
-import { MG_INFO, playMinigame } from './minigames/index.js?v=20261222_22';
-import { toast } from './core/ui.js?v=20261222_22';
-import { applyTestUnlock } from './core/unlock.js?v=20261222_22';
-import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261222_22';
-import { LOBBY_UI } from './art.js?v=20261222_22';
+import { $, $$, h, icon, sleep } from './core/util.js?v=20261222_23';
+import { state, load, persist, resetState, playerStats } from './core/state.js?v=20261222_23';
+import { initAudio, setSfx, resumeAudio } from './core/audio.js?v=20261222_23';
+import { renderLobby, openGacha, openSettings } from './scenes/lobby.js?v=20261222_23';
+import { renderBoard, openSkinPicker, applySkin, debugBoss, debugFight, debugArena } from './scenes/board.js?v=20261222_23';
+import { renderEquip2, setEquipTab } from './scenes/equip2.js?v=20261222_23';
+import { renderWorld2 } from './scenes/world2.js?v=20261222_23';
+import { renderArena2 } from './scenes/arena2.js?v=20261222_23';
+import { renderRoom2 } from './scenes/room2.js?v=20261222_23';
+import { MG_INFO, playMinigame } from './minigames/index.js?v=20261222_23';
+import { toast } from './core/ui.js?v=20261222_23';
+import { applyTestUnlock } from './core/unlock.js?v=20261222_23';
+import { SKIN_BY_ID, SKINS } from './data/skins.js?v=20261222_23';
+import { LOBBY_UI } from './art.js?v=20261222_23';
 
 const TABS = [
   { id: 'lobby', label: '로비' },

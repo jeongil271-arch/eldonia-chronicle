@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 스킬 메달 3개
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_22';
-import { sfx } from '../core/audio.js?v=20261222_22';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_22';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_22';
-import { ITEMS } from '../data/items.js?v=20261222_22';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_22';
-import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_22';
-import { charFace, monArt } from '../art.js?v=20261222_22';
-import { openModal, toast } from '../core/ui.js?v=20261222_22';
+import { nf, clamp, tint } from '../core/util.js?v=20261222_23';
+import { sfx } from '../core/audio.js?v=20261222_23';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_23';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_23';
+import { ITEMS } from '../data/items.js?v=20261222_23';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_23';
+import { charImg, charScale, CHAR_BY_ID } from '../data/chars.js?v=20261222_23';
+import { charFace, monArt } from '../art.js?v=20261222_23';
+import { openModal, toast } from '../core/ui.js?v=20261222_23';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -1499,9 +1499,10 @@ function paintChunk(g, cx, cy) {
     }
   }
 
-  /* 9) 부(部)별 색조 + 햇살 얼룩 */
-  if (s.part === 2) { g.fillStyle = 'rgba(52, 18, 78, 0.10)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
-  if (s.part === 3) { g.fillStyle = 'rgba(255, 242, 190, 0.08)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  /* 9) 기준 일러스트 톤: 짙은 에메랄드 숲, 그늘진 돌길, 따뜻한 햇살 웅덩이 */
+  g.fillStyle = 'rgba(8, 42, 34, 0.20)'; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  if (s.part === 2) { g.fillStyle = 'rgba(52, 18, 78, 0.12)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  if (s.part === 3) { g.fillStyle = 'rgba(255, 242, 190, 0.05)'; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
   const SC = 420;
   for (let gy = Math.floor((y0 - 200) / SC); gy <= Math.floor((y1 + 200) / SC); gy++) {
     for (let gx = Math.floor((x0 - 200) / SC); gx <= Math.floor((x1 + 200) / SC); gx++) {
@@ -1509,8 +1510,33 @@ function paintChunk(g, cx, cy) {
       const x = (gx + r()) * SC, y = (gy + r()) * SC, rad = 90 + r() * 110;
       if (x + rad < x0 || x - rad > x1 || y + rad < y0 || y - rad > y1) continue;
       const rg = g.createRadialGradient(x, y, 0, x, y, rad);
-      rg.addColorStop(0, 'rgba(255,250,214,0.15)'); rg.addColorStop(1, 'rgba(255,250,214,0)');
+      rg.addColorStop(0, 'rgba(255,238,170,0.18)'); rg.addColorStop(0.55, 'rgba(120,190,90,0.06)'); rg.addColorStop(1, 'rgba(255,250,214,0)');
       g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+  // 촘촘한 어두운 풀숲·보라 꽃·수정 파편 (결정론, 청크 경계 무관)
+  const FC = 92;
+  for (let gy = Math.floor((y0 - FC) / FC); gy <= Math.floor((y1 + FC) / FC); gy++) {
+    for (let gx = Math.floor((x0 - FC) / FC); gx <= Math.floor((x1 + FC) / FC); gx++) {
+      const r = mulberry(hashStr(`${rid}:forest:${gx}:${gy}`));
+      const x = (gx + 0.12 + r() * 0.76) * FC, y = (gy + 0.18 + r() * 0.72) * FC;
+      if (!inBox(x, y, 24) || tileAt(x, y) !== 0) continue;
+      g.lineCap = 'round';
+      for (let j = 0; j < 9; j++) {
+        const dx = (j - 4) * 3.1, h = 13 + r() * 17;
+        g.strokeStyle = j % 3 ? 'rgba(18,74,42,.78)' : 'rgba(74,150,62,.72)';
+        g.lineWidth = 2.4;
+        g.beginPath(); g.moveTo(x + dx, y); g.quadraticCurveTo(x + dx * 1.5, y - h * 0.55, x + dx * 2.1 + (r() - .5) * 7, y - h); g.stroke();
+      }
+      if (r() < 0.38) {
+        g.fillStyle = r() < .5 ? 'rgba(196,150,255,.9)' : 'rgba(255,214,235,.9)';
+        for (let j = 0; j < 4; j++) { g.beginPath(); g.arc(x + (r()-.5)*34, y - 3 - r()*13, 1.8 + r()*1.5, 0, Math.PI*2); g.fill(); }
+      }
+      if (r() < 0.10) {
+        g.save(); g.translate(x + 18, y - 5); g.rotate((r()-.5)*.7);
+        g.fillStyle = 'rgba(216,92,190,.78)'; g.shadowColor = '#ff5fd2'; g.shadowBlur = 9;
+        g.beginPath(); g.moveTo(0,-17); g.lineTo(6,4); g.lineTo(0,10); g.lineTo(-6,4); g.closePath(); g.fill(); g.restore();
+      }
     }
   }
   g.restore();
@@ -3035,15 +3061,15 @@ function render() {
     const pz = s.zoneById && s.zoneById.plaza;
     if (pz) {
       const rings = [
-        { r: 99999, c: 'rgba(70,40,110,0.34)' }, { r: 10400, c: 'rgba(150,60,50,0.30)' },
-        { r: 7800, c: 'rgba(60,90,160,0.28)' }, { r: 5200, c: 'rgba(190,150,60,0.26)' },
-        { r: 2600, c: 'rgba(80,180,90,0.20)' },
+        { r: 99999, c: 'rgba(70,40,110,0.16)' }, { r: 10400, c: 'rgba(150,60,50,0.14)' },
+        { r: 7800, c: 'rgba(60,90,160,0.13)' }, { r: 5200, c: 'rgba(190,150,60,0.11)' },
+        { r: 2600, c: 'rgba(80,180,90,0.08)' },
       ];
       for (const rg of rings) {
         ctx.fillStyle = rg.c;
         ctx.beginPath(); ctx.arc(pz.x - camL, pz.y - camT, rg.r, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.strokeStyle = 'rgba(255,240,200,0.55)'; ctx.lineWidth = 6; ctx.setLineDash([26, 18]);
+      ctx.strokeStyle = 'rgba(255,240,200,0.28)'; ctx.lineWidth = 3; ctx.setLineDash([26, 18]);
       for (const rr of [2600, 5200, 7800, 10400]) {
         ctx.beginPath(); ctx.arc(pz.x - camL, pz.y - camT, rr, 0, Math.PI * 2); ctx.stroke();
       }
@@ -3052,7 +3078,7 @@ function render() {
   }
   {
     const vg = ctx.createRadialGradient(vw/2, vh/2, vh*0.32, vw/2, vh/2, vh*0.78);
-    vg.addColorStop(0, 'rgba(20,16,40,0)'); vg.addColorStop(1, 'rgba(16,12,36,0.42)');
+    vg.addColorStop(0, 'rgba(8,28,24,0.05)'); vg.addColorStop(0.62, 'rgba(8,24,28,0.12)'); vg.addColorStop(1, 'rgba(5,10,24,0.58)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, vw, vh);
   }
   ctx.save();
@@ -3310,7 +3336,7 @@ function drawMonster(ctx, m, time) {
 function drawPlayer(ctx, P, time) {
   const img = getImg(charImg(state.char));
   const cs = charScale(state.char);          // v12: 전설·초월 신수 체급(1.0 / 1.32~1.35 / 1.48)
-  const size = 104 * cs;
+  const size = 104 * cs * (S.charTier === 'transcendent' ? 1.20 : S.charTier === 'legend' ? 1.12 : 1);
   const tier = S.charTier || 'normal';       // v14: chars.js tier — normal | legend | transcendent
   const isLegend = tier === 'legend';
   const isMyth = tier === 'transcendent';
@@ -3442,6 +3468,25 @@ function drawPlayer(ctx, P, time) {
     }
   }
 
+  if (isHigh) {
+    const haloCol = isMyth ? '#ffb13d' : '#c9a8ff';
+    ctx.save();
+    ctx.translate(px, py - size * 0.72 + bob); ctx.rotate(Math.sin(time * .7) * .05);
+    ctx.shadowColor = haloCol; ctx.shadowBlur = isMyth ? 28 : 18;
+    ctx.strokeStyle = hexA(haloCol, .92); ctx.lineWidth = isMyth ? 5 : 3.5;
+    ctx.beginPath(); ctx.ellipse(0, 0, size * .30, size * .13, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,244,190,.85)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + time * .25; const r1 = size * .31, r2 = r1 + (i % 2 ? 8 : 15); ctx.beginPath(); ctx.moveTo(Math.cos(a)*r1, Math.sin(a)*r1*.43); ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2*.43); ctx.stroke(); }
+    ctx.restore();
+    // 붉은 균열 마법진
+    ctx.save(); ctx.translate(px, P.y + 3); ctx.scale(1, .34);
+    const mc = isMyth ? '#ff2638' : '#9d6bff'; const pulse = 1 + Math.sin(time * 4.2) * .035;
+    ctx.shadowColor = mc; ctx.shadowBlur = 18; ctx.strokeStyle = hexA(mc, .82); ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, size * .48 * pulse, 0, Math.PI*2); ctx.stroke();
+    ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, size * .38 * pulse, 0, Math.PI*2); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * .18; ctx.beginPath(); ctx.moveTo(Math.cos(a)*size*.12, Math.sin(a)*size*.12); ctx.lineTo(Math.cos(a+.22)*size*.30, Math.sin(a+.22)*size*.30); ctx.lineTo(Math.cos(a)*size*.46, Math.sin(a)*size*.46); ctx.stroke(); }
+    ctx.restore();
+  }
   /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 */
   if (isHigh) drawPlayerAura(ctx, px, P.y, time, isMyth, cs, auraCol);
 
@@ -3483,6 +3528,7 @@ function drawPlayer(ctx, P, time) {
   ctx.scale(flip * sx * actSx, sy * actSy);
   if (P.invuln > 0 && P.hurtT > 0 && Math.floor(time * 26) % 2 === 0) ctx.globalAlpha = 0.55;
   if (img && img.complete && img.naturalWidth) {
+    if (isHigh) { ctx.shadowColor = isMyth ? 'rgba(255,48,48,.85)' : 'rgba(170,120,255,.8)'; ctx.shadowBlur = isMyth ? 24 : 16; }
     ctx.drawImage(img, -size / 2, -size + 4, size, size);
   } else {
     ctx.fillStyle = '#7fbf5a';
@@ -3524,7 +3570,7 @@ function drawPlayer(ctx, P, time) {
     const ac = A.color || '#96dcff';
     const p = clamp(A.t / A.dur, 0, 1);
     const ease = 1 - Math.pow(1 - p, 1.8);
-    const arcHalf = 1.15;
+    const arcHalf = isHigh ? 1.48 : 1.15;
     const ang = A.dir - arcHalf + arcHalf * 2 * ease;
     const hx = px + Math.cos(ang) * 20 * cs, hy = py - 30 * cs + Math.sin(ang) * 12 * cs;
     if (isHigh) {
@@ -3532,28 +3578,40 @@ function drawPlayer(ctx, P, time) {
         const ga = ang - gi * 0.22;
         ctx.save(); ctx.globalAlpha = 0.28 - gi * 0.05;
         ctx.shadowColor = hexA(isMyth ? '#ff7a5c' : '#c9a8ff', 0.9); ctx.shadowBlur = 16;
-        drawSword(ctx, px + Math.cos(ga) * 20 * cs, py - 30 * cs + Math.sin(ga) * 12 * cs, ga, 92 * cs, isMyth ? '#ff7a5c' : '#c9a8ff');
+        drawSword(ctx, px + Math.cos(ga) * 20 * cs, py - 30 * cs + Math.sin(ga) * 12 * cs, ga, 132 * cs, isMyth ? '#ff2438' : '#c9a8ff');
         ctx.restore();
       }
     }
     ctx.save();
     ctx.shadowColor = hexA(ac, 0.9); ctx.shadowBlur = 10;
-    drawSword(ctx, hx, hy, ang, (isHigh ? 92 : 50) * cs, isHigh ? (isMyth ? '#ff7a5c' : '#c9a8ff') : ac);
+    drawSword(ctx, hx, hy, ang, (isHigh ? 132 : 50) * cs, isHigh ? (isMyth ? '#ff2438' : '#c9a8ff') : ac);
     ctx.restore();
-    if (p < 0.9) {
-      const a0 = Math.max(A.dir - arcHalf, ang - 1.15);
-      const alpha = 1 - p * 0.85;
+    if (p < 0.96) {
+      const sweep = isHigh ? 2.05 : 1.15;
+      const a0 = Math.max(A.dir - arcHalf, ang - sweep);
+      const alpha = Math.sin(Math.min(1, p * 1.12) * Math.PI) * .35 + (1 - p) * .65;
+      const mainCol = isMyth ? '#ff1028' : isLegend ? '#a855ff' : ac;
       ctx.save();
-      ctx.translate(px, py - 24 * cs);
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = hexA(isHigh ? (isMyth ? '#ff7a5c' : '#c9a8ff') : ac, (isHigh ? 0.85 : 0.52) * alpha); ctx.lineWidth = (isHigh ? 52 : 25) * (1 - p * 0.3) * (0.75 + 0.25 * cs);
-      ctx.shadowColor = hexA(ac, 0.95); ctx.shadowBlur = 18;
-      ctx.beginPath(); ctx.arc(0, 0, (isHigh ? 118 : 70) * cs, a0, ang + 0.08); ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = `rgba(255,255,255,${0.95 * alpha})`; ctx.lineWidth = 9.5 * (1 - p * 0.25) * (0.75 + 0.25 * cs);
-      ctx.beginPath(); ctx.arc(0, 0, (isHigh ? 126 : 75) * cs, Math.min(ang, a0 + 0.95), ang + 0.12); ctx.stroke();
-      ctx.strokeStyle = hexA(tint(ac, -0.25), 0.6 * alpha); ctx.lineWidth = 3.4;
-      ctx.beginPath(); ctx.arc(0, 0, 57 * cs, a0, ang - 0.12); ctx.stroke();
+      ctx.translate(px, py - 30 * cs); ctx.scale(1, .88); ctx.lineCap = 'round';
+      const layers = isHigh ? [
+        [196, 82, mainCol, .34, 42], [188, 58, mainCol, .72, 34],
+        [184, 34, '#ff4658', .92, 24], [182, 17, '#ffffff', .98, 18], [205, 7, '#ffb13d', .72, 16],
+      ] : [[70,25,ac,.52,18],[75,9.5,'#ffffff',.95,0]];
+      for (const [rad, wid, col, al, blur] of layers) {
+        ctx.strokeStyle = hexA(col, al * alpha); ctx.lineWidth = wid * (1 - p * .18) * (0.75 + 0.25 * cs);
+        ctx.shadowColor = hexA(mainCol, .98); ctx.shadowBlur = blur;
+        ctx.beginPath(); ctx.arc(0, 0, rad * cs, a0, ang + .10); ctx.stroke();
+      }
+      if (isHigh) {
+        ctx.shadowBlur = 18; ctx.shadowColor = mainCol;
+        for (let i = 0; i < 16; i++) {
+          const aa = a0 + (ang - a0) * (i / 15), rr2 = (188 + ((i * 37) % 34)) * cs;
+          const x = Math.cos(aa) * rr2, y = Math.sin(aa) * rr2;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(aa + .8); ctx.globalAlpha = alpha * (.45 + (i % 4) * .14);
+          ctx.fillStyle = i % 3 ? mainCol : '#ffd166';
+          ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(4,5); ctx.lineTo(0,11); ctx.lineTo(-4,5); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+      }
       ctx.restore();
     }
   } else if (P.attack && P.attack.spin) {
