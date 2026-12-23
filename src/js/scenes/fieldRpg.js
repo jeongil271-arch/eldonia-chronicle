@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261222_27';
-import { sfx } from '../core/audio.js?v=20261222_27';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261222_27';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261222_27';
-import { ITEMS } from '../data/items.js?v=20261222_27';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261222_27';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261222_27';
-import { charFace, monArt } from '../art.js?v=20261222_27';
-import { openModal, toast } from '../core/ui.js?v=20261222_27';
+import { nf, clamp, tint } from '../core/util.js?v=20261224_1';
+import { sfx } from '../core/audio.js?v=20261224_1';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_1';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_1';
+import { ITEMS } from '../data/items.js?v=20261224_1';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_1';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_1';
+import { charFace, monArt } from '../art.js?v=20261224_1';
+import { openModal, toast } from '../core/ui.js?v=20261224_1';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -2128,8 +2128,10 @@ function castArc(sk) {
   const hits = sk.spin ? 2 : Math.min(sk.hits || 1, 3);
   if (sk.spin) {
     P.attack = { t: 0, dur: 0.44, dir, hit: false, spin: true, color: sk.color };
-    addFx(baseFx(sk, { kind: 'nova', x: P.x, y: P.y - 24, t: 0, dur: 0.5, r: range }));
-    if (R >= 2) addFx(baseFx(sk, { kind: sk.element === 'holy' ? 'holy_rune' : 'blade', x: P.x, y: P.y - 6, t: 0.04, dur: 0.62, r: range * 0.86 }));
+    /* v20(안 B): 스킬 대형 검 궤적(blade)·큰 노바 제거 → 가벼운 작은 충격 링 + 스파크로 대체 (판정·피해는 그대로) */
+    addFx(baseFx(sk, { kind: 'shock_ring', x: P.x, y: P.y - 14, t: 0, dur: 0.42, r: range * 0.40, thin: true }));
+    spawnParticles(P.x, P.y - 30, 8 + R * 3, sk.color, sk.element === 'ice' ? 'hex' : sk.element === 'fire' ? 'ember' : 'spark');
+    if (R >= 2) addFx(baseFx(sk, { kind: sk.element === 'holy' ? 'holy_rune' : 'shock_ring', x: P.x, y: P.y - 10, t: 0.04, dur: 0.5, r: range * 0.32, thin: true }));
   } else {
     P.attack = { t: 0, dur: 0.34, dir, hit: true, swing: true, color: sk.color };
   }
@@ -2138,8 +2140,13 @@ function castArc(sk) {
       t: 0.06 + h * 0.14,
       fn: () => {
         if (S.player.downT > 0) return;
-        if (!sk.spin) addFx(baseFx(sk, { kind: 'slash', x: P.x, y: P.y - 26, dir, t: 0, dur: 0.3 + R * 0.04, r: range * 0.8 * (0.86 + R * 0.05), arc }));
-        if (!sk.spin && R >= 3) addFx(baseFx(sk, { kind: 'slash', x: P.x, y: P.y - 26, dir: dir + 0.16, t: 0.03, dur: 0.32, r: range * 0.92, arc: arc * 0.85 }));
+        /* v20(안 B): 스킬 대형 slash 궤적 제거 → 전방 타격점의 작은 충격 링 + 스파크 (판정·피해는 그대로) */
+        const hitX = P.x + Math.cos(dir) * range * 0.42, hitY = P.y - 14 + Math.sin(dir) * range * 0.26;
+        if (!sk.spin) {
+          addFx(baseFx(sk, { kind: 'shock_ring', x: hitX, y: hitY, t: 0, dur: 0.34 + R * 0.04, r: range * 0.30 * (0.86 + R * 0.05), thin: true }));
+          spawnParticles(hitX, hitY - 10, 6 + R * 3, sk.color, sk.element === 'physical' ? 'spark' : sk.element === 'ice' ? 'hex' : sk.element === 'fire' ? 'ember' : 'spark');
+        }
+        if (!sk.spin && R >= 3) addFx(baseFx(sk, { kind: 'shock_ring', x: hitX + Math.cos(dir + 0.3) * 16, y: hitY + Math.sin(dir + 0.3) * 10, t: 0.03, dur: 0.36, r: range * 0.36 * 0.85, thin: true }));
         if (R >= 2 && h === 0) addFx(baseFx(sk, { kind: 'shock_ring', x: P.x + Math.cos(dir) * range * 0.45, y: P.y + Math.sin(dir) * range * 0.3 - 8, t: 0, dur: 0.46, r: range * 0.5, thin: true }));
         if (sk.element === 'holy' && h === 0) addFx(baseFx(sk, { kind: 'holy_rune', x: P.x, y: P.y - 4, t: 0, dur: 0.8, r: 60 + R * 10 }));
         if (sk.element === 'dark' && h === 0) addFx(baseFx(sk, { kind: 'void_swirl', x: P.x, y: P.y - 6, t: 0, dur: 0.62, r: range * 0.62 }));
@@ -2188,15 +2195,20 @@ function castDashStrike(sk) {
     t: 0.15,
     fn: () => {
       const hx = P.x + dx * 28, hy = P.y + dy * 20;
-      addFx(baseFx(sk, { kind: 'slash', x: P.x, y: P.y - 26, dir, t: 0, dur: 0.28 + R * 0.04, r: 72 * (0.85 + R * 0.06) }));
+      /* v20(안 B): 돌진 스킬 slash 궤적 제거 → 작은 충격 링 + 스파크 (판정·피해는 그대로) */
+      addFx(baseFx(sk, { kind: 'shock_ring', x: hx, y: hy - 6, t: 0, dur: 0.36 + R * 0.04, r: 46 * (0.9 + R * 0.06), thin: true }));
       addFx(baseFx(sk, { kind: 'burst', x: hx, y: hy - 22, t: 0, dur: 0.34 + R * 0.04, r: 62 + R * 10 }));
       addFx(baseFx(sk, { kind: 'impact_el', x: hx, y: hy - 4, dir, t: 0, dur: 0.55 + R * 0.08, r: 54 + R * 12, seed: Math.random() * 10 }));
       if (R >= 3) addFx(baseFx(sk, { kind: 'magic_circle', x: hx, y: hy, t: 0, dur: 0.95, r: 58 + R * 12, seed: Math.random() * 10 }));
-      spawnParticles(hx, hy - 20, 10 + R * 5, sk.color, sk.element === 'fire' ? 'ember' : sk.element === 'ice' ? 'hex' : 'spark');
+      spawnParticles(hx, hy - 20, 12 + R * 6, sk.color, sk.element === 'fire' ? 'ember' : sk.element === 'ice' ? 'hex' : 'spark');
+      spawnParticles(hx, hy - 14, 5 + R * 2, sk.hot || '#ffffff', 'spark');
       for (let h = 0; h < hits; h++) {
         S.delayed.push({ t: h * 0.11, fn: () => {
           for (const m of monstersInRadius(hx, hy, 74)) hitMonster(m, sk, 1, { fromX: P.x, fromY: P.y });
-          if (h > 0) addFx(baseFx(sk, { kind: 'slash', x: P.x, y: P.y - 26, dir, t: 0, dur: 0.26, r: 70 }));
+          if (h > 0) {
+            addFx(baseFx(sk, { kind: 'shock_ring', x: hx, y: hy - 4, t: 0, dur: 0.3, r: 42, thin: true }));
+            spawnParticles(hx, hy - 16, 5, sk.color, 'spark');
+          }
         } });
       }
       S.cam.shake = Math.max(S.cam.shake, 4.5 + R);
@@ -2290,14 +2302,27 @@ function castAoeSelf(sk) {
   const r = sk.radius || 160;
   const hits = Math.min(sk.hits || 1, 4);
   const style = sk.fxStyle || 'blade';
+  /* v20(안 B): 스킬 대형 검 궤적(blade·storm)은 작은 충격 링 + 스파크/파편으로 대체.
+     다른 속성(frost·quake·void·star) 연출은 기존 그대로 둔다. 판정·데미지는 무변경. */
+  const trailStyle = style === 'blade' || style === 'storm';
   if (sk.spin) P.attack = { t: 0, dur: 0.46, dir: P.facing, hit: false, spin: true, color: sk.color };
   else P.attack = { t: 0, dur: 0.32, dir: P.facing, hit: true, cast: true, color: sk.color };
-  addFx(baseFx(sk, { kind: 'nova', x: P.x, y: P.y - 20, t: 0, dur: 0.5 + R * 0.05, r }));
-  addFx(baseFx(sk, { kind: style, x: P.x, y: P.y - 6, t: 0, dur: 0.58 + R * 0.1, r }));
   const STYLE_EL = { frost: 'ice', quake: 'earth', void: 'void', star: 'star', storm: 'wind', blade: 'physical' };
-  addFx({ ...baseFx(sk, { kind: 'impact_el', x: P.x, y: P.y, t: 0.02, dur: 0.78 + R * 0.12, r: r * 0.95, seed: Math.random() * 10 }), el: STYLE_EL[style] || sk.element });
-  if (R >= 2) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.05, dur: 0.62, r: r * 0.8, thin: R < 3 }));
-  if (R >= 4) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.22, dur: 0.62, r: r * 1.12, thin: true }));
+  if (trailStyle) {
+    const ringR = Math.min(r * 0.42, 78); // 전체(반경 250) 스킬도 화면을 덮지 않는 작은 링
+    addFx(baseFx(sk, { kind: 'shock_ring', x: P.x, y: P.y - 8, t: 0, dur: 0.46 + R * 0.04, r: ringR, thin: true }));
+    if (R >= 2) addFx(baseFx(sk, { kind: 'shock_ring', x: P.x, y: P.y - 8, t: 0.06, dur: 0.5, r: ringR * 0.8, thin: true }));
+    addFx({ ...baseFx(sk, { kind: 'impact_el', x: P.x, y: P.y, t: 0.02, dur: 0.66 + R * 0.1, r: Math.min(r * 0.42, 88), seed: Math.random() * 10 }), el: STYLE_EL[style] || sk.element });
+    if (R >= 2) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.05, dur: 0.56, r: ringR * 0.95, thin: true }));
+    if (R >= 4) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.22, dur: 0.56, r: Math.min(ringR * 1.15, 92), thin: true }));
+    spawnParticles(P.x, P.y - 26, 10 + R * 4, sk.hot || '#ffffff', 'spark');
+  } else {
+    addFx(baseFx(sk, { kind: 'nova', x: P.x, y: P.y - 20, t: 0, dur: 0.5 + R * 0.05, r }));
+    addFx(baseFx(sk, { kind: style, x: P.x, y: P.y - 6, t: 0, dur: 0.58 + R * 0.1, r }));
+    addFx({ ...baseFx(sk, { kind: 'impact_el', x: P.x, y: P.y, t: 0.02, dur: 0.78 + R * 0.12, r: r * 0.95, seed: Math.random() * 10 }), el: STYLE_EL[style] || sk.element });
+    if (R >= 2) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.05, dur: 0.62, r: r * 0.8, thin: R < 3 }));
+    if (R >= 4) addFx(baseFx(sk, { kind: 'ringwave', x: P.x, y: P.y - 8, t: 0.22, dur: 0.62, r: r * 1.12, thin: true }));
+  }
   spawnParticles(P.x, P.y - 26, 16 + R * 8, sk.color, style === 'frost' ? 'hex' : style === 'quake' ? 'shard' : 'spark');
   if (R >= 3) spawnParticles(P.x, P.y - 30, 10, sk.hot || '#ffffff', style === 'star' || style === 'void' ? 'star' : 'ember');
   S.cam.shake = Math.max(S.cam.shake, 5 + R);

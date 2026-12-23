@@ -1,6 +1,6 @@
 # HANDOFF.md — 《엘도니아 크로니클》 AI 협업 인수인계 문서
 
-> 최종 갱신: 2026-12-22 (v19) · 공용 문서 (피클 ↔ 뮤즈)
+> 최종 갱신: 2026-12-24 (v20) · 공용 문서 (피클 ↔ 뮤즈)
 > 이 파일은 두 AI 비서가 같은 저장소에서 안전하게 함께 작업하기 위한 **규칙 + 현재 상태** 기록이다.
 > 작업 전에 항상 최신 `main`을 받은 뒤, 이 문서를 먼저 읽는다.
 
@@ -10,8 +10,8 @@
 
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
-- **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug`
-- **현재 버전**: **v19** · 커밋 `191db7d`(+ 문서 커밋) · 캐시 버스터 **`?v=20261222_27`**
+- **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug` · 도감·검수 페이지 `/preview.html`
+- **현재 버전**: **v20** · 커밋 (아래 §7) · 캐시 버스터 **`?v=20261224_1`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
@@ -99,7 +99,17 @@ eldonia-chronicle/
 
 ---
 
-## 5. 현재 최신 상태 — v19 (2026-12-22)
+## 5. 현재 최신 상태 — v20 (2026-12-24)
+
+- **v20: 원정 스킬 검 궤적 정리(안 B) + 별도 도감·검수 페이지 `preview.html`** — 수정/신규 파일: `src/js/scenes/fieldRpg.js` · `preview.html`(신규) · `src/js/preview.js`(신규) · `src/css/preview.css`(신규) · `tools/build-web.mjs`(www에 preview.html 포함) · `HANDOFF.md` · `README.md` (그 외 21개 파일은 `?v=20261224_1` 치환만).
+  1. **스킬 대형 검 궤적 제거 → 작은 충격 링 + 스파크** — `fieldRpg.js`의 `castArc`(spin의 큰 `nova` r=range·`blade` 제거 → `shock_ring` r=range×0.40/0.32 · 스파크), `castArc` 비spin(대형 `slash` 제거 → 전방 타격점 `shock_ring` r=range×0.30×(0.86+R×0.05) · 스파크), `castDashStrike`(`slash` 2곳 제거 → `shock_ring` r=44~52 · 스파크 추가; `burst`·`impact_el`은 유지), `castAoeSelf`(style `blade`·`storm`일 때 `nova`·`blade`/`storm`·대형 `ringwave`/`impact_el` 제거 → `ringR = min(r×0.42, 78)`인 `shock_ring` 1~2개 + `impact_el` r≤88 + `ringwave` ≤92 + 스파크. frost·quake·void·star 등 다른 속성 연출은 기존 그대로). 판정 범위(`range`/`radius`)·데미지·쿨타임·등급 시전 의식(`castRitual`)은 무변경. **`mythSlash`·`legSlash` 기본 공격 5컷과 일반 기본 공격 `slash`는 절대 무수정**.
+  2. **`/preview.html` 도감·검수 페이지** — 본편 `index.html`·기존 씬 코드 무수정, 독립 파일 3개로 제작. 실제 모듈(`items.js`·`gear.js`→`gear2.js`·`skills.js`→`skills2.js`·`chars.js`·`art.js`·`minigames/index.js`)을 `?v=20261224_1`로 직접 import해 데이터가 바뀌면 자동 반영. 다크 판타지 톤·모바일(390×844)·데스크톱 반응형, 상단 5탭 sticky 고정.
+     - **아이템**(5종): 아이콘(`ITEM_ICON_ART`)+이모지·이름·분류(소모품)·가격/상한·설명·검색.
+     - **장비**(315종): `gear2Art` 일러스트·이름·부위·등급·`✦ 유일`(6종 무지개 테두리)·속성·`gearStatText` 능력치 + 부위/등급/유일 필터·검색.
+     - **스킬**(120종): 아이콘(`s.icon`)·이름·직업(`CLASSES`)·속성(`ELEMENTS`)·타입·등급·부(`1부 공통/2부 전직/3부 초월`)·`위력 ×dmg · hits타 · 쿨 cd턴`·설명 + 직업/속성/등급 필터·검색.
+     - **캐릭터 외형**(14종): 일반 10·전설 3·초월 1 그룹, `charImg`·등급·표시 크기(`charScale`)·능력치 배율(`charMul` Lv.1→Lv.5)·패시브·설명 + 전설 3종·초월 **5컷 공격 모션 프레임 시트**(`atkFrames`, 92ms/컷)와 재생/일시정지·컷 선택 미리보기.
+     - **미니게임**(14종): `MG_INFO` 카드(이모지·이름·종류·설명·단계별 힌트·제한 시간) + 난이도 1~4단계 선택, 카드 탭 → `playMinigame({type, tier})` 모달에서 바로 플레이. 본편 세이브(localStorage) 무오염(검증: 실행 전후 `localStorage.length === 0`).
+  - 캐시 버스터 `?v=20261222_27` → `?v=20261224_1` 일괄(22개 파일 167곳 + 신규 preview 3파일). `node --check` 전 JS 통과 · `npm run web:build`. 헤드리스: `tmp/v20_preview_probe.py` 96/96(390×844·1280×900, 탭 5·필터·검색·이미지 깨짐 0·모션 재생/정지·미니게임 2종·sticky·가로 넘침 0·콘솔/에러 0), `tmp/v20_skill_probe.py` 40/40(스킬 5종 slash/blade/storm/nova 미사용·shock_ring·적중·기본 공격 slash 유지), `tmp/v20_regress_probe.py`(v19 회귀) 92/92. 스크린샷 `downloads/eldonia_v20_preview/`.
 
 - **v19: 전설 신수 3종(천둥 백호 · 황금 불사조 · 수정 용) 전용 기본 공격 5컷** — 수정 파일: `src/js/scenes/fieldRpg.js` · `src/js/data/chars.js` · `assets/chars/{thundertiger,goldenphoenix,crystaldragon}-atk{1..5}.webp` · `tools/make_v19_legend_atk.py` · `HANDOFF.md` · `README.md` (그 외 21개 파일은 `?v=20261222_27` 치환만).
   1. **5컷 키프레임 생성·정규화(15장)** — 각 캐릭터 원본(`assets/chars/{id}.png`) 기준 편집 → 크로마 배경(천둥 백호·수정 용 그린 `#00FF00`, 황금 불사조 블루 `#0000FC`) 제거·디스필 → `tools/make_v19_legend_atk.py`로 공통 캔버스 **1400×920 · axisX 700 · baseY 902 · figH 900**(v16/v18과 동일)에 정규화 → `assets/chars/{id}-atk{1..5}.webp`(103~165KB). 원본 생성키 `downloads/legend_atk_v19/*_raw*.png` · 육안 검수 시트 `sheet_{thundertiger,goldenphoenix,crystaldragon}_norm.png`.
@@ -161,6 +171,7 @@ eldonia-chronicle/
 
 ## 6. 열려 있는 논의 · 다음 단계
 
+- **v20 적용 완료 — 스킬 궤적 정리 + preview.html**: 스킬 충격 링 크기는 `fieldRpg.js` `castArc`/`castDashStrike`/`castAoeSelf`의 `shock_ring` 반경 상수(`range×0.30~0.40`, `ringR = Math.min(r×0.42, 78)`)로 조절. 도감 페이지는 `preview.html`·`src/js/preview.js`·`src/css/preview.css`(본편과 분리 — 데이터 모듈만 공유).
 - **v19 적용 완료 — 전설 3종 5컷 기본 공격**: 컷 경계·길이·타격 프레임은 `fieldRpg.js` 상단 `LEG_CUT1~4` · `LEG_ATK_DUR` · `LEG_HIT_P`, 속성별 색·궤적 각도는 `LEGEND_ATK` 한 곳에서 조절. 재현 스크립트 `tools/make_v19_legend_atk.py`.
 - **v18 적용 완료 — 원정 필드 체급 통일 + 초월 5컷 공격**: 필드 체급은 `fieldRpg.js` 상단 `FIELD_TIER_SCALE`(normal 1.00 · legend 1.20 · transcendent 1.35) 한 곳에서 조절, 초월 기본 공격 컷 경계·길이·타격 프레임은 같은 파일 `MYTH_CUT1~4` · `MYTH_ATK_DUR` · `MYTH_HIT_P` 상수에서 조절. 새 중간 2컷 재현 스크립트 `tools/make_v18_nebula_atk.py`.
 - **v17 적용 완료 — 초월 체급 30% 축소·전설 궤적 축소·원정 스킬 5칸**: 정일님 실플레이 피드백 3건을 원정 필드(`fieldRpg.js`·`fieldRpg.css`)에만 핀셋 반영. 초월 체급은 `FIELD_TRANSCENDENT_SCALE = 0.70` 한 곳에서 조절(v18에서 `FIELD_TIER_SCALE`로 대체), 전설 궤적은 `legendLayers`(size 배수)·`swLen`(0.52×size)에서 조절, 스킬 버튼은 `frSk0~4`/`.fr-medal.sk0~4` 5칸 부채꼴.
@@ -179,6 +190,7 @@ eldonia-chronicle/
 
 | 날짜 | 담당 | 브랜치 | 상태 | 수정 파일 | 내용 |
 |---|---|---|---|---|---|
+| 2026-12-24 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `preview.html`, `src/js/preview.js`, `src/css/preview.css`, `tools/build-web.mjs`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v20: 원정 스킬 대형 검 궤적(slash/blade/storm·spin nova) 제거 → 작은 shock_ring+스파크(안 B, 판정·데미지 무변경) · `/preview.html` 5탭 도감·검수(아이템·장비 315·스킬 120·캐릭터 14+5컷 모션·미니게임 14 바로 플레이) · `?v=20261224_1` |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/{thundertiger,goldenphoenix,crystaldragon}-atk{1..5}.webp`, `tools/make_v19_legend_atk.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v19: 전설 신수 3종 전용 기본 공격 5컷(키프레임 15장 정규화 · `A.leg` 5컷 경로 0.46s · `LEG_ATK_DPS_K` 1.15 · 속성별 `legSlash` 궤적 3종 · 속성 히트 플래시) · `?v=20261222_27` (`191db7d` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/nebuladragon-atk{1..5}.webp`, `tools/make_v18_nebula_atk.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v18: 원정 필드 체급 통일(일반 1.00 · 전설 1.20 · 초월 1.35 = 104 / 124.8 / 140.4px, `FIELD_TIER_SCALE`) · 초월 신수 기본 공격 3컷→5컷(컷 경계 0.18/0.36/0.60/0.80 · dur 0.50s · `MYTH_ATK_DPS_K` 1.25 · 신규 중간 2컷 생성·정규화) · `?v=20261222_26` (`4cee4eb` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/css/fieldRpg.css`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v17: 초월 신수 원정 필드 체급 ×0.70(30% 축소)+마법진·초승달 궤적 비례 축소 · 전설 신수 기본 공격 궤적 size 비례 축소(캐릭터 크기 유지) · 원정 스킬 버튼 3→5칸(표시·쿨타임·키 4/5·부채꼴 배치) · `?v=20261222_25` (`b2d260d` + 이 문서 커밋) |

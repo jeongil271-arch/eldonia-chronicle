@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#140e1e" />
+<meta name="description" content="《엘도니아 크로니클》 도감·검수 페이지 — 아이템·장비·스킬·캐릭터 외형·미니게임을 한눈에 확인하고 미니게임을 바로 테스트합니다." />
+<title>엘도니아 크로니클 · 도감·검수</title>
+<link rel="icon" href="assets/chars/acornsquirrel.png" />
+<link rel="stylesheet" href="src/css/base.css?v=20261224_1" />
+<link rel="stylesheet" href="src/css/minigames.css?v=20261224_1" />
+<link rel="stylesheet" href="src/css/preview.css?v=20261224_1" />
+</head>
+<body class="pv-body">
+<header class="pv-top" id="pvTop">
+  <div class="pv-brand">
+    <img class="pv-logo" src="assets/chars/face_dumplingcat.webp" alt="" />
+    <div class="pv-brand-txt">
+      <h1>엘도니아 크로니클 <span>도감 · 검수</span></h1>
+      <p>게임 데이터를 그대로 불러온 미리보기 — 본편 세이브와 분리되어 있습니다</p>
+    </div>
+  </div>
+  <nav class="pv-tabs" id="pvTabs" role="tablist" aria-label="도감 탭">
+    <button class="pv-tab" role="tab" data-tab="items" aria-selected="true"><i>🧪</i><span>아이템</span></button>
+    <button class="pv-tab" role="tab" data-tab="gear" aria-selected="false"><i>⚔️</i><span>장비</span></button>
+    <button class="pv-tab" role="tab" data-tab="skills" aria-selected="false"><i>✨</i><span>스킬</span></button>
+    <button class="pv-tab" role="tab" data-tab="chars" aria-selected="false"><i>🐾</i><span>캐릭터</span></button>
+    <button class="pv-tab" role="tab" data-tab="minigames" aria-selected="false"><i>🎮</i><span>미니게임</span></button>
+  </nav>
+</header>
+
+<div class="pv-controls" id="pvControls"></div>
+<main class="pv-main" id="pvMain" aria-live="polite"></main>
+<footer class="pv-foot">
+  <span>《엘도니아 크로니클》 도감·검수 페이지</span>
+  <span>아이템 5 · 장비 315 · 스킬 120 · 신수 14 · 미니게임 14</span>
+</footer>
+
+<div id="overlay" class="overlay-root pv-overlay"></div>
+<div id="toast" class="toast-root pv-toast"></div>
+<script type="module" src="src/js/preview.js?v=20261224_1"></script>
+</body>
+</html>
