@@ -492,3 +492,150 @@ body.pv-body::before {
   font-size: 11px; font-weight: 800; color: #7a5626;
   text-align: center; margin-top: 8px;
 }
+
+/* =========================================================
+   v21: 스킬 임팩트 미리보기 — 스킬 카드 버튼 · 모달 · 캔버스
+   ========================================================= */
+.pv-skill-card .pv-fx-open {
+  margin-top: 2px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  width: 100%; min-height: 32px; padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid #fff2c2;
+  background: linear-gradient(180deg, #ffe08a, #eeb43d);
+  color: #2e1d08;
+  font-size: 11.5px; font-weight: 900; letter-spacing: -.1px;
+  box-shadow: 0 2px 0 #8a5a12, 0 4px 12px rgba(247, 197, 82, .25);
+  transition: transform .08s ease, filter .12s ease;
+  cursor: pointer;
+}
+.pv-skill-card .pv-fx-open i { font-style: normal; font-size: 10px; }
+.pv-skill-card .pv-fx-open:hover { filter: brightness(1.06); }
+.pv-skill-card .pv-fx-open:active { transform: translateY(1px); box-shadow: 0 1px 0 #8a5a12; }
+
+body.pv-fx-lock { overflow: hidden; }
+
+.pv-fx-wrap {
+  position: fixed; inset: 0; z-index: 205;
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px;
+  background: rgba(6, 4, 12, .74);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pv-fx-card {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px 12px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(247, 197, 82, .55);
+  background: linear-gradient(180deg, #261c3c 0%, #171025 58%, #100b1b 100%);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .65), 0 0 0 1px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06);
+  color: var(--pv-ink);
+}
+.pv-fx-head { display: flex; align-items: center; gap: 9px; }
+.pv-fx-head .pv-skill-ico { width: 42px; height: 42px; }
+.pv-fx-head .pv-skill-ico img { width: 36px; height: 36px; }
+.pv-fx-title { min-width: 0; display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; }
+.pv-fx-name {
+  font-family: var(--font-title); font-weight: 400; font-size: 18px; line-height: 1.15;
+  color: #ffe9b0; letter-spacing: -.2px;
+  text-shadow: 0 1px 0 #000, 0 0 12px rgba(247, 197, 82, .3);
+  word-break: keep-all;
+}
+.pv-fx-x {
+  flex: none; align-self: flex-start;
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1.5px solid var(--pv-line-2);
+  background: rgba(255, 255, 255, .06);
+  color: var(--pv-ink); font-size: 15px; font-weight: 900; line-height: 1;
+  cursor: pointer;
+}
+.pv-fx-x:hover { border-color: var(--pv-gold); color: #fff3d0; }
+
+.pv-fx-rankbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; font-weight: 800; }
+.pv-fx-rankbadge {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid var(--tc, var(--pv-gold));
+  color: var(--pv-ink);
+  white-space: nowrap;
+}
+.pv-fx-rankbadge b { color: var(--tc, var(--pv-gold)); font-weight: 900; }
+.pv-fx-rankdesc { color: var(--pv-dim); font-weight: 700; }
+
+.pv-fx-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(236px, 45dvh, 430px);
+  border-radius: 14px;
+  border: 1.5px solid var(--pv-line-2);
+  background: #0c0a14;
+  overflow: hidden;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, .55);
+}
+.pv-fx-canvas { display: block; width: 100%; height: 100%; }
+.pv-fx-stage-tag {
+  position: absolute; left: 8px; top: 8px;
+  font-size: 10px; font-weight: 900; letter-spacing: .2px;
+  padding: 3px 8px; border-radius: 999px;
+  color: #ffe9b0; background: rgba(8, 5, 14, .68);
+  border: 1px solid rgba(247, 197, 82, .4);
+  pointer-events: none;
+}
+
+.pv-fx-chars {
+  display: flex; align-items: center; gap: 5px;
+  flex-wrap: wrap; padding-bottom: 2px;
+}
+.pv-fx-char {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 999px;
+  border: 1.5px solid var(--pv-line);
+  background: rgba(26, 20, 38, .85);
+  color: var(--pv-dim);
+  font-size: 11.5px; font-weight: 800; white-space: nowrap;
+  transition: all .12s ease;
+  cursor: pointer;
+}
+.pv-fx-char small { font-size: 9.5px; font-weight: 900; opacity: .8; padding-left: 1px; }
+.pv-fx-char.t-legend { border-color: rgba(255, 194, 71, .55); }
+.pv-fx-char.t-transcendent { border-color: rgba(155, 231, 255, .6); }
+.pv-fx-char:hover { color: #fff3d0; }
+.pv-fx-char.on {
+  color: #2e1d08;
+  background: linear-gradient(180deg, #ffe08a, #eeb43d);
+  border-color: #fff2c2;
+  box-shadow: 0 2px 8px rgba(247, 197, 82, .3);
+}
+.pv-fx-char.on small { opacity: .95; }
+
+.pv-fx-ctrl { display: flex; gap: 6px; }
+.pv-fx-ctrl .pv-btn { flex: 1 1 0; min-height: 38px; padding: 0 6px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.pv-fx-ctrl .pv-btn.on {
+  color: #2e1d08;
+  background: linear-gradient(180deg, #ffe08a, #eeb43d);
+  border-color: #fff2c2;
+  box-shadow: 0 2px 10px rgba(247, 197, 82, .3);
+}
+
+.pv-fx-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; font-weight: 800; }
+.pv-fx-stat { color: #ffe2a0; }
+.pv-fx-msg { color: var(--pv-dim); font-weight: 700; }
+.pv-fx-desc { font-size: 11.5px; }
+
+@media (min-width: 720px) {
+  .pv-fx-wrap { padding: 20px; }
+  .pv-fx-card { padding: 14px 16px 16px; gap: 10px; }
+  .pv-fx-stage { height: clamp(320px, 50dvh, 440px); }
+  .pv-fx-ctrl .pv-btn { flex: 0 0 auto; padding: 0 18px; }
+  .pv-fx-info { font-size: 12px; }
+}

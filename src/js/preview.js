@@ -7,18 +7,22 @@
    · 캐릭터   src/js/data/chars.js (14종 + 전설·초월 5컷 공격 모션)
    · 미니게임 src/js/minigames/index.js (14종 바로 플레이)
    ========================================================= */
-import { ITEMS, ITEM_MAX } from './data/items.js?v=20261224_1';
-import { ITEM_ICON_ART } from './art.js?v=20261224_1';
+import { ITEMS, ITEM_MAX } from './data/items.js?v=20261224_2';
+import { ITEM_ICON_ART } from './art.js?v=20261224_2';
 import {
   GEAR, RARITY, RARITY_ORDER, SLOTS, GEAR_ELEMENTS,
   gear2Art, gear2RarityLabel, gearStatText, GEAR2_UNIQUE_COUNT,
-} from './data/gear.js?v=20261224_1';
-import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261224_1';
+} from './data/gear.js?v=20261224_2';
+import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261224_2';
 import {
   CHARS, CHAR_BY_ID, CHAR_TIER, CHAR_MAX_LV,
   charImg, charMul, charScale, atkFrames, atkFrameMeta,
-} from './data/chars.js?v=20261224_1';
-import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261224_1';
+} from './data/chars.js?v=20261224_2';
+import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261224_2';
+import {
+  startSkillPreview, stopSkillPreview, replaySkillPreview, setSkillPreviewChar, resizeSkillPreview,
+  skillPreviewInfo, SKILL_PREVIEW_CHARS,
+} from './scenes/fieldRpg.js?v=20261224_2';
 
 /* 도감에 쓰는 보조 이름표 */
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.key, s.name]));
@@ -30,6 +34,12 @@ const SKILL_PARTS = ['1부 공통', '2부 전직', '3부 초월'];
 const ATK_CHARS = ['thundertiger', 'goldenphoenix', 'crystaldragon', 'nebuladragon'];
 const ATK_CUTS = ['준비', '가속', '정점', '팔로우스루', '마무리'];
 const ATK_FRAME_MS = 92; // 0.46초 공격 모션 ÷ 5컷
+/* 스킬 임팩트 미리보기 — 시전자 선택지(일반 대표 1종 + 전설 3종 + 초월)와 연출 등급 표시 */
+const FX_CHARS = SKILL_PREVIEW_CHARS.map((id) => CHAR_BY_ID[id]).filter(Boolean);
+const FX_CHAR_TIER = { normal: '일반', legend: '전설', transcendent: '초월' };
+const FX_RANK_DESC = { 1: '기본 시전', 2: '영웅 — 이중 충격파', 3: '전설 — 시전 의식', 4: '초월 — 천체 마법진' };
+const FX_AUTO_MS = 2300; // 자동 반복 간격
+const fxState = { open: false, skillId: null, charId: SKILL_PREVIEW_CHARS[0], auto: false, autoTimer: null, keyHandler: null, resizeHandler: null };
 /* 미니게임 종류 분류(카드의 '종류' 표시용) */
 const MG_KIND = {
   mine: '탐색', math: '계산', pairs: '기억', seq: '순서', color: '관찰', mole: '순발력',
@@ -72,6 +82,7 @@ const TABS = ['items', 'gear', 'skills', 'chars', 'minigames'];
 
 function setTab(tab) {
   if (!TABS.includes(tab)) tab = 'items';
+  closeSkillFx();
   stopAllAtk();
   state.tab = tab;
   state.q = '';
@@ -118,6 +129,7 @@ function renderControls() {
     parts.push(chipRow('직업', [{ key: 'all', name: '전체' }, { key: 'common', name: '1부 공통' }, ...clsKeys.map((k) => ({ key: k, name: CLASSES[k].name, color: CLASSES[k].color }))], state.skCls, 'cls'));
     parts.push(chipRow('속성', [{ key: 'all', name: '전체' }, ...Object.keys(ELEMENTS).map((k) => ({ key: k, name: ELEMENTS[k].name, color: ELEMENTS[k].color }))], state.skEl, 'el'));
     parts.push(chipRow('등급', [{ key: 'all', name: '전체' }, ...['common', 'rare', 'hero', 'legend', 'myth'].map((k) => ({ key: k, name: RARITY[k].name, color: RARITY[k].color }))], state.skRar, 'rar'));
+    parts.push(`<div class="pv-note">스킬 카드의 <b>▶ 이펙트 보기</b>를 누르면 실제 원정 필드의 스킬 연출(시전 의식·투사체·데미지 숫자)을 허수아비 3마리에게 그대로 재생합니다. 미리보기는 게임 세이브(<b>localStorage</b>)를 읽거나 쓰지 않습니다.</div>`);
   } else if (tab === 'chars') {
     parts.push(chipRow('등급', [
       { key: 'all', name: '전체' },
@@ -293,6 +305,7 @@ function renderSkills(q) {
       </div>
       <div class="pv-skill-stat">${s.dmg > 0 ? `위력 ×${Number(s.dmg).toFixed(2)} · ` : ''}${s.hits}타 · 쿨 ${s.cd}턴</div>
       <div class="pv-desc">${esc(s.desc)}</div>
+      <button type="button" class="pv-fx-open" data-fx="${esc(s.id)}" aria-label="${esc(s.name)} 스킬 이펙트 보기"><i>▶</i> 이펙트 보기</button>
     </div>`;
   }).join('')}</div>`;
 }
@@ -459,10 +472,137 @@ function toggleAtk(id) {
 }
 
 /* =========================================================
+   v21: 스킬 임팩트 미리보기 모달
+   — 실제 원정 필드(fieldRpg.js)의 스킬 시전 로직·이펙트·잔디 배경을 그대로 캔버스에 재생한다.
+   — 모달이 닫히거나 탭이 바뀌면 RAF 루프·자동 반복 타이머·이벤트 리스너를 모두 정리한다.
+   ========================================================= */
+const FX_RARITY_RANK = { common: 1, rare: 1, hero: 2, legend: 3, myth: 4 };
+
+function fxSkillById(id) { return SKILLS.find((s) => s.id === id) || null; }
+function fxSetMsg(text) { const el = $('#pvFxMsg'); if (el) el.textContent = text || ''; }
+function fxCharChipHtml(cur) {
+  return FX_CHARS.map((c) => `<button type="button" class="pv-fx-char t-${c.tier}${c.id === cur ? ' on' : ''}" data-char="${esc(c.id)}" data-tier="${esc(c.tier)}" aria-pressed="${c.id === cur}">${c.ico} ${esc(c.name)}<small>${FX_CHAR_TIER[c.tier] || ''}</small></button>`).join('');
+}
+
+function openSkillFx(skillId) {
+  const sk = fxSkillById(skillId);
+  if (!sk) return;
+  closeSkillFx();
+  const r = RARITY[sk.rarity] || { name: sk.rarity, color: '#9fb0c4' };
+  const el = ELEMENTS[sk.element] || { name: sk.element, color: '#d8b384' };
+  const rank = FX_RARITY_RANK[sk.rarity] || 1;
+  const cur = FX_CHARS.some((c) => c.id === fxState.charId) ? fxState.charId : FX_CHARS[0].id;
+  const overlay = $('#overlay');
+  const wrap = document.createElement('div');
+  wrap.className = 'pv-fx-wrap';
+  wrap.id = 'pvFxModal';
+  wrap.innerHTML = `
+    <div class="pv-fx-card" role="dialog" aria-modal="true" aria-label="${esc(sk.name)} 스킬 이펙트 미리보기" data-fx-skill="${esc(sk.id)}" data-fx-rank="${rank}">
+      <div class="pv-fx-head">
+        <div class="pv-skill-ico" style="--pv-rc:${r.color}"><img src="${esc(sk.icon)}" alt="" draggable="false" /></div>
+        <div class="pv-fx-title">
+          <div class="pv-fx-name">${esc(sk.name)}</div>
+          <div class="pv-meta">
+            <span class="pv-tag solid" style="--tc:${r.color}">${esc(r.name)}</span>
+            <span class="pv-tag" style="--tc:${el.color}">${esc(el.name)}</span>
+            <span class="pv-tag" style="--tc:#b7a6d6">${esc(CLASS_LABEL(sk.cls))}</span>
+            <span class="pv-tag" style="--tc:#b7a6d6">${esc(sk.type)}</span>
+          </div>
+        </div>
+        <button type="button" class="pv-fx-x" aria-label="닫기">✕</button>
+      </div>
+      <div class="pv-fx-rankbar">
+        <span class="pv-fx-rankbadge" style="--tc:${r.color}">등급 <b>${esc(r.name)}</b> · 연출 <b>R${rank}</b></span>
+        <span class="pv-fx-rankdesc">${FX_RANK_DESC[rank] || ''}</span>
+      </div>
+      <div class="pv-fx-stage" id="pvFxStage">
+        <canvas class="pv-fx-canvas" id="pvFxCanvas" aria-label="${esc(sk.name)} 인게임 스킬 이펙트"></canvas>
+        <span class="pv-fx-stage-tag">실제 원정 필드 연출</span>
+      </div>
+      <div class="pv-fx-chars" role="group" aria-label="시전자 선택">
+        <span class="pv-chip-label">시전자</span>
+        ${fxCharChipHtml(cur)}
+      </div>
+      <div class="pv-fx-ctrl">
+        <button type="button" class="pv-btn pv-fx-replay">⟲ 다시 재생</button>
+        <button type="button" class="pv-btn pv-fx-auto" aria-pressed="false">🔁 자동 반복</button>
+        <button type="button" class="pv-btn pv-fx-close">닫기</button>
+      </div>
+      <div class="pv-fx-info">
+        <span class="pv-fx-stat">${sk.dmg > 0 ? `위력 ×${Number(sk.dmg).toFixed(2)} · ` : ''}${sk.hits}타 · 쿨 ${sk.cd}턴</span>
+        <span class="pv-fx-msg" id="pvFxMsg">허수아비 3마리 (근접 · 중거리 · 주변)</span>
+      </div>
+      <div class="pv-desc pv-fx-desc">${esc(sk.desc)}</div>
+    </div>`;
+  overlay.append(wrap);
+  document.body.classList.add('pv-fx-lock');
+  fxState.open = true;
+  fxState.skillId = skillId;
+  fxState.auto = false;
+  fxState.charId = cur;
+
+  const canvas = $('#pvFxCanvas', wrap);
+  const started = startSkillPreview({ canvas, skillId, charId: cur });
+  if (!started) { closeSkillFx(); return; }
+
+  /* 다시 재생 */
+  $('.pv-fx-replay', wrap).addEventListener('click', () => { replaySkillPreview(); fxRestartAuto(); });
+  /* 자동 반복 (2.3초 간격) */
+  $('.pv-fx-auto', wrap).addEventListener('click', () => fxSetAuto(!fxState.auto));
+  /* 닫기 */
+  $('.pv-fx-x', wrap).addEventListener('click', closeSkillFx);
+  $('.pv-fx-close', wrap).addEventListener('click', closeSkillFx);
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) closeSkillFx(); });
+  /* 시전자 변경 — 즉시 반영 */
+  $$('.pv-fx-char', wrap).forEach((b) => b.addEventListener('click', () => {
+    const id = b.dataset.char;
+    if (!id || id === fxState.charId) return;
+    fxState.charId = id;
+    $$('.pv-fx-char', wrap).forEach((x) => { const on = x.dataset.char === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    setSkillPreviewChar(id);
+    fxRestartAuto();
+  }));
+  /* ESC 닫기 */
+  fxState.keyHandler = (e) => { if (e.key === 'Escape') { e.preventDefault(); closeSkillFx(); } };
+  document.addEventListener('keydown', fxState.keyHandler);
+  /* 창 크기 변경 → 캔버스·허수아비 재배치 */
+  fxState.resizeHandler = () => { resizeSkillPreview(); };
+  window.addEventListener('resize', fxState.resizeHandler);
+}
+
+function fxSetAuto(on) {
+  fxState.auto = !!on;
+  const btn = $('#pvFxModal .pv-fx-auto');
+  if (btn) { btn.classList.toggle('on', fxState.auto); btn.setAttribute('aria-pressed', String(fxState.auto)); }
+  if (fxState.autoTimer) { clearInterval(fxState.autoTimer); fxState.autoTimer = null; }
+  if (fxState.auto) {
+    fxState.autoTimer = setInterval(() => { if (fxState.open) replaySkillPreview(); }, FX_AUTO_MS);
+  }
+}
+function fxRestartAuto() { if (fxState.auto) fxSetAuto(true); }
+
+function closeSkillFx() {
+  if (fxState.autoTimer) { clearInterval(fxState.autoTimer); fxState.autoTimer = null; }
+  fxState.auto = false;
+  if (fxState.keyHandler) { document.removeEventListener('keydown', fxState.keyHandler); fxState.keyHandler = null; }
+  if (fxState.resizeHandler) { window.removeEventListener('resize', fxState.resizeHandler); fxState.resizeHandler = null; }
+  stopSkillPreview();
+  const wrap = $('#pvFxModal');
+  if (wrap) wrap.remove();
+  document.body.classList.remove('pv-fx-lock');
+  fxState.open = false;
+  fxState.skillId = null;
+}
+
+/* =========================================================
    이벤트 바인딩
    ========================================================= */
 function bindList() {
   const main = $('#pvMain');
+  // 스킬 카드 → 이펙트 미리보기 모달
+  $$('.pv-fx-open', main).forEach((b) => {
+    b.addEventListener('click', (e) => { e.stopPropagation(); openSkillFx(b.dataset.fx); });
+  });
   // 5컷 공격 모션
   $$('.pv-atk', main).forEach((panel) => {
     const id = panel.dataset.atk;
@@ -526,6 +666,10 @@ function boot() {
       gearUnique: GEAR.filter((g) => g.unique).length, skillsListed: SKILLS.length,
     }),
     atk: (id) => atkTimers.get(id) ? { idx: atkTimers.get(id).idx, playing: atkTimers.get(id).playing } : null,
+    fx: () => skillPreviewInfo(),
+    fxState: () => ({ open: fxState.open, skillId: fxState.skillId, charId: fxState.charId, auto: fxState.auto }),
+    openFx: (id) => openSkillFx(id),
+    closeFx: () => closeSkillFx(),
   };
   document.documentElement.dataset.pvReady = '1';
   console.info(`[preview] ready · items ${ITEMS.length} · gear ${GEAR.length} · skills ${SKILLS.length} · chars ${CHARS.length} · minigames ${MG_KEYS.length}`);

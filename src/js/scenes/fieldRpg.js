@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261224_1';
-import { sfx } from '../core/audio.js?v=20261224_1';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_1';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_1';
-import { ITEMS } from '../data/items.js?v=20261224_1';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_1';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_1';
-import { charFace, monArt } from '../art.js?v=20261224_1';
-import { openModal, toast } from '../core/ui.js?v=20261224_1';
+import { nf, clamp, tint } from '../core/util.js?v=20261224_2';
+import { sfx } from '../core/audio.js?v=20261224_2';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_2';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_2';
+import { ITEMS } from '../data/items.js?v=20261224_2';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_2';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_2';
+import { charFace, monArt } from '../art.js?v=20261224_2';
+import { openModal, toast } from '../core/ui.js?v=20261224_2';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -6247,9 +6247,11 @@ function spawnNear(n, minD = 300, maxD = 640) {
 
 /* ============================ v14: 이정표 자동 발견 · 근처 안내 · 구역 라벨 ============================ */
 function portalSaved(regionId) {
+  if (PV_MODE) return []; /* v21: 스킬 미리보기에서는 본편 localStorage를 읽지 않는다 */
   try { return JSON.parse(localStorage.getItem(`eldonia-portals-${regionId}`) || '[]'); } catch { return []; }
 }
 function portalSave() {
+  if (PV_MODE) return; /* v21: 스킬 미리보기에서는 본편 localStorage를 쓰지 않는다 */
   try { localStorage.setItem(`eldonia-portals-${S.region.id}`, JSON.stringify(S.portals.filter((p) => p.discovered).map((p) => p.id))); } catch {}
 }
 function updatePortals(dt) {
@@ -6542,4 +6544,413 @@ function drawMini() {
   g.fillStyle = '#8fd8ee'; g.strokeStyle = '#ffffff'; g.lineWidth = 2;
   g.beginPath(); g.arc(cx, cy, 4.6, 0, Math.PI * 2); g.fill(); g.stroke();
   g.strokeStyle = 'rgba(40,70,90,.55)'; g.lineWidth = 0.8; g.stroke();
+}
+
+/* ============================ v21: 스킬 임팩트 미리보기 (preview.html 전용) ============================
+   - preview.html 스킬 탭의 '▶ 이펙트 보기' 모달에서만 쓰는 진입 API.
+   - 본편 원정 필드(startFieldRpg · update · render · 스킬·FX 함수)의 동작과 화면은 바꾸지 않는다.
+   - 프리뷰 세션은 S를 따로 세팅하고, 실제 스킬 시전(useSkill → castRitual → castSkill),
+     허수아비 타격(hitMonster → damageMonster → addFloat), 이펙트·파티클·데미지 숫자·흔들림,
+     캐릭터·몬스터·청크 배경 렌더(drawFx · drawProjectile · drawParticle · drawFloat · drawPlayer ·
+     drawMonster · render)를 본편 코드 그대로 재사용한다.
+   - 본편 세이브(localStorage)는 읽지도 쓰지도 않는다(PV_MODE가 portalSaved/portalSave를 막는다). */
+let PV_MODE = false;          /* 프리뷰 중 localStorage 접근 차단 */
+let PV_SAVED_CHAR = null;     /* 프리뷰가 바꾼 state.char 원복용 */
+const PV_STATS = { atk: 56, hp: 1480, def: 8, crit: 15, red: 0, luck: 0, shardGain: 1, goldGain: 1, skillDmg: 1 };
+/* 시전자 선택지 — 일반 대표 1종 + 전설 신수 3종 + 초월 신수 */
+export const SKILL_PREVIEW_CHARS = ['cloudpup', 'thundertiger', 'goldenphoenix', 'crystaldragon', 'nebuladragon'];
+/* 스킬 등급 → 연출 등급(원정 필드 SKILL_FX_RANK와 동일) */
+export const SKILL_PREVIEW_RANK = { ...SKILL_FX_RANK };
+const PV_DUMMY_KEYS = ['m-slime', 'm-goblin', 'm-mushroom'];   /* 근접 · 중거리 · 주변 */
+const PV_DUMMY_HP = [1500, 1750, 1650];
+
+/* 더미 배치 — 화면 폭에 맞춰 간격을 줄이고, 카메라를 오른쪽(더미 쪽)으로 살짝 편향한다 */
+function pvLayout(vw) {
+  return {
+    near: { dx: Math.round(Math.min(96, vw * 0.27)), dy: -8 },
+    mid: { dx: Math.round(Math.min(200, vw * 0.50)), dy: 18 },
+    back: { dx: -Math.round(Math.min(92, vw * 0.24)), dy: 12 },
+    camOff: clamp(Math.round(vw * 0.12), 40, 72),
+  };
+}
+
+/* 시전자·더미 3마리 자리가 비어 있는 잔디/바닥 자리를 시작 광장 주변에서 찾는다 */
+function pvFindStageSpot() {
+  const s = S, baseX = s.player.x, baseY = s.player.y, L = pvLayout(s.vw);
+  const pts = [[0, 0], [L.near.dx, L.near.dy], [L.mid.dx, L.mid.dy], [L.back.dx, L.back.dy]];
+  const okAt = (ox, oy) => pts.every(([dx, dy]) => {
+    const x = baseX + ox + dx, y = baseY + oy + dy;
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    if (tx < 1 || ty < 1 || tx >= MW - 1 || ty >= MH - 1) return false;
+    const v = s.tiles[ty * MW + tx];
+    if (v === 2 || v === 3) return false; /* 물·다리 위는 피한다 */
+    return !blocked(x, y, 14);
+  });
+  for (let r = 0; r <= 7; r++) {
+    const n = r === 0 ? 1 : 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const ox = Math.round(Math.cos(a) * r * TILE * 0.5), oy = Math.round(Math.sin(a) * r * TILE * 0.5);
+      if (okAt(ox, oy)) return { x: baseX + ox, y: baseY + oy };
+    }
+  }
+  return { x: baseX, y: baseY };
+}
+
+function pvMakeDummy(slot, key, x, y, hp, i) {
+  const rnd = mulberry(hashStr(`pv:${key}:${i}`));
+  const m = {
+    key, name: monName(key), isBoss: false, elite: false, zt: 0,
+    dmgMul: 1, pattern: 'normal', distK: 0,
+    x, y, homeX: x, homeY: y, pvHomeX: x, pvHomeY: y, pvSlot: slot,
+    hp, maxHp: hp,
+    size: (MON_SIZE[key] || 58) * 1.08,
+    r: 19, aggro: 0, speed: 0, reach: 0,
+    state: 'dummy', wt: 0, wx: x, wy: y, windup: 0, atkCd: 99,
+    hitT: 0, kbx: 0, kby: 0, seed: rnd() * 10, flip: false,
+    dead: false, deadT: 0, lunge: 0, shock: 0, shockT: 0,
+    slowT: 0, stunT: 0, burnT: 0, burnTick: 0, burnDmg: 0,
+  };
+  S.monsters.push(m);
+  getImg(monArt(key));
+  return m;
+}
+
+function pvSpawnDummies(L) {
+  const s = S, P = s.player;
+  s.monsters.length = 0;
+  const defs = [
+    ['near', PV_DUMMY_KEYS[0], P.x + L.near.dx, P.y + L.near.dy, PV_DUMMY_HP[0]],
+    ['mid', PV_DUMMY_KEYS[1], P.x + L.mid.dx, P.y + L.mid.dy, PV_DUMMY_HP[1]],
+    ['back', PV_DUMMY_KEYS[2], P.x + L.back.dx, P.y + L.back.dy, PV_DUMMY_HP[2]],
+  ];
+  defs.forEach(([slot, key, x, y, hp], i) => pvMakeDummy(slot, key, x, y, hp, i));
+}
+
+function pvPlaceDummies(L) {
+  const s = S, P = s.player;
+  for (const m of s.monsters) {
+    const o = L[m.pvSlot];
+    if (!o) continue;
+    m.pvHomeX = Math.round(P.x + o.dx); m.pvHomeY = Math.round(P.y + o.dy);
+    m.x = m.pvHomeX; m.y = m.pvHomeY; m.homeX = m.x; m.homeY = m.y;
+    m.kbx = 0; m.kby = 0;
+  }
+}
+
+/* 체력 0 → 잠깐 쓰러진 뒤 자동 리셋 */
+function pvReviveDummy(m) {
+  m.dead = false; m.deadT = 0;
+  m.hp = m.maxHp;
+  m.hitT = 0; m.mythHitT = 0; m.legHitT = 0;
+  m.stunT = 0; m.slowT = 0; m.burnT = 0; m.burnTick = 0; m.burnDmg = 0;
+  m.kbx = 0; m.kby = 0; m.windup = 0;
+  m.x = m.pvHomeX; m.y = m.pvHomeY;
+  spawnParticles(m.x, m.y - m.size * 0.45, 10, '#c8f7a0', 'spark');
+}
+
+function pvUpdate(dt) {
+  const s = S, P = s.player;
+  s.time += dt;
+  /* --- 시전자 타이머 (본편 update와 같은 규칙) --- */
+  P.invuln = Math.max(0, P.invuln - dt);
+  P.hurtT = Math.max(0, P.hurtT - dt);
+  P.hasteT = Math.max(0, P.hasteT - dt);
+  P.atkBbT = Math.max(0, P.atkBbT - dt);
+  P.shieldT = Math.max(0, P.shieldT - dt);
+  if (P.skillPose) { P.skillPose.t += dt; if (P.skillPose.t >= P.skillPose.dur) P.skillPose = null; }
+  if (P.regenT > 0) {
+    P.regenT = Math.max(0, P.regenT - dt);
+    P.hp = Math.min(P.maxHp, P.hp + P.regenRate * dt);
+    P.regenFxT -= dt;
+    if (P.regenFxT <= 0) {
+      P.regenFxT = 0.75;
+      addFloat(P.x + (Math.random() - 0.5) * 30, P.y - 56 - Math.random() * 24, `+${nf(Math.round(P.regenRate * 0.75))}`, 'heal');
+      spawnParticles(P.x + (Math.random() - 0.5) * 26, P.y - 20, 3, '#c8f78a', 'leaf');
+    }
+  }
+  for (const sk of s.skills) sk.cdLeft = Math.max(0, sk.cdLeft - dt);
+  for (let i = P.ghosts.length - 1; i >= 0; i--) { P.ghosts[i].age += dt; if (P.ghosts[i].age > 0.34) P.ghosts.splice(i, 1); }
+  /* --- 돌진 스킬(lunge) 전진 --- */
+  if (P.lunge) {
+    P.lunge.t += dt;
+    const lp = clamp(P.lunge.t / P.lunge.dur, 0, 1);
+    const cur = P.lunge.dist * (1 - Math.pow(1 - lp, 2));
+    const step = cur - (P.lunge.prev || 0);
+    P.lunge.prev = cur;
+    if (step > 0) { P.x += P.lunge.dx * step; P.y += P.lunge.dy * step; }
+    if (P.lunge.t >= P.lunge.dur) P.lunge = null;
+  }
+  /* --- 스킬 시전 자세(attack) 진행 --- */
+  if (P.attack) { P.attack.t += dt; if (P.attack.t >= P.attack.dur) P.attack = null; }
+  /* --- 허수아비 3마리 --- */
+  for (const m of s.monsters) {
+    m.hitT = Math.max(0, m.hitT - dt);
+    if (m.mythHitT > 0) m.mythHitT = Math.max(0, m.mythHitT - dt);
+    if (m.legHitT > 0) m.legHitT = Math.max(0, m.legHitT - dt);
+    if (m.dead) {
+      m.deadT += dt;
+      if (m.deadT >= 0.55) pvReviveDummy(m);
+      continue;
+    }
+    if (m.burnT > 0) {
+      m.burnT -= dt; m.burnTick -= dt;
+      if (m.burnTick <= 0) {
+        m.burnTick = 0.5;
+        damageMonster(m, Math.max(1, m.burnDmg || 1), m.x, m.y - 20, false, true, '#ff8a3d');
+        if (m.dead) continue;
+      }
+    }
+    if (m.stunT > 0) m.stunT = Math.max(0, m.stunT - dt);
+    if (m.slowT > 0) m.slowT = Math.max(0, m.slowT - dt);
+    /* 넉백 감쇠 + 제자리 복귀 (허수아비) */
+    m.kbx *= Math.pow(0.0005, dt); m.kby *= Math.pow(0.0005, dt);
+    let mx = m.kbx, my = m.kby;
+    const hx = m.pvHomeX - m.x, hy = m.pvHomeY - m.y, hd = Math.hypot(hx, hy);
+    if (hd > 1.2) {
+      const back = Math.min(hd, (110 + hd * 3) * dt);
+      mx += (hx / hd) * back; my += (hy / hd) * back;
+    }
+    m.x += mx * dt; m.y += my * dt;
+    m.flip = P.x < m.x;
+  }
+  if (s.respawnQ.length > 24) s.respawnQ.length = 0;
+  /* --- 코인: 물리만 (획득·골드 반영 없음 — 본편 세이브 무오염) --- */
+  for (let i = s.coins.length - 1; i >= 0; i--) {
+    const c = s.coins[i]; c.age += dt;
+    if (c.z > 0 || c.vz > 0) {
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vx *= Math.pow(0.02, dt); c.vy *= Math.pow(0.02, dt);
+      c.vz -= 420 * dt; c.z += c.vz * dt;
+      if (c.z <= 0) { c.z = 0; c.vz = 0; }
+    }
+    if (c.age > 3.2) s.coins.splice(i, 1);
+  }
+  /* --- 예약된 스킬 후속 타격 (본편 update와 동일) --- */
+  if (s.delayed.length) {
+    const due = [];
+    for (let i = s.delayed.length - 1; i >= 0; i--) {
+      const d = s.delayed[i]; d.t -= dt;
+      if (d.t <= 0) { s.delayed.splice(i, 1); due.push(d); }
+    }
+    for (let i = due.length - 1; i >= 0; i--) due[i].fn();
+  }
+  /* --- 날아가는 투사체 (본편 update와 동일) --- */
+  for (let i = s.projectiles.length - 1; i >= 0; i--) {
+    const pr = s.projectiles[i];
+    pr.age += dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt;
+    pr.trailT -= dt;
+    if (pr.trailT <= 0) {
+      pr.trailT = 0.035;
+      s.particles.push({ x: pr.x, y: pr.y, vx: (Math.random() - 0.5) * 24, vy: (Math.random() - 0.5) * 24, life: 0.3, age: 0, color: pr.sk.color, kind: 'spark', s: 2.2 + Math.random() * 1.6, rot: Math.random() * 6 });
+    }
+    let hit = null;
+    for (const m of s.monsters) {
+      if (m.dead) continue;
+      if (Math.hypot(m.x - pr.x, (m.y - m.size * 0.45) - pr.y) < m.r + pr.r) { hit = m; break; }
+    }
+    if (hit || pr.age >= pr.life) { explodeProjectile(pr, pr.x, pr.y); s.projectiles.splice(i, 1); }
+  }
+  /* --- 이펙트/플로팅/파티클/앰비언트 (본편 update와 동일) --- */
+  for (let i = s.fx.length - 1; i >= 0; i--) { s.fx[i].t += dt; if (s.fx[i].t >= s.fx[i].dur) s.fx.splice(i, 1); }
+  for (let i = s.floats.length - 1; i >= 0; i--) { s.floats[i].age += dt; if (s.floats[i].age >= s.floats[i].life) s.floats.splice(i, 1); }
+  for (let i = s.particles.length - 1; i >= 0; i--) {
+    const p = s.particles[i];
+    p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.vx *= Math.pow(0.1, dt);
+    if (p.age >= p.life) s.particles.splice(i, 1);
+  }
+  for (const a of s.ambient) {
+    a.x += a.vx * dt; a.y += a.vy * dt; a.rot += a.vr * dt; a.ph += dt;
+    if (a.y > s.vh + 20) { a.y = -20; a.x = Math.random() * s.vw; }
+    if (a.x > s.vw + 20) { a.x = -20; a.y = Math.random() * s.vh * 0.5; }
+  }
+  /* --- 카메라: 시전자 고정 + 더미 쪽(오른쪽) 약간 편향 --- */
+  s.cam.x = P.x + s.pvCamOff;
+  s.cam.y = P.y - s.vh * 0.13;
+  s.cam.shake *= Math.pow(0.002, dt);
+  if (s.cam.shake < 0.2) s.cam.shake = 0;
+  if (s.cine) { s.cine.t += dt; if (s.cine.t >= s.cine.dur) s.cine = null; }
+  if (s.flash) { s.flash.t += dt; if (s.flash.t >= s.flash.dur) s.flash = null; }
+  if (s.castRitual) { s.castRitual.t += dt; if (s.castRitual.t >= 1.8) s.castRitual = null; }
+}
+
+function pvLoop(ts) {
+  if (!S || !S.preview) return;
+  const s = S;
+  let dt = (ts - s.last) / 1000;
+  s.last = ts;
+  if (!(dt > 0)) dt = 0.016;
+  dt = Math.min(dt, 0.05); /* 탭 전환 등으로 프레임이 밀렸을 때 폭주 방지 */
+  if (s.hitstop > 0) s.hitstop = Math.max(0, s.hitstop - dt);
+  else pvUpdate(dt);
+  render();
+  s.raf = requestAnimationFrame(pvLoop);
+}
+
+/* ---- 진입 API (preview.js 전용) ---- */
+export function startSkillPreview(opts = {}) {
+  const canvas = opts.canvas;
+  if (!canvas) return false;
+  if (S) stopSkillPreview();
+  const skillId = SKILL2_BY_ID[opts.skillId] ? opts.skillId : 'slash';
+  const charId = SKILL_PREVIEW_CHARS.includes(opts.charId) ? opts.charId : SKILL_PREVIEW_CHARS[0];
+  const theme = 'forest';
+  const T = THEMES[theme];
+  const region = { id: 'preview', name: '스킬 미리보기', theme, part: 1, key: null, rewards: { gold: 120, shards: 8, item: 'potion' } };
+  PV_SAVED_CHAR = state.char;
+  state.char = charId;
+  PV_MODE = true;
+  const rect = canvas.getBoundingClientRect();
+  const vw = Math.max(1, Math.round(rect.width) || 350);
+  const vh = Math.max(1, Math.round(rect.height) || 320);
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  canvas.width = Math.round(vw * dpr);
+  canvas.height = Math.round(vh * dpr);
+  const charTier = (CHAR_BY_ID[charId] || {}).tier || 'normal';
+  S = {
+    preview: true, pvSkillId: skillId, pvCharId: charId,
+    region, regionIdx: 0, part: 1, theme, T, root: canvas, canvas, ctx: canvas.getContext('2d'),
+    mini: null, mctx: null, miniCtx: null, overview: null,
+    rnd: mulberry(hashStr('field:preview')),
+    stats: { ...PV_STATS }, charTier,
+    tiles: new Uint8Array(MW * MH),
+    zones: [], zoneById: {}, palettes: null, lake: null,
+    structures: [], keepClear: [], portals: [], portalById: {}, chests: [],
+    spr: { tree: [], rock: [], chestClosed: null, chestOpen: null, ghost: null },
+    chunkCanvas: new Map(), chunkDataMap: new Map(),
+    pathPts: [], routes: [], bridgePlanks: [], bridgeSpans: [],
+    spawnTile: { x: 0, y: 0 },
+    player: {
+      x: 0, y: 0, vx: 0, vy: 0, hp: PV_STATS.hp, maxHp: PV_STATS.hp,
+      dir: 0, facing: 0, flip: false,
+      atkCd: 0, attack: null, dashT: 0, dashCd: 0, dashDx: 0, dashDy: 0,
+      invuln: 0, hurtT: 0, stepT: 0, downT: 0, hasteT: 0, kbx: 0, kby: 0, comboT: 0,
+      dustT: 0, lunge: null, skillPose: null,
+      atkBbT: 0, atkPct: 0, shieldT: 0, shieldPct: 0, regenT: 0, regenRate: 0, regenFxT: 0,
+      ghosts: [], ghostT: 0, lean: 0,
+    },
+    /* bossSpawned: true — 프리뷰에서는 killMonster가 보스 등장(spawnBoss → HUD DOM)을 부르지 않게 막는다 */
+    monsters: [], boss: null, bossSpawned: true, bossAlive: false,
+    respawnQ: [], coins: [], floats: [], fx: [], particles: [], ambient: [],
+    projectiles: [], delayed: [],
+    kills: 0, killsShown: 0, cleared: false, paused: false, time: 0, last: performance.now(), raf: 0, frame: 0,
+    hitstop: 0, timeScale: 1, forceCrit: false, dmgK: 1,
+    cam: { x: 0, y: 0, shake: 0 },
+    cine: null, flash: null, castRitual: null,
+    skills: [makeFieldSkill(SKILL2_BY_ID[skillId])],
+    joy: { active: false, id: null, dx: 0, dy: 0 }, keys: new Set(),
+    dpr, vw, vh, dom: {},
+    pvCamOff: 44, pvHome: { x: 0, y: 0 },
+  };
+  buildWorld();
+  buildSprites();
+  /* 미리보기 무대: 이정표·보물상자는 숨기고, 시작 광장 주변의 빈 잔디/바닥 자리에 선다 */
+  S.portals = []; S.portalById = {}; S.chests = [];
+  const spot = pvFindStageSpot();
+  const P = S.player;
+  P.x = spot.x; P.y = spot.y;
+  S.pvHome.x = spot.x; S.pvHome.y = spot.y;
+  const L = pvLayout(vw);
+  S.pvCamOff = L.camOff;
+  pvSpawnDummies(L);
+  /* 배경 앰비언트(나뭇잎) — 원정 필드와 같은 16개 */
+  for (let i = 0; i < 16; i++) S.ambient.push({ x: Math.random() * vw, y: Math.random() * vh, vx: 8 + Math.random() * 16, vy: 10 + Math.random() * 18, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 2, s: 4 + Math.random() * 4, ph: Math.random() * 6 });
+  /* 캐릭터·5컷 공격 프레임 이미지 프리로드 */
+  getImg(charImg(charId));
+  if (atkFrames[charId]) for (const u of atkFrames[charId]) getImg(u);
+  S.cam.x = P.x + S.pvCamOff; S.cam.y = P.y - vh * 0.13;
+  prewarmChunksSync(0);
+  S.raf = requestAnimationFrame(pvLoop);
+  return replaySkillPreview();
+}
+
+export function stopSkillPreview() {
+  if (!S || !S.preview) return false;
+  const s = S;
+  S = null;
+  if (s.raf) cancelAnimationFrame(s.raf);
+  for (const rec of s.chunkCanvas.values()) { try { rec.canvas.width = 0; rec.canvas.height = 0; } catch { /* ignore */ } }
+  s.chunkCanvas.clear(); s.chunkDataMap.clear();
+  PV_MODE = false;
+  if (PV_SAVED_CHAR != null) { state.char = PV_SAVED_CHAR; PV_SAVED_CHAR = null; }
+  return true;
+}
+
+export function replaySkillPreview() {
+  if (!S || !S.preview) return false;
+  const s = S, P = s.player, sk = s.skills[0];
+  if (!sk) return false;
+  /* 잔여 연출 정리 → 같은 자리에서 처음부터 다시 시전 */
+  s.fx.length = 0; s.floats.length = 0; s.particles.length = 0; s.projectiles.length = 0; s.delayed.length = 0;
+  s.coins.length = 0; s.respawnQ.length = 0; s.kills = 0; s.killsShown = 0;
+  s.cine = null; s.flash = null; s.castRitual = null; s.cam.shake = 0; s.hitstop = 0;
+  P.x = s.pvHome.x; P.y = s.pvHome.y;
+  P.vx = 0; P.vy = 0; P.lunge = null; P.attack = null; P.skillPose = null; P.ghosts.length = 0; P.lean = 0;
+  P.hasteT = 0; P.atkBbT = 0; P.shieldT = 0; P.regenT = 0; P.atkPct = 0; P.shieldPct = 0;
+  /* 회복 계열은 시전자 체력을 낮춰 둬야 회복 숫자·이펙트가 보인다 */
+  P.hp = (sk.kind === 'heal' || sk.kind === 'regen') ? Math.round(P.maxHp * 0.42) : P.maxHp;
+  /* 가장 가까운 허수아비(근접) 쪽을 바라본다 */
+  const tgt = s.monsters.find((m) => m.pvSlot === 'near') || s.monsters[0];
+  P.facing = tgt ? Math.atan2((tgt.y - 12) - (P.y - 20), tgt.x - P.x) : 0;
+  P.dir = P.facing;
+  P.flip = Math.cos(P.facing) < -0.05;
+  sk.cdLeft = 0;
+  s.pvCasts = (s.pvCasts || 0) + 1;
+  useSkill(0);
+  return true;
+}
+
+export function setSkillPreviewChar(charId) {
+  if (!S || !S.preview || !CHAR_BY_ID[charId]) return false;
+  state.char = charId;
+  S.pvCharId = charId;
+  S.charTier = CHAR_BY_ID[charId].tier || 'normal';
+  S.spr.ghost = null;
+  getImg(charImg(charId));
+  if (atkFrames[charId]) for (const u of atkFrames[charId]) getImg(u);
+  return replaySkillPreview();
+}
+
+export function resizeSkillPreview() {
+  if (!S || !S.preview) return false;
+  const s = S, c = s.canvas, r = c.getBoundingClientRect();
+  s.vw = Math.max(1, Math.round(r.width) || s.vw);
+  s.vh = Math.max(1, Math.round(r.height) || s.vh);
+  s.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  c.width = Math.round(s.vw * s.dpr);
+  c.height = Math.round(s.vh * s.dpr);
+  const L = pvLayout(s.vw);
+  s.pvCamOff = L.camOff;
+  pvPlaceDummies(L);
+  for (const rec of s.chunkCanvas.values()) { try { rec.canvas.width = 0; rec.canvas.height = 0; } catch { /* ignore */ } }
+  s.chunkCanvas.clear();
+  s.cam.x = s.player.x + s.pvCamOff; s.cam.y = s.player.y - s.vh * 0.13;
+  prewarmChunksSync(0);
+  return replaySkillPreview();
+}
+
+/* 검증용 읽기 전용 스냅샷 */
+export function skillPreviewInfo() {
+  if (!S || !S.preview) return null;
+  const s = S, P = s.player, sk = s.skills[0];
+  return {
+    skillId: s.pvSkillId, skillName: sk ? sk.name : '', kind: sk ? sk.kind : '', rank: sk ? sk.rank : 0, rarity: sk ? sk.rarity : '',
+    charId: s.pvCharId, tier: s.charTier, time: +s.time.toFixed(2), frames: s.frame, casts: s.pvCasts || 0,
+    fx: Array.from(new Set(s.fx.map((f) => f.kind))), fxCount: s.fx.length,
+    floats: s.floats.map((f) => ({ text: f.text, kind: f.kind })),
+    particles: s.particles.length, projectiles: s.projectiles.length, delayed: s.delayed.length,
+    castRitual: s.castRitual ? { id: s.castRitual.id, rank: s.castRitual.rank, t: +s.castRitual.t.toFixed(2) } : null,
+    cine: !!s.cine, flash: !!s.flash, shake: +s.cam.shake.toFixed(2),
+    player: {
+      x: Math.round(P.x), y: Math.round(P.y), facing: +P.facing.toFixed(2), hp: Math.round(P.hp), maxHp: P.maxHp,
+      buffs: { hasteT: +P.hasteT.toFixed(2), atkBbT: +P.atkBbT.toFixed(2), shieldT: +P.shieldT.toFixed(2), regenT: +P.regenT.toFixed(2) },
+      attack: P.attack ? { spin: !!P.attack.spin, cast: !!P.attack.cast, dir: +P.attack.dir.toFixed(2) } : null,
+    },
+    monsters: s.monsters.map((m) => ({
+      slot: m.pvSlot, key: m.key, hp: Math.round(m.hp), maxHp: m.maxHp, dead: !!m.dead,
+      x: Math.round(m.x), y: Math.round(m.y), stunT: +(m.stunT || 0).toFixed(2), slowT: +(m.slowT || 0).toFixed(2), burnT: +(m.burnT || 0).toFixed(2),
+    })),
+    cam: { x: Math.round(s.cam.x), y: Math.round(s.cam.y) },
+    vw: s.vw, vh: s.vh, dpr: s.dpr,
+  };
 }

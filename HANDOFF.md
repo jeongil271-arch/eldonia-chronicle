@@ -1,6 +1,6 @@
 # HANDOFF.md — 《엘도니아 크로니클》 AI 협업 인수인계 문서
 
-> 최종 갱신: 2026-12-24 (v20) · 공용 문서 (피클 ↔ 뮤즈)
+> 최종 갱신: 2026-12-24 (v21) · 공용 문서 (피클 ↔ 뮤즈)
 > 이 파일은 두 AI 비서가 같은 저장소에서 안전하게 함께 작업하기 위한 **규칙 + 현재 상태** 기록이다.
 > 작업 전에 항상 최신 `main`을 받은 뒤, 이 문서를 먼저 읽는다.
 
@@ -10,8 +10,8 @@
 
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
-- **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug` · 도감·검수 페이지 `/preview.html`
-- **현재 버전**: **v20** · 커밋 `e0e47df`(+ 문서 커밋) · 캐시 버스터 **`?v=20261224_1`**
+- **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug` · 도감·검수 페이지 `/preview.html`(스킬 탭 각 스킬 카드 `▶ 이펙트 보기` → 인게임 스킬 임팩트 미리보기)
+- **현재 버전**: **v21** · 커밋 `(v21 커밋 SHA — 아래 §7)`(+ 문서 커밋) · 캐시 버스터 **`?v=20261224_2`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
@@ -99,7 +99,14 @@ eldonia-chronicle/
 
 ---
 
-## 5. 현재 최신 상태 — v20 (2026-12-24)
+## 5. 현재 최신 상태 — v21 (2026-12-24)
+
+- **v21: `preview.html` 스킬 탭 인게임 스킬 임팩트 미리보기** — 수정 파일: `src/js/scenes/fieldRpg.js`(프리뷰 전용 export API만 추가, 본편 동작·화면·로직 무변경) · `src/js/preview.js` · `src/css/preview.css` · `HANDOFF.md` · `README.md` (그 외 21개 파일은 `?v=20261224_2` 치환만; `preview.html`은 캐시 버스터 갱신만).
+  1. **스킬 카드 120종 전체에 `▶ 이펙트 보기` 버튼**(`.pv-fx-open`) → 모달(`#pvFxModal`, 모바일 390×844·데스크톱 반응형·360×660에서도 열림)에서 **실제 원정 필드(forest 테마 · 시작 광장 주변 잔디/바닥) 청크 배경 캔버스** 위에 허수아비 몬스터 3마리(근접 `m-slime` 1,500 · 중거리 `m-goblin` 1,750 · 주변 `m-mushroom` 1,650 HP — 체력 0이면 0.55초 뒤 자동 리셋, 넉백 후 제자리 복귀)와 시전자를 배치하고 **인게임과 같은 스킬 연출**을 재생한다.
+  2. **`fieldRpg.js` 최소 export/프리뷰 진입 API** — `startSkillPreview({canvas, skillId, charId})` · `stopSkillPreview()` · `replaySkillPreview()` · `setSkillPreviewChar(charId)` · `resizeSkillPreview()` · `skillPreviewInfo()` · `SKILL_PREVIEW_CHARS` · `SKILL_PREVIEW_RANK`. 프리뷰는 별도 `S` 세션을 세우고 본편 함수를 그대로 호출한다: `buildWorld()`·`buildSprites()`·`makeFieldSkill()`(→ `classifyFieldSkill`·`SKILL_FX_RANK`) · `useSkill(0)` → `castRitual`·`castSkill`(arc·dash_strike·projectile·sky_strike·aoe_self·aoe_far·meteor·pillar·heal·regen·shield·buff_atk·control 그대로) · `hitMonster`→`damageMonster`→`addFloat` · `render()`(drawFx·drawProjectile·drawParticle·drawFloat·drawPlayer·drawMonster·drawCine 등) · `pvUpdate(dt)`(FX/파티클/데미지 숫자/투사체/예약 타격/흔들림/암전·섬광/카메라). `PV_MODE` 가드로 `portalSaved`/`portalSave`(localStorage)를 막고, `bossSpawned:true`로 `killMonster`의 `spawnBoss()`(HUD DOM)를 막으며 코인은 획득·골드 반영 없이 물리만 — **본편 localStorage는 읽지도 쓰지도 않음**(검증: 전후 `localStorage.length === 0`). `state.char`는 프리뷰 중에만 임시로 바뀌고 `stopSkillPreview()`에서 원복.
+  3. **모달 UI·컨트롤** — 스킬 이름·등급 태그·속성·직업·타입 + **연출 등급 표시**(`등급 <등급> · 연출 R1~R4`: 일반/희귀 R1 기본 시전 · 영웅 R2 이중 충격파 · 전설 R3 시전 의식 · 초월 R4 천체 마법진) · **시전자 칩 5종**(구름멍[기본·일반] · 천둥 백호 · 황금 불사조 · 수정 용 · 성운 창세룡 — 누르면 즉시 체급·외형과 함께 재시전) · `⟲ 다시 재생`(잔여 연출 정리 후 같은 자리에서 재시전) · `🔁 자동 반복`(2.3초 간격 토글) · `닫기`/`X`/바깥 탭/`ESC` · 창 크기 변경 시 캔버스·허수아비 재배치. 닫기·탭 전환 시 RAF 루프·자동 반복 타이머·keydown/resize 리스너 정리.
+  4. **보조/버프/회복/보호막** — 회복(`heal`)·재생(`regen`)은 시전자 체력을 42%로 낮춰 `+숫자` 회복 플로팅이 보이게 하고, 보호막(`shield`·`hex_dome`)·공격/가속 버프(`buff`·오라)·봉쇄(`control`·`hex_flake`·기절 표시)도 그대로 동작.
+  - 캐시 버스터 `?v=20261224_1` → `?v=20261224_2` 일괄(24개 파일 177곳 — index.html·preview.html·src/**.js). `node --check` 전 JS 통과 · `npm run web:build`. 헤드리스: `tmp/v21_preview_probe.py` 390×844 **243/243** · 1280×900 **185/185**(스킬 12종·8종: 회전 검기·불꽃탄·화염구·천둥 일격·연쇄 번개·유성 낙하·창세의 일격·검의 우리(R4)·치유·민첩 강화·철벽 방어·빙옥 감옥 — 캔버스 픽셀 변화 diff·데미지 숫자·몬스터 HP 감소·시전자 변경(전설 3종·초월)·다시 재생·자동 반복 2회·닫기 4방식·탭 전환 정리·RAF 정지·resize·`localStorage.length === 0`·콘솔/페이지 에러 0·4xx 0·구버전 요청 0), `tmp/v21_extra_shots.py` 14/14(시전자 체급 비교·360×660 모달), 본편 회귀 `tmp/v21_skill_probe.py` 40/40(v20 스킬 `shock_ring`+스파크 유지) · `tmp/v21_regress_probe.py` 92/92(전설 3종·초월 5컷·일반 `slash` 유지). 스크린샷 `downloads/eldonia_v21_skill_preview/`.
 
 - **v20: 원정 스킬 검 궤적 정리(안 B) + 별도 도감·검수 페이지 `preview.html`** — 수정/신규 파일: `src/js/scenes/fieldRpg.js` · `preview.html`(신규) · `src/js/preview.js`(신규) · `src/css/preview.css`(신규) · `tools/build-web.mjs`(www에 preview.html 포함) · `HANDOFF.md` · `README.md` (그 외 21개 파일은 `?v=20261224_1` 치환만).
   1. **스킬 대형 검 궤적 제거 → 작은 충격 링 + 스파크** — `fieldRpg.js`의 `castArc`(spin의 큰 `nova` r=range·`blade` 제거 → `shock_ring` r=range×0.40/0.32 · 스파크), `castArc` 비spin(대형 `slash` 제거 → 전방 타격점 `shock_ring` r=range×0.30×(0.86+R×0.05) · 스파크), `castDashStrike`(`slash` 2곳 제거 → `shock_ring` r=44~52 · 스파크 추가; `burst`·`impact_el`은 유지), `castAoeSelf`(style `blade`·`storm`일 때 `nova`·`blade`/`storm`·대형 `ringwave`/`impact_el` 제거 → `ringR = min(r×0.42, 78)`인 `shock_ring` 1~2개 + `impact_el` r≤88 + `ringwave` ≤92 + 스파크. frost·quake·void·star 등 다른 속성 연출은 기존 그대로). 판정 범위(`range`/`radius`)·데미지·쿨타임·등급 시전 의식(`castRitual`)은 무변경. **`mythSlash`·`legSlash` 기본 공격 5컷과 일반 기본 공격 `slash`는 절대 무수정**.
@@ -171,6 +178,8 @@ eldonia-chronicle/
 
 ## 6. 열려 있는 논의 · 다음 단계
 
+- **v21 적용 완료 — preview.html 스킬 임팩트 미리보기**: 미리보기 세션은 `fieldRpg.js` 하단 `startSkillPreview`/`pvUpdate`/`pvLoop` 블록에 모여 있다. 허수아비 배치는 `pvLayout(vw)`(화면 폭에 따라 간격·카메라 편향 조절), 허수아비 키·HP는 `PV_DUMMY_KEYS`·`PV_DUMMY_HP`, 시전자 선택지는 `SKILL_PREVIEW_CHARS` 한 곳에서 조절. 스킬별 연출 차이를 바꾸려면 본편 `castSkill`/`castRitual`/`drawFx`를 고치면 미리보기에도 자동 반영된다.
+
 - **v20 적용 완료 — 스킬 궤적 정리 + preview.html**: 스킬 충격 링 크기는 `fieldRpg.js` `castArc`/`castDashStrike`/`castAoeSelf`의 `shock_ring` 반경 상수(`range×0.30~0.40`, `ringR = Math.min(r×0.42, 78)`)로 조절. 도감 페이지는 `preview.html`·`src/js/preview.js`·`src/css/preview.css`(본편과 분리 — 데이터 모듈만 공유).
 - **v19 적용 완료 — 전설 3종 5컷 기본 공격**: 컷 경계·길이·타격 프레임은 `fieldRpg.js` 상단 `LEG_CUT1~4` · `LEG_ATK_DUR` · `LEG_HIT_P`, 속성별 색·궤적 각도는 `LEGEND_ATK` 한 곳에서 조절. 재현 스크립트 `tools/make_v19_legend_atk.py`.
 - **v18 적용 완료 — 원정 필드 체급 통일 + 초월 5컷 공격**: 필드 체급은 `fieldRpg.js` 상단 `FIELD_TIER_SCALE`(normal 1.00 · legend 1.20 · transcendent 1.35) 한 곳에서 조절, 초월 기본 공격 컷 경계·길이·타격 프레임은 같은 파일 `MYTH_CUT1~4` · `MYTH_ATK_DUR` · `MYTH_HIT_P` 상수에서 조절. 새 중간 2컷 재현 스크립트 `tools/make_v18_nebula_atk.py`.
@@ -190,6 +199,7 @@ eldonia-chronicle/
 
 | 날짜 | 담당 | 브랜치 | 상태 | 수정 파일 | 내용 |
 |---|---|---|---|---|---|
+| 2026-12-24 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/preview.js`, `src/css/preview.css`, `preview.html`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v21: `preview.html` 스킬 탭 스킬 120종 `▶ 이펙트 보기` → 인게임 스킬 임팩트 미리보기 모달(실제 원정 필드 청크 배경 · 허수아비 3마리 자동 리셋 · 시전자 5종 즉시 변경 · 다시 재생/2.3초 자동 반복/R1~R4 연출 등급 · ESC·바깥·닫기·탭 전환 시 RAF 정리 · localStorage 무오염). `fieldRpg.js`는 프리뷰 전용 export API만 추가(본편 동작 무변경) · `?v=20261224_2` |
 | 2026-12-24 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `preview.html`, `src/js/preview.js`, `src/css/preview.css`, `tools/build-web.mjs`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v20: 원정 스킬 대형 검 궤적(slash/blade/storm·spin nova) 제거 → 작은 shock_ring+스파크(안 B, 판정·데미지 무변경) · `/preview.html` 5탭 도감·검수(아이템·장비 315·스킬 120·캐릭터 14+5컷 모션·미니게임 14 바로 플레이) · `?v=20261224_1` (`e0e47df` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/{thundertiger,goldenphoenix,crystaldragon}-atk{1..5}.webp`, `tools/make_v19_legend_atk.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v19: 전설 신수 3종 전용 기본 공격 5컷(키프레임 15장 정규화 · `A.leg` 5컷 경로 0.46s · `LEG_ATK_DPS_K` 1.15 · 속성별 `legSlash` 궤적 3종 · 속성 히트 플래시) · `?v=20261222_27` (`191db7d` + 이 문서 커밋) |
 | 2026-12-22 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `src/js/data/chars.js`, `assets/chars/nebuladragon-atk{1..5}.webp`, `tools/make_v18_nebula_atk.py`, `HANDOFF.md`, `README.md`, 캐시버스터(`src/**`, `index.html`) | v18: 원정 필드 체급 통일(일반 1.00 · 전설 1.20 · 초월 1.35 = 104 / 124.8 / 140.4px, `FIELD_TIER_SCALE`) · 초월 신수 기본 공격 3컷→5컷(컷 경계 0.18/0.36/0.60/0.80 · dur 0.50s · `MYTH_ATK_DPS_K` 1.25 · 신규 중간 2컷 생성·정규화) · `?v=20261222_26` (`4cee4eb` + 이 문서 커밋) |
