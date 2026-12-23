@@ -11,7 +11,7 @@
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
 - **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug` · 도감·검수 페이지 `/preview.html`(스킬 탭 각 스킬 카드 `▶ 이펙트 보기` → 인게임 스킬 임팩트 미리보기)
-- **현재 버전**: **v21** · 커밋 `(v21 커밋 SHA — 아래 §7)`(+ 문서 커밋) · 캐시 버스터 **`?v=20261224_2`**
+- **현재 버전**: **v21** · 커밋 `cfcb54c`(+ 문서 커밋) · 캐시 버스터 **`?v=20261224_2`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
