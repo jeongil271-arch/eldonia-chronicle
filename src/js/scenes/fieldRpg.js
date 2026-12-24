@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261224_2';
-import { sfx } from '../core/audio.js?v=20261224_2';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_2';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_2';
-import { ITEMS } from '../data/items.js?v=20261224_2';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_2';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_2';
-import { charFace, monArt } from '../art.js?v=20261224_2';
-import { openModal, toast } from '../core/ui.js?v=20261224_2';
+import { nf, clamp, tint } from '../core/util.js?v=20261224_3';
+import { sfx } from '../core/audio.js?v=20261224_3';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_3';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_3';
+import { ITEMS } from '../data/items.js?v=20261224_3';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_3';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_3';
+import { charFace, monArt } from '../art.js?v=20261224_3';
+import { openModal, toast } from '../core/ui.js?v=20261224_3';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -4044,9 +4044,10 @@ function drawPlayer(ctx, P, time) {
     ctx.restore();
   }
 
-  if (mythAtk || legAtk) {
+  if (mythAtk || legAtk || (isMyth && P.attack && (P.attack.cast || P.attack.swing || P.attack.lunge))) {
     /* v18: 초월 기본 공격은 5컷 키프레임 + mythSlash 궤적 FX가 담당
-       v19: 전설 기본 공격(천둥 백호·황금 불사조·수정 용)은 5컷 키프레임 + legSlash 속성 궤적 FX가 담당 — 기존 검 스윙 이펙트는 그리지 않는다 */
+       v19: 전설 기본 공격(천둥 백호·황금 불사조·수정 용)은 5컷 키프레임 + legSlash 속성 궤적 FX가 담당 — 기존 검 스윙 이펙트는 그리지 않는다
+       v22(안 A): 초월 캐릭터의 스킬 시전(cast/swing/lunge)은 옛날 긴 검·거대 붉은 호를 그리지 않는다 — 스킬 자체 이펙트만 */
   } else if (P.attack && !P.attack.spin) {
     const A = P.attack;
     const ac = A.color || '#96dcff';
