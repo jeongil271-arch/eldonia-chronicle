@@ -188,7 +188,7 @@ export const LOBBY_UI = {
 };
 
 /* 프로필 아바타용 얼굴 클로즈업 크롭 (assets/chars/face_<id>.webp · tools/make_v6_assets.py) */
-export const charFace = (id) => `assets/chars/face_${id || 'dumplingcat'}.webp`;
+export const charFace = (id) => (id === 'theomecha' || id === 'noctheron') ? `assets/chars/face_${id}.svg` : `assets/chars/face_${id || 'dumplingcat'}.webp`;
 
 /* 대치 구도용 시선 방향 — 왼쪽 아군은 오른쪽을, 오른쪽 적은 왼쪽을 바라본다.
    기본 그림의 시선이 반대인 것만 좌우 반전(scaleX(-1))한다. */

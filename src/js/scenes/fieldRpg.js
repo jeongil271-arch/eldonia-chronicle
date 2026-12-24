@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261224_3';
-import { sfx } from '../core/audio.js?v=20261224_3';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_3';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_3';
-import { ITEMS } from '../data/items.js?v=20261224_3';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_3';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_3';
-import { charFace, monArt } from '../art.js?v=20261224_3';
-import { openModal, toast } from '../core/ui.js?v=20261224_3';
+import { nf, clamp, tint } from '../core/util.js?v=20261224_4';
+import { sfx } from '../core/audio.js?v=20261224_4';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261224_4';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261224_4';
+import { ITEMS } from '../data/items.js?v=20261224_4';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261224_4';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261224_4';
+import { charFace, monArt } from '../art.js?v=20261224_4';
+import { openModal, toast } from '../core/ui.js?v=20261224_4';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -56,6 +56,8 @@ const CHAR_AURA = {
   thundertiger: ['#ffe27a', '#b9a6ff'],
   goldenphoenix: ['#ffd166', '#ff8a3d'],
   nebuladragon: ['#b9a6ff', '#7dd3fc'],
+  theomecha: ['#5eead4', '#facc15'],
+  noctheron: ['#a855f7', '#312e81'],
 };
 
 /* v18: 초월 신수(성운 창세룡) 기본 공격 5컷 키프레임 연출 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5) */
@@ -747,7 +749,7 @@ export function startFieldRpg(region) {
       })),
       attack: S.player.attack ? { p: +clamp(S.player.attack.t / S.player.attack.dur, 0, 1).toFixed(2), t: +S.player.attack.t.toFixed(3), dur: S.player.attack.dur, dir: +S.player.attack.dir.toFixed(2), myth: !!S.player.attack.myth, leg: !!S.player.attack.leg, spin: !!S.player.attack.spin, cast: !!S.player.attack.cast, cut: S.player.attack.myth && !S.player.attack.spin && !S.player.attack.cast ? mythCutOf(S.player.attack.t / S.player.attack.dur) : S.player.attack.leg && !S.player.attack.spin && !S.player.attack.cast ? legCutOf(S.player.attack.t / S.player.attack.dur) : -1 } : null,
       flip: !!S.player.flip, hitstop: +S.hitstop.toFixed(3), time: +S.time.toFixed(3), frame: S.frame,
-      mythFramesReady: (atkFrames[state.char] || atkFrames.nebuladragon || []).map((u) => { const im = getImg(u); return !!(im && im.complete && im.naturalWidth); }),
+      mythFramesReady: (atkFrames[state.char] || []).map((u) => { const im = getImg(u); return !!(im && im.complete && im.naturalWidth); }),
       fx: Array.from(new Set(S.fx.map((f) => f.kind))),
       fxDetail: S.fx.map((f) => ({ kind: f.kind, rank: f.rank || 0, el: f.el || '', r: Math.round(f.r || 0) })),
       cine: S.cine ? { t: +S.cine.t.toFixed(2), dur: S.cine.dur } : null,
@@ -1856,7 +1858,7 @@ function playerAttack() {
   const speed = P.hasteT > 0 ? 0.78 : 1;
   /* v18: 초월 신수 / v19: 전설 신수 3종 기본 공격은 5컷 키프레임이 매끄럽게 읽히도록 길게(초월 0.50초 · 전설 0.46초)
      피해 보정(MYTH_ATK_DPS_K / LEG_ATK_DPS_K)으로 기존 0.40초 주기 DPS 동일 */
-  const myth = S.charTier === 'transcendent';
+  const myth = S.charTier === 'transcendent' && !!atkFrames[state.char];
   const leg = !myth && S.charTier === 'legend' && !!LEGEND_ATK[state.char];
   const dur = myth ? MYTH_ATK_DUR : leg ? LEG_ATK_DUR : 0.30;
   P.atkCd = (myth ? MYTH_ATK_DUR : leg ? LEG_ATK_DUR : 0.40) * speed;
@@ -3693,7 +3695,7 @@ function drawPlayer(ctx, P, time) {
   const frameAtk = mythAtk || legAtk;
   const atkP = frameAtk ? clamp(P.attack.t / P.attack.dur, 0, 1) : 0;
   const mythCut = !frameAtk ? -1 : (mythAtk ? mythCutOf(atkP) : legCutOf(atkP));
-  const mythFrameUrl = mythCut >= 0 ? (atkFrames[state.char] || atkFrames.nebuladragon || [])[mythCut] : null;
+  const mythFrameUrl = mythCut >= 0 ? (atkFrames[state.char] || [])[mythCut] : null;
   const mythFrameImg = mythFrameUrl ? getImg(mythFrameUrl) : null;
   const useMythFrame = !!(mythFrameImg && mythFrameImg.complete && mythFrameImg.naturalWidth);
   const moving = Math.hypot(P.vx, P.vy) > 18 && P.dashT <= 0 && P.downT <= 0;

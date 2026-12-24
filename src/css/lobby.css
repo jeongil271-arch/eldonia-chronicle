@@ -683,7 +683,10 @@
 .fuse-card.missing { border-style: dashed; border-color: #cbb08a; background: #f4e8d2; }
 .fuse-card.missing img { filter: grayscale(1) opacity(.35); }
 .fuse-card .nm { font-size: 9px; font-weight: 900; color: #5b3a17; }
-.fuse-plus { font-size: 18px; font-weight: 900; color: #b98a44; text-align: center; }
+.fuse-desc { font-size: 8.5px; line-height: 1.35; color: #8a6b46; margin-top: 2px; }
+button.fuse-pick { cursor: pointer; font: inherit; }
+button.fuse-pick:active { transform: scale(.97); }
+.fuse-plus { font-size: 13px; font-weight: 900; color: #b98a44; text-align: center; }
 
 /* v12: 전설·초월 신수 체급 확대 — 발바닥 기준선(하단) 유지, 상단 HUD·하단 이름표 침범 없음.
    일반(만두냥 등)은 --cs가 붙지 않아 기존 규격 그대로다. */

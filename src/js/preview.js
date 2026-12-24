@@ -7,22 +7,22 @@
    · 캐릭터   src/js/data/chars.js (14종 + 전설·초월 5컷 공격 모션)
    · 미니게임 src/js/minigames/index.js (14종 바로 플레이)
    ========================================================= */
-import { ITEMS, ITEM_MAX } from './data/items.js?v=20261224_3';
-import { ITEM_ICON_ART } from './art.js?v=20261224_3';
+import { ITEMS, ITEM_MAX } from './data/items.js?v=20261224_4';
+import { ITEM_ICON_ART } from './art.js?v=20261224_4';
 import {
   GEAR, RARITY, RARITY_ORDER, SLOTS, GEAR_ELEMENTS,
   gear2Art, gear2RarityLabel, gearStatText, GEAR2_UNIQUE_COUNT,
-} from './data/gear.js?v=20261224_3';
-import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261224_3';
+} from './data/gear.js?v=20261224_4';
+import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261224_4';
 import {
   CHARS, CHAR_BY_ID, CHAR_TIER, CHAR_MAX_LV,
   charImg, charMul, charScale, atkFrames, atkFrameMeta,
-} from './data/chars.js?v=20261224_3';
-import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261224_3';
+} from './data/chars.js?v=20261224_4';
+import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261224_4';
 import {
   startSkillPreview, stopSkillPreview, replaySkillPreview, setSkillPreviewChar, resizeSkillPreview,
   skillPreviewInfo, SKILL_PREVIEW_CHARS,
-} from './scenes/fieldRpg.js?v=20261224_3';
+} from './scenes/fieldRpg.js?v=20261224_4';
 
 /* 도감에 쓰는 보조 이름표 */
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.key, s.name]));

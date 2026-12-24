@@ -1,20 +1,20 @@
-import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261224_3';
-import { sfx } from '../core/audio.js?v=20261224_3';
+import { h, icon, sleep, ri, pick, clamp, nf, shuffle, popText } from '../core/util.js?v=20261224_4';
+import { sfx } from '../core/audio.js?v=20261224_4';
 import {
   state, persist, addGold, addShards, spendGold, spendShards, itemCount, grantItem,
   charOwned, charLevel, charCards, cardsNeeded, charCanUpgrade, upgradeChar, openChar, addCharCard,
   addCodexChar, stageCleared, skinOwned, ownSkin,
-} from '../core/state.js?v=20261224_3';
-import { CHARS, CHAR_BY_ID, charImg, charScale, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGET, FUSE_SUCCESS_RATE, charMul, NEBULA_FORMS, setNebulaForm } from '../data/chars.js?v=20261224_3';
-import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261224_3';
-import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261224_3';
-import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261224_3';
-import { RANKS } from '../data/expedition.js?v=20261224_3';
-import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261224_3';
-import { playerStats } from '../core/state.js?v=20261224_3';
-import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261224_3';
-import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261224_3';
-import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261224_3';
+} from '../core/state.js?v=20261224_4';
+import { CHARS, CHAR_BY_ID, charImg, charScale, CHAR_MAX_LV, CHAR_TIER, CHAR_CARD_NEED, CHAR_DRAW_COST, CHAR_RATE_LINE1, CHAR_RATE_LINE2, CHAR_RATE_LEGEND, rollCharId, FUSE_MATERIALS, FUSE_TARGETS, FUSE_SUCCESS_RATE, charMul, NEBULA_FORMS, setNebulaForm } from '../data/chars.js?v=20261224_4';
+import { ZONES, STAGES, STAGE_BY_N, zoneOf, isBossStage, GIMMICK_INFO } from '../data/stages.js?v=20261224_4';
+import { SKINS, SKIN_BY_ID } from '../data/skins.js?v=20261224_4';
+import { ITEMS, ITEM_BY_ID } from '../data/items.js?v=20261224_4';
+import { RANKS } from '../data/expedition.js?v=20261224_4';
+import { toast, openModal, confirmModal, rewardCard, badge } from '../core/ui.js?v=20261224_4';
+import { playerStats } from '../core/state.js?v=20261224_4';
+import { sceneMarkup, ZONE_CARD, MEDAL, ART_SWORD, LOBBY_UI, UIA, charFace } from '../art.js?v=20261224_4';
+import { applyScene, applySkin, openSkinPicker, openShop } from './board.js?v=20261224_4';
+import { applyTestUnlock, isTestUnlocked } from '../core/unlock.js?v=20261224_4';
 
 const ZONE_SCENE = { forest: 'forest', canyon: 'canyon', sky: 'sky', ice: 'ice', fire: 'fire' };
 const RIBBON = {
@@ -212,7 +212,7 @@ function openCharSelect(root, hud, backdrop) {
   const TIER_SECTIONS = [
     { tier: 'normal', label: '일반 신수', desc: '뽑기 기본 풀 · 10종' },
     { tier: 'legend', label: '전설 신수', desc: '각 0.05% · 3종' },
-    { tier: 'transcendent', label: '초월 신수', desc: '전설 3종 합성 · 1종' },
+    { tier: 'transcendent', label: '초월 신수', desc: '전설 3종 합성 · 3종' },
   ];
   const tiles = [];
   TIER_SECTIONS.forEach((sec) => {
@@ -289,7 +289,7 @@ export function openGacha() {
   body.append(
     h('div', { class: 'row between' }, [
       h('b', { text: '신수 소환', style: 'font-size:15px;color:#5b3a17' }),
-      h('span', { class: 'tag gold', text: `${CHARS.filter((c) => charOwned(c.id)).length} / 14 보유` }),
+      h('span', { class: 'tag gold', text: `${CHARS.filter((c) => charOwned(c.id)).length} / ${CHARS.length} 보유` }),
     ]),
     preview,
     rates,
@@ -339,12 +339,30 @@ export function openUpgrade() {
   openModal({ title: '✨ 신수 강화', sub: '카드로 신수를 성장시켜요', body, actions: [{ label: '닫기', kind: 'ghost' }] });
 }
 
-/* ---------------- 성운 창세룡 합성 ---------------- */
+/* ---------------- 초월 합성 ---------------- */
+/* 합성 성공 시 초월 3종 중 1종 선택 (닫을 수 없음 — 반드시 고른다) */
+function chooseTranscendent() {
+  return new Promise((resolve) => {
+    const body = h('div');
+    const grid = h('div', { class: 'fuse-slot' });
+    FUSE_TARGETS.forEach((id) => {
+      const c = CHAR_BY_ID[id];
+      const card = h('button', { class: 'fuse-card fuse-pick' });
+      card.innerHTML = `<img src="${charImg(id)}" alt=""><div class="nm">${c.name}</div><div class="fuse-desc">${c.desc}</div>${charOwned(id) ? '<div class="fuse-desc">보유 중 · 카드 +1</div>' : ''}`;
+      card.addEventListener('click', () => { modal.close(); resolve(id); });
+      grid.append(card);
+    });
+    body.append(h('div', { class: 'confirm-body', style: 'margin-bottom:8px', html: '초월 합성에 성공했어요!<br>함께할 <b>초월 신수 1종</b>을 골라주세요.' }), grid);
+    const modal = openModal({ title: '🌌 초월 신수 선택', sub: '성운 창세룡 · 테오메카 · 녹테론', body, actions: [], dismissible: false });
+  });
+}
+
+
 export function openFuse() {
   const body = h('div');
   const has = FUSE_MATERIALS.map((id) => charOwned(id));
   const ownedCount = has.filter(Boolean).length;
-  const already = charOwned(FUSE_TARGET);
+  const ownedTargets = FUSE_TARGETS.filter((id) => charOwned(id));
   const slots = h('div', { class: 'fuse-slot' });
   FUSE_MATERIALS.forEach((id) => {
     const c = CHAR_BY_ID[id];
@@ -352,20 +370,25 @@ export function openFuse() {
     card.innerHTML = `<img class="${charOwned(id) ? '' : 'silhouette'}" src="${charImg(id)}" alt=""><div class="nm">${charOwned(id) ? c.name : '???'}</div>`;
     slots.append(card);
   });
-  const target = h('div', { class: 'fuse-card' });
-  target.innerHTML = `<img class="${already ? '' : 'silhouette'}" src="${charImg(FUSE_TARGET)}" alt=""><div class="nm">${already ? '성운 창세룡' : '???'}</div>`;
-  const resultRow = h('div', { class: 'fuse-result' }, [h('span', { class: 'fuse-plus', text: '↓' }), target]);
+  const targetGrid = h('div', { class: 'fuse-slot' });
+  FUSE_TARGETS.forEach((id) => {
+    const c = CHAR_BY_ID[id];
+    const card = h('div', { class: 'fuse-card' });
+    card.innerHTML = `<img class="${charOwned(id) ? '' : 'silhouette'}" src="${charImg(id)}" alt=""><div class="nm">${charOwned(id) ? c.name : '???'}</div><div class="fuse-desc">${c.desc}</div>`;
+    targetGrid.append(card);
+  });
+  const resultRow = h('div', { class: 'fuse-result' }, [h('span', { class: 'fuse-plus', text: '↓ 성공 시 3종 중 1종 선택' }), targetGrid]);
 
   body.append(
-    h('div', { class: 'confirm-body', style: 'margin-bottom:8px', html: `전설 신수 <b>3종을 모두 모아</b> 초월 신수 《성운 창세룡》에 도전합니다.<br>성공 확률 <b>30%</b> · 실패하면 재료 3종이 <b>모두 소멸</b>합니다.` }),
+    h('div', { class: 'confirm-body', style: 'margin-bottom:8px', html: `전설 신수 <b>3종을 모두 모아</b> 초월 신수 3종(성운 창세룡 · 테오메카 · 녹테론)에 도전합니다.<br>성공 확률 <b>30%</b> · 실패하면 재료 3종이 <b>모두 소멸</b>합니다.` }),
     slots,
     resultRow,
-    h('div', { class: 'rate-box', style: 'margin-top:9px', html: `현재 재료 보유 <b>${ownedCount} / 3</b>${already ? '<br>이미 성운 창세룡을 보유하고 있어요 (합성 시 카드 +1)' : ''}` }),
+    h('div', { class: 'rate-box', style: 'margin-top:9px', html: `현재 재료 보유 <b>${ownedCount} / 3</b>${ownedTargets.length ? `<br>보유 중인 초월 신수: <b>${ownedTargets.map((id) => CHAR_BY_ID[id].name).join(' · ')}</b> (다시 고르면 카드 +1)` : ''}` }),
   );
 
   openModal({
     title: '⚗️ 초월 합성',
-    sub: '전설 신수 3종 → 성운 창세룡',
+    sub: '전설 신수 3종 → 초월 신수 3종 중 선택',
     body,
     actions: [
       { label: '닫기', kind: 'ghost' },
@@ -388,12 +411,13 @@ export function openFuse() {
           persist();
           await sleep(300);
           if (success) {
-            const isNew = !charOwned(FUSE_TARGET);
-            openChar(FUSE_TARGET);
-            addCodexChar(FUSE_TARGET);
             sfx.win();
-            await rewardCard({ ico: 'i-crown', title: '합성 성공!', sub: '성운의 힘이 깨어났습니다', rows: [{ ico: 'i-shard', name: '성운 창세룡', amt: isNew ? '신수 획득' : '카드 +1' }], button: '확인' });
-            state.char = FUSE_TARGET;
+            const picked = await chooseTranscendent();
+            const isNew = !charOwned(picked);
+            openChar(picked);
+            addCodexChar(picked);
+            await rewardCard({ ico: 'i-crown', title: '합성 성공!', sub: '초월의 힘이 깨어났습니다', rows: [{ ico: 'i-shard', name: CHAR_BY_ID[picked].name, amt: isNew ? '신수 획득' : '카드 +1' }], button: '확인' });
+            state.char = picked;
             persist();
           } else {
             sfx.fail();
@@ -559,7 +583,7 @@ export function openSettings() {
       const row = h('div', { class: 'setting-row' });
       row.innerHTML = `<div class="meta">🧪 테스트 올언락<small>${on
         ? '현재 올언락 켜짐 · 골드 9,999,999 · 별 조각 99,999'
-        : '골드·신수 14종·장비 315종·스킬 120종·스킨 20종·74스테이지·열쇠·장식 10종 전부 개방'}</small></div>`;
+        : '골드·신수 16종·장비 315종·스킬 120종·스킨 20종·74스테이지·열쇠·장식 10종 전부 개방'}</small></div>`;
       const b = h('button', { class: 'btn xs gold-btn', text: '🧪 테스트 올언락 켜기' });
       b.addEventListener('click', () => {
         applyTestUnlock();

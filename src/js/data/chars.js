@@ -1,4 +1,4 @@
-/* 신수(캐릭터) 14종 — 일반 10 + 전설 신수 3 + 초월 신수 1
+/* 신수(캐릭터) 16종 — 일반 10 + 전설 신수 3 + 초월 신수 3
    eff 비율값(atk/hp/gold/red/tileBonus/healOnWin/skillDmg/shardGain)과
    수치값(crit/luck/mgBonus/startGold)으로 패시브를 표현한다. */
 export const CHARS = [
@@ -15,7 +15,9 @@ export const CHARS = [
   { id: 'crystaldragon', name: '수정 용',  tier: 'legend', ico: '💠', passive: '수정 비늘의 위엄', desc: '기본 능력치 1.45배 · 공격력 +28% · 치명타 +12% · 체력 +20%', eff: { atk: 0.28, crit: 12, hp: 0.20 } },
   { id: 'thundertiger',  name: '천둥 백호', tier: 'legend', ico: '⚡', passive: '벽력일섬', desc: '기본 능력치 1.45배 · 공격력 +32% · 치명타 +15% · 피해 감소 18%', eff: { atk: 0.32, crit: 15, red: 0.18 } },
   { id: 'goldenphoenix', name: '황금 불사조', tier: 'legend', ico: '🔥', passive: '불멸의 성염', desc: '기본 능력치 1.45배 · 체력 +30% · 공격력 +25% · 승리 시 15% 회복', eff: { hp: 0.30, atk: 0.25, healOnWin: 0.15, gold: 0.30 } },
-  { id: 'nebuladragon',  name: '성운 창세룡', tier: 'transcendent', ico: '🌌', passive: '성운 창세', desc: '기본 능력치 2.20배 · 공격력 +25% · 치명타 +15% · 스킬 피해 +25%', eff: { atk: 0.25, crit: 15, skillDmg: 0.25 } },
+  { id: 'nebuladragon',  name: '성운 창세룡', tier: 'transcendent', ico: '🌌', passive: '성운 창세', desc: '기본 능력치 2.20배 · 공격력 +25% · 치명타 +15% · 스킬 피해 +25%', eff: { atk: 0.25, crit: 15, skillDmg: 0.25 }, mul: 2.20 },
+  { id: 'theomecha',     name: '테오메카',   tier: 'transcendent', ico: '⚙️', passive: '천공 기계신의 장갑', desc: '기본 능력치 2.30배 · 체력 +45% · 받는 피해 30% 감소 · 공격력 +18%', eff: { hp: 0.45, red: 0.30, atk: 0.18 }, mul: 2.30 },
+  { id: 'noctheron',     name: '녹테론',     tier: 'transcendent', ico: '💀', passive: '영혼 수확', desc: '기본 능력치 2.10배 · 공격력 +42% · 치명타 +22% · 스킬 피해 +18%', eff: { atk: 0.42, crit: 22, skillDmg: 0.18 }, mul: 2.10 },
 ];
 
 export const CHAR_BY_ID = Object.fromEntries(CHARS.map((c) => [c.id, c]));
@@ -30,7 +32,9 @@ export const setNebulaForm = (form) => {
 };
 export const charImg = (id) => id === 'nebuladragon'
   ? (NEBULA_FORMS.find((f) => f.id === nebulaForm()) || NEBULA_FORMS[0]).img
-  : `assets/chars/${id}.png`;
+  : (id === 'theomecha' || id === 'noctheron')
+    ? `assets/chars/${id}.svg`
+    : `assets/chars/${id}.png`;
 
 /* v18: 초월 신수 기본 공격 5컷 키프레임 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5)
    1·3·5는 v16 확정 3컷 그대로, 2·4는 그 중간 자세를 새로 그려 같은 캔버스로 정규화했다.
@@ -80,7 +84,7 @@ export const CHAR_TIER = {
    일반 1.0 · 전설 신수 1.55 · 초월 신수 1.72 — 같은 화면에서 체급 차이가 확실히 보이도록. */
 export const CHAR_DISPLAY_SCALE = {
   crystaldragon: 1.55, thundertiger: 1.55, goldenphoenix: 1.55,
-  nebuladragon: 1.72,
+  nebuladragon: 1.72, theomecha: 1.72, noctheron: 1.72,
 };
 export const charScale = (id) => {
   const v = CHAR_DISPLAY_SCALE[id];
@@ -109,7 +113,8 @@ export const CHAR_GACHA_TABLE = [
 
 export const CHAR_DRAW_COST = { 1: 25, 10: 230 };
 export const FUSE_MATERIALS = ['crystaldragon', 'thundertiger', 'goldenphoenix'];
-export const FUSE_TARGET = 'nebuladragon';
+export const FUSE_TARGETS = ['nebuladragon', 'theomecha', 'noctheron'];
+export const FUSE_TARGET = FUSE_TARGETS[0]; /* 하위 호환 */
 export const FUSE_SUCCESS_RATE = 0.30;
 
 export function rollCharId(rng = Math.random) {
@@ -122,7 +127,8 @@ export function rollCharId(rng = Math.random) {
 }
 
 export const charMul = (id, lv) => {
-  const t = CHAR_TIER[(CHAR_BY_ID[id] || {}).tier || 'normal'];
+  const c = CHAR_BY_ID[id] || {};
+  const t = CHAR_TIER[c.tier || 'normal'];
   const l = Math.max(1, Math.min(CHAR_MAX_LV, lv || 1));
-  return t.base + t.per * (l - 1);
+  return (c.mul || t.base) + t.per * (l - 1);
 };

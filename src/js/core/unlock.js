@@ -2,7 +2,7 @@
    테스트용 한시적 올언락 모드
    - URL `?unlock=1` 접속 또는 설정 모달의 [🧪 테스트 올언락 켜기]
    - 골드 9,999,999 · 별 조각 99,999
-   - 신수 14종 전원 보유(전설 3 + 초월 《성운 창세룡》) · Lv.5 · 카드 10장
+   - 신수 16종 전원 보유(전설 3 + 초월 3종) · Lv.5 · 카드 10장
    - 장비 315종 전부 보유 + 강화석 9,999 + 소모품 5종 각 99개
    - 스킬 120종 전부 해금(Lv.10) · 3갈래 전직 자유 선택(74스테이지 개방)
    - 보드 스킨 20종 전부 보유
@@ -10,14 +10,14 @@
    - 마이룸 서버 유일 장식 10종 보유(테스트 전시 가능)
    - 설정의 [일반 세이브로 초기화]로 언제든 일반 초기 상태로 복귀
    ========================================================= */
-import { state, persist, normalizeFieldSlots } from './state.js?v=20261224_3';
-import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261224_3';
-import { GEAR2 } from '../data/gear2.js?v=20261224_3';
-import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261224_3';
-import { ITEM_IDS } from '../data/items.js?v=20261224_3';
-import { SKINS } from '../data/skins.js?v=20261224_3';
-import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261224_3';
-import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261224_3';
+import { state, persist, normalizeFieldSlots } from './state.js?v=20261224_4';
+import { CHARS, CHAR_MAX_LV } from '../data/chars.js?v=20261224_4';
+import { GEAR2 } from '../data/gear2.js?v=20261224_4';
+import { SKILLS2, SK_MAX } from '../data/skills2.js?v=20261224_4';
+import { ITEM_IDS } from '../data/items.js?v=20261224_4';
+import { SKINS } from '../data/skins.js?v=20261224_4';
+import { TOTAL_STAGES, PART_INFO, KEYS } from '../data/world.js?v=20261224_4';
+import { UNIQUE_DECOR } from '../scenes/room2.js?v=20261224_4';
 
 export const UNLOCK_GOLD = 9999999;
 export const UNLOCK_SHARDS = 99999;
@@ -34,7 +34,7 @@ export function applyTestUnlock() {
   state.gold = UNLOCK_GOLD;
   state.shards = UNLOCK_SHARDS;
 
-  /* 신수 14종 전원 보유 — Lv.5(최대) · 카드 10장 */
+  /* 신수 16종 전원 보유 — Lv.5(최대) · 카드 10장 */
   state.ownedChars = state.ownedChars || {};
   state.charCards = state.charCards || {};
   state.codex = state.codex || { chars: {}, gear: {}, skills: {} };
