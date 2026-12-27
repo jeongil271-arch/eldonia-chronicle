@@ -71,6 +71,20 @@ export const atkFrames = {
     'assets/chars/crystaldragon-atk4.webp',
     'assets/chars/crystaldragon-atk5.webp',
   ],
+  theomecha: [
+    'assets/chars/theomecha-atk1.svg',
+    'assets/chars/theomecha-atk2.svg',
+    'assets/chars/theomecha-atk3.svg',
+    'assets/chars/theomecha-atk4.svg',
+    'assets/chars/theomecha-atk5.svg',
+  ],
+  noctheron: [
+    'assets/chars/noctheron-atk1.svg',
+    'assets/chars/noctheron-atk2.svg',
+    'assets/chars/noctheron-atk3.svg',
+    'assets/chars/noctheron-atk4.svg',
+    'assets/chars/noctheron-atk5.svg',
+  ],
 };
 export const atkFrameMeta = { w: 1400, h: 920, axisX: 700, baseY: 902, figH: 900 };
 
