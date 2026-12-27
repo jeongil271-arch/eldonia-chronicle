@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261227_1';
-import { sfx } from '../core/audio.js?v=20261227_1';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261227_1';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261227_1';
-import { ITEMS } from '../data/items.js?v=20261227_1';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261227_1';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261227_1';
-import { charFace, monArt } from '../art.js?v=20261227_1';
-import { openModal, toast } from '../core/ui.js?v=20261227_1';
+import { nf, clamp, tint } from '../core/util.js?v=20261227_2';
+import { sfx } from '../core/audio.js?v=20261227_2';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261227_2';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261227_2';
+import { ITEMS } from '../data/items.js?v=20261227_2';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261227_2';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261227_2';
+import { charFace, monArt } from '../art.js?v=20261227_2';
+import { openModal, toast } from '../core/ui.js?v=20261227_2';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -100,6 +100,59 @@ const LEGEND_ATK = {
     sparkCols: ['#9fd8ff', '#b58cff', '#eaf2ff'],
     slash: { a0: -1.06, a1: 1.48 },
   },
+};
+
+/* v25: 초월 신수 기본 공격 궤적·이펙트 팔레트 — 캐릭터별 색으로 분기한다.
+   · noctheron(녹테론) = 은색 고온 코어(#FFFFFF·#E9D5FF) + 보라 궤적(#C084FC·#A855F7·#7C3AED·#4C1D95) + 은빛(#E8EEF8) 림
+   · theomecha(테오메카) = 은색 궤적(#FFFFFF·#E2E8F0·#CBD5E1·#94A3B8) + 아주 옅은 청록(#5EEAD4) 포인트
+   · 미등록(성운 창세룡)은 팔레트 없이 기존 v18 붉은·금빛 리터럴 경로를 그대로 쓴다(무변경).
+   색은 [r,g,b] 튜플로 두고 rgba(c, a)로 조립한다. */
+const MYTH_ATK = {
+  noctheron: {
+    /* 대형 초승달 궤적(mythSlash) */
+    bloom: [[192, 132, 252], [168, 85, 247], [124, 58, 237], [76, 29, 149]],
+    hot: [255, 255, 255], hot2: [233, 213, 255], mid: [192, 132, 252], main: [168, 85, 247], deep: [124, 58, 237], dark: [76, 29, 149],
+    line1: [168, 85, 247], line2: [192, 132, 252], lineHot: [255, 255, 255], wave: [216, 180, 254], rim: [232, 238, 248],
+    echo1: [192, 132, 252], echo2: [233, 213, 255], echo2Step: [0, -10, -4],
+    inner: [232, 238, 248], innerStep: [0, 0, 0],
+    flow: [216, 180, 254], flowStep: [0, -10, -10],
+    fCore: [255, 255, 255], fMid: [216, 180, 254], fOut: [168, 85, 247], fs1: [168, 85, 247], fs2: [255, 255, 255], fs3: [192, 132, 252],
+    /* 컷1 점화·컷2~3 파편·피격 */
+    ign: [[255, 255, 255], [216, 180, 254], [168, 85, 247], [88, 28, 135]],
+    ignLines: ['#7c3aed', '#a855f7', '#ffffff'], ignSparks: ['#ffffff', '#c084fc'],
+    igniteP: ['#a855f7', '#e9d5ff'],
+    burst: { shard: ['#e8eef8', '#8b5cf6'], star: '#ffffff', ember: ['#a855f7', '#c084fc'], spark: '#c084fc' },
+    hitSparks: '#e9d5ff', hitEmber: '#c084fc', hitShard: ['#e8eef8', '#a855f7'],
+    hitGlow: [[255, 255, 255], [192, 132, 252], [124, 58, 237]], hitRing: [216, 180, 254], hitCenter: [233, 213, 255],
+    /* 발밑 8각 별 마법진 */
+    circle: { base: [[48, 18, 96], [52, 20, 104], [96, 44, 180], [168, 85, 247], [192, 132, 252]], glow1: [168, 85, 247], glow2: [192, 132, 252], line: [233, 213, 255], diaGlow: [168, 85, 247], diaFill: [232, 238, 248], dot: [255, 255, 255] },
+  },
+  theomecha: {
+    /* 은색 궤적 — 백색 코어 + 은빛(#E2E8F0·#CBD5E1·#94A3B8) */
+    bloom: [[226, 232, 240], [203, 213, 225], [148, 163, 184], [100, 116, 139]],
+    hot: [255, 255, 255], hot2: [241, 245, 249], mid: [226, 232, 240], main: [203, 213, 225], deep: [148, 163, 184], dark: [100, 116, 139],
+    line1: [203, 213, 225], line2: [226, 232, 240], lineHot: [255, 255, 255], wave: [241, 245, 249], rim: [148, 163, 184],
+    echo1: [148, 163, 184], echo2: [226, 232, 240], echo2Step: [0, -8, -10],
+    inner: [153, 246, 228], innerStep: [0, -6, -10],       /* 아주 옅은 청록 포인트 */
+    flow: [241, 245, 249], flowStep: [0, -6, -6],
+    fCore: [255, 255, 255], fMid: [226, 232, 240], fOut: [148, 163, 184], fs1: [148, 163, 184], fs2: [255, 255, 255], fs3: [203, 213, 225],
+    ign: [[255, 255, 255], [226, 232, 240], [148, 163, 184], [100, 116, 139]],
+    ignLines: ['#94a3b8', '#cbd5e1', '#ffffff'], ignSparks: ['#ffffff', '#cbd5e1'],
+    igniteP: ['#cbd5e1', '#ffffff'],
+    burst: { shard: ['#e2e8f0', '#94a3b8'], star: '#ffffff', ember: ['#cbd5e1', '#e2e8f0'], spark: '#99f6e4' },
+    hitSparks: '#e2e8f0', hitEmber: '#cbd5e1', hitShard: ['#ffffff', '#94a3b8'],
+    hitGlow: [[255, 255, 255], [203, 213, 225], [148, 163, 184]], hitRing: [226, 232, 240], hitCenter: [241, 245, 249],
+    circle: { base: [[62, 74, 92], [66, 78, 96], [118, 132, 150], [203, 213, 225], [226, 232, 240]], glow1: [148, 163, 184], glow2: [203, 213, 225], line: [248, 250, 252], diaGlow: [148, 163, 184], diaFill: [255, 255, 255], dot: [153, 246, 228] },
+  },
+};
+
+/* v25: 초월 신수 기본 공격 5컷 키프레임 체급 보정 — 프레임(1400×920) 안 캐릭터 몸높이를 대기(idle)와 맞춘다.
+   · s = 프레임 전체 배율(대기 대비 ~1.0~1.05배가 되도록 몸높이 기준으로 측정)
+   · feet = 프레임 원본에서 발바닥이 닿는 y(1400×920 좌표) — 이 점을 기존 발밑 기준선 위치에 고정해 확대한다.
+   등록되지 않은 캐릭터(성운 창세룡·전설 3종·일반)는 원본 그대로(1.0). */
+const MYTH_FRAME_FIT = {
+  theomecha: { s: 1.75, feet: 838 },
+  noctheron: { s: 1.40, feet: 858 },
 };
 
 /* v18: 원정 필드 전용 체급 — 일반 1.00배(104px) · 전설 신수 1.20배(124.8px) · 초월 신수 1.35배(140.4px).
@@ -215,6 +268,8 @@ function hexA(hex, a) {
   const n = parseInt(s.length === 3 ? s.split('').map((c) => c + c).join('') : s, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
+/* v25: [r,g,b] 튜플 + 알파 → rgba() 문자열 (초월 캐릭터별 궤적 팔레트 MYTH_ATK용) */
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 function rr(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -2453,7 +2508,7 @@ function doAttackHit() {
     const crit = (S.forceCrit || Math.random() < S.stats.crit / 100);
     let dmg = baseAtk * (0.98 + Math.random() * 0.16) * hasteMul;
     if (crit) dmg *= 1.85;
-    damageMonster(m, Math.round(dmg), P.x, P.y, crit, false, null, !!A.myth, A.leg ? state.char : null);
+    damageMonster(m, Math.round(dmg), P.x, P.y, crit, false, null, !!A.myth, A.leg ? state.char : null, A.myth ? state.char : null);
     hitCount++;
   }
   /* v16: 초월 기본 공격 적중 순간 — 짧은 히트스톱(60ms) + 미세 화면 흔들림 */
@@ -2472,24 +2527,25 @@ function doAttackHit() {
   }
 }
 
-function damageMonster(m, dmg, fromX, fromY, crit, silent, color = null, myth = false, legEl = null) {
+function damageMonster(m, dmg, fromX, fromY, crit, silent, color = null, myth = false, legEl = null, mythEl = null) {
   if (m.dead) return;
   m.hp -= dmg;
   m.hitT = myth ? 0.22 : 0.15;
-  if (myth) m.mythHitT = 0.28; /* v16: 흰색 별 모양 히트 플래시 + 붉은 글로우 */
+  if (myth) { m.mythHitT = 0.28; m.mythHitEl = mythEl; } /* v16: 흰색 별 모양 히트 플래시 + 글로우 (v25: 캐릭터별 색) */
   if (legEl) { m.legHitT = 0.24; m.legHitEl = legEl; } /* v19: 전설 기본 공격 피격 — 속성색 별 히트 플래시 */
   const ang = Math.atan2(m.y - fromY, m.x - fromX);
   const kb = m.isBoss ? 26 : 150;
   m.kbx += Math.cos(ang) * kb; m.kby += Math.sin(ang) * kb;
   addFloat(m.x + (Math.random() - 0.5) * 16, m.y - m.size * 0.9, nf(dmg), crit ? (myth ? 'critM' : 'crit') : (myth ? 'dmgM' : 'dmg'));
   if (crit) { S.cam.shake = Math.max(S.cam.shake, 4.5); sfx.crit(); } else if (!silent) sfx.hit();
-  spawnParticles(m.x, m.y - m.size * 0.5, myth ? (crit ? 14 : 8) : (crit ? 8 : 4), myth ? '#ffd166' : (color || '#fff6c0'), 'spark');
+  const MP = myth ? (MYTH_ATK[mythEl] || null) : null;   /* v25: 초월 캐릭터별 궤적 팔레트(미등록 → 기존 붉은·금빛) */
+  spawnParticles(m.x, m.y - m.size * 0.5, myth ? (crit ? 14 : 8) : (crit ? 8 : 4), myth ? (MP ? MP.hitSparks : '#ffd166') : (color || '#fff6c0'), 'spark');
   if (myth) {
-    /* 초월 기본 공격 피격 — 붉은 불티 + 홍옥·금속 파편 */
-    spawnParticles(m.x, m.y - m.size * 0.52, crit ? 10 : 6, '#ff4a2e', 'ember');
+    /* 초월 기본 공격 피격 — 불티 + 파편 */
+    spawnParticles(m.x, m.y - m.size * 0.52, crit ? 10 : 6, MP ? MP.hitEmber : '#ff4a2e', 'ember');
     for (let i = 0; i < (crit ? 6 : 4); i++) {
       const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 150;
-      S.particles.push({ x: m.x, y: m.y - m.size * 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.42 + Math.random() * 0.25, age: 0, color: i % 2 ? '#d81e2c' : '#f2c14a', kind: 'shard', s: 2.2 + Math.random() * 1.8, rot: Math.random() * 6 });
+      S.particles.push({ x: m.x, y: m.y - m.size * 0.5, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.42 + Math.random() * 0.25, age: 0, color: i % 2 ? (MP ? MP.hitShard[0] : '#d81e2c') : (MP ? MP.hitShard[1] : '#f2c14a'), kind: 'shard', s: 2.2 + Math.random() * 1.8, rot: Math.random() * 6 });
     }
   } else if (legEl) {
     /* v19: 전설 기본 공격 피격 — 속성 파티클(천둥 스파크 · 불사조 불티/깃털 · 수정 파편) */
@@ -2916,6 +2972,7 @@ function update(dt) {
     if (A.myth) {
       /* v18: 초월 신수 기본 공격 5컷 — 준비(컷1) → 가속(컷2) → 정점 휘두르기(컷3: 대형 초승달 궤적·타격) → 팔로우스루(컷4: 궤적 확산) → 마무리(컷5: 궤적 페이드아웃) */
       const sz = 104 * fieldCharScale(state.char);
+      const MP = MYTH_ATK[state.char] || null;   /* v25: 캐릭터별 궤적 팔레트(성운 창세룡 등 미등록 → 기존 붉은·금빛) */
       /* 컷1(준비) — 검날 붉은 기운 점화: 불티가 모여든다 */
       if (p < MYTH_CUT1) {
         A.ignT = (A.ignT ?? 0) - dt;
@@ -2924,7 +2981,7 @@ function update(dt) {
           const px0 = P.x + (Math.random() - 0.5) * sz * 0.46, py0 = P.y - sz * (0.42 + Math.random() * 0.46);
           S.particles.push({
             x: px0 + (Math.random() - 0.5) * 14, y: py0 + 12, vx: (P.x - px0) * 0.9, vy: -22 - Math.random() * 34,
-            life: 0.22 + Math.random() * 0.14, age: 0, color: Math.random() < 0.55 ? '#ff3b2f' : '#ffd166',
+            life: 0.22 + Math.random() * 0.14, age: 0, color: Math.random() < 0.55 ? (MP ? MP.igniteP[0] : '#ff3b2f') : (MP ? MP.igniteP[1] : '#ffd166'),
             kind: Math.random() < 0.35 ? 'star' : 'ember', s: 1.8 + Math.random() * 2.2, rot: Math.random() * 6,
           });
         }
@@ -2932,7 +2989,7 @@ function update(dt) {
       /* 컷2(가속) 진입 — 대형 초승달 검 궤적 FX 시작(컷2~컷3 스윕 → 컷4 확산 → 컷5 페이드아웃) + 미세 잔상 */
       if (!A.slash && p >= MYTH_CUT1) {
         A.slash = true;
-        addFx({ kind: 'mythSlash', x: P.x, y: P.y - sz * 0.29, r: sz, dir: A.dir, flip: P.flip, t: 0,
+        addFx({ kind: 'mythSlash', el: state.char, x: P.x, y: P.y - sz * 0.29, r: sz, dir: A.dir, flip: P.flip, t: 0,
           dur: (1 - MYTH_CUT1) * MYTH_ATK_DUR, sweep: MYTH_SWEEP_P * MYTH_ATK_DUR, spread: (MYTH_CUT4 - MYTH_CUT3) * MYTH_ATK_DUR });
         P.ghosts.push({ x: P.x - Math.cos(A.dir) * 16, y: P.y - Math.sin(A.dir) * 8, flip: P.flip, age: 0 });
         if (P.ghosts.length > 5) P.ghosts.shift();
@@ -2961,8 +3018,9 @@ function update(dt) {
             const ty2 = Math.sin(rot) * tx + Math.cos(rot) * ty;
             const k2 = Math.random();
             const kind = k2 < 0.18 ? 'shard' : k2 < 0.5 ? 'star' : k2 < 0.8 ? 'ember' : 'spark';
-            const col = kind === 'shard' ? (Math.random() < 0.5 ? '#d81e2c' : '#f2c14a')
-              : kind === 'star' ? '#fff2c4' : kind === 'ember' ? (Math.random() < 0.5 ? '#ff5a2a' : '#ffd166') : '#ffb347';
+            const bc = MP ? MP.burst : null;   /* v25: 캐릭터별 파편·불티·별가루 색 */
+            const col = kind === 'shard' ? (Math.random() < 0.5 ? (bc ? bc.shard[0] : '#d81e2c') : (bc ? bc.shard[1] : '#f2c14a'))
+              : kind === 'star' ? (bc ? bc.star : '#fff2c4') : kind === 'ember' ? (Math.random() < 0.5 ? (bc ? bc.ember[0] : '#ff5a2a') : (bc ? bc.ember[1] : '#ffd166')) : (bc ? bc.spark : '#ffb347');
             S.particles.push({
               x: wx, y: wy,
               vx: flip * tx2 * spd * 0.7 + flip * Math.cos(aLoc) * 34, vy: ty2 * spd * 0.7 * 0.9 + Math.sin(aLoc) * 30,
@@ -3560,23 +3618,24 @@ function drawMonster(ctx, m, time) {
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.arc(m.x, m.y - size * 0.5, size * 0.56, 0, Math.PI * 2); ctx.fill();
   }
-  /* v16: 초월 기본 공격 피격 — 강렬한 흰색 별 모양 히트 플래시 + 붉은 글로우 */
+  /* v16: 초월 기본 공격 피격 — 강렬한 흰색 별 모양 히트 플래시 + 글로우 (v25: 캐릭터별 팔레트) */
   if (!m.dead && m.mythHitT > 0) {
     const mt = clamp(m.mythHitT / 0.28, 0, 1);
     const fa = Math.min(1, mt * 1.6);
+    const MP = MYTH_ATK[m.mythHitEl] || null;   /* 미등록(성운 창세룡) → 기존 붉은 글로우 그대로 */
     ctx.save();
     ctx.translate(m.x, m.y - size * 0.46);
     ctx.globalCompositeOperation = 'lighter';
     const rg2 = ctx.createRadialGradient(0, 0, 2, 0, 0, size * 0.98);
-    rg2.addColorStop(0, `rgba(255,74,42,${0.62 * fa})`);
-    rg2.addColorStop(0.5, `rgba(220,20,30,${0.34 * fa})`);
-    rg2.addColorStop(1, 'rgba(180,0,20,0)');
+    rg2.addColorStop(0, MP ? rgba(MP.hitGlow[0], 0.62 * fa) : `rgba(255,74,42,${0.62 * fa})`);
+    rg2.addColorStop(0.5, MP ? rgba(MP.hitGlow[1], 0.34 * fa) : `rgba(220,20,30,${0.34 * fa})`);
+    rg2.addColorStop(1, MP ? rgba(MP.hitGlow[2], 0) : 'rgba(180,0,20,0)');
     ctx.fillStyle = rg2; ctx.beginPath(); ctx.arc(0, 0, size * 0.98, 0, Math.PI * 2); ctx.fill();
     const grow = 1 + (1 - mt) * 0.55;
     ctx.rotate((1 - mt) * 0.5);
     const R1 = size * 0.72 * grow, R2 = R1 * 0.30;
-    /* 겉의 옅은 붉은-흰 테로 글로우 (shadowBlur 없이) */
-    ctx.fillStyle = `rgba(255,150,90,${0.42 * fa})`;
+    /* 겉의 옅은 테로 글로우 (shadowBlur 없이) */
+    ctx.fillStyle = MP ? rgba(MP.hitRing, 0.42 * fa) : `rgba(255,150,90,${0.42 * fa})`;
     ctx.beginPath();
     for (let i = 0; i < 16; i++) { const a2 = (i / 16) * Math.PI * 2; const rr2 = i % 2 ? R2 * 1.5 : R1 * 1.28; ctx.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); }
     ctx.closePath(); ctx.fill();
@@ -3584,7 +3643,7 @@ function drawMonster(ctx, m, time) {
     ctx.beginPath();
     for (let i = 0; i < 16; i++) { const a2 = (i / 16) * Math.PI * 2; const rr2 = i % 2 ? R2 : R1; ctx.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); }
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = `rgba(255,246,210,${0.9 * fa})`;
+    ctx.fillStyle = MP ? rgba(MP.hitCenter, 0.9 * fa) : `rgba(255,246,210,${0.9 * fa})`;
     ctx.beginPath(); ctx.arc(0, 0, size * 0.20 * grow, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
@@ -3924,7 +3983,7 @@ function drawPlayer(ctx, P, time) {
       const R = size * 0.50 * (0.58 + 0.42 * ig) * (1 + 0.17 * pop);
       const rot = time * 0.22 + (atkP < MYTH_CUT1 ? (atkP / MYTH_CUT1) * 0.25 : 0.25 + (atkP - MYTH_CUT1) * 1.1);
       /* v18: 마법진 반경은 size(필드 초월 1.35배 = 140.4px)를 따르고, 선 두께도 v16 기준 크기(214.7px) 대비 비율로 맞춘다 */
-      drawMythMagicCircle(ctx, px, P.y + 2, R, time, env, rot, cs / (1.72 * 1.20));
+      drawMythMagicCircle(ctx, px, P.y + 2, R, time, env, rot, cs / (1.72 * 1.20), MYTH_ATK[state.char] ? MYTH_ATK[state.char].circle : null);
     }
   }
   /* 전설·초월 — 발밑 은은한(전설)/신성한(초월) 오라 링 (초월 기본 공격 중엔 8각 별 마법진이 대신한다) */
@@ -3970,7 +4029,14 @@ function drawPlayer(ctx, P, time) {
   if (useMythFrame) {
     /* v18: 초월 기본 공격 5컷 키프레임 — 공통 캔버스 메타로 발밑 기준선·표시 높이를 기존 신수와 맞춘다 */
     const M = atkFrameMeta, k = size / M.figH;
-    ctx.drawImage(mythFrameImg, -M.axisX * k, 4 - M.baseY * k, M.w * k, M.h * k);
+    const FF = MYTH_FRAME_FIT[state.char];
+    if (FF) {
+      /* v25: 테오메카·녹테론 5컷은 프레임 안 캐릭터가 대기보다 작게 그려져 있어 — 발바닥(FF.feet)을 기존 발밑 기준선 위치에 고정한 채 FF.s배로 확대해 대기와 체급을 맞춘다 */
+      const ks = k * FF.s;
+      ctx.drawImage(mythFrameImg, -M.axisX * ks, 4 + (FF.feet - M.baseY) * k - FF.feet * ks, M.w * ks, M.h * ks);
+    } else {
+      ctx.drawImage(mythFrameImg, -M.axisX * k, 4 - M.baseY * k, M.w * k, M.h * k);
+    }
   } else if (img && img.complete && img.naturalWidth) {
     if (isHigh) { ctx.shadowColor = isMyth ? 'rgba(255,48,48,.85)' : 'rgba(170,120,255,.8)'; ctx.shadowBlur = isMyth ? 24 : 16; }
     ctx.drawImage(img, -size / 2, -size + 4, size, size);
@@ -3980,38 +4046,42 @@ function drawPlayer(ctx, P, time) {
   }
   ctx.restore();
 
-  /* v16: 컷1(준비) — 검날 붉은 기운 점화 (검날을 따라 불길이 번쩍이며 모여든다) */
+  /* v16: 컷1(준비) — 검날 점화 (검날을 따라 기운이 모여든다) — v25: 캐릭터별 궤적 팔레트 색 */
   if (mythAtk && mythCut === 0) {
     const w = clamp(atkP / MYTH_CUT1, 0, 1);
     const env = Math.pow(w, 1.1);
     const flick = 0.82 + 0.18 * Math.sin(time * 34);
     const flipK = P.flip ? -1 : 1;
     const gx = px + flipK * size * 0.02, gy = py + bob - size * 0.76;
+    const MP = MYTH_ATK[state.char] || null;
+    const ig = MP ? MP.ign : null;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const gr = size * (0.20 + 0.20 * env);
     const rg = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
-    rg.addColorStop(0, `rgba(255,238,196,${0.85 * env * flick})`);
-    rg.addColorStop(0.28, `rgba(255,92,52,${0.66 * env * flick})`);
-    rg.addColorStop(0.65, `rgba(212,22,38,${0.38 * env})`);
-    rg.addColorStop(1, 'rgba(150,0,20,0)');
+    rg.addColorStop(0, ig ? rgba(ig[0], 0.85 * env * flick) : `rgba(255,238,196,${0.85 * env * flick})`);
+    rg.addColorStop(0.28, ig ? rgba(ig[1], 0.66 * env * flick) : `rgba(255,92,52,${0.66 * env * flick})`);
+    rg.addColorStop(0.65, ig ? rgba(ig[2], 0.38 * env) : `rgba(212,22,38,${0.38 * env})`);
+    rg.addColorStop(1, ig ? rgba(ig[3], 0) : 'rgba(150,0,20,0)');
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
-    /* 검날(손잡이 → 검끝)을 따라 번지는 붉은-금빛 불길 */
+    /* 검날(손잡이 → 검끝)을 따라 번지는 불길 */
     const ax = px + flipK * size * (-0.22), ay = py + bob - size * 0.62;
     const bx = px + flipK * size * 0.13, by = py + bob - size * 0.96;
     ctx.lineCap = 'round';
-    for (const [lw, col, al] of [[size * 0.075, '#ff2a2e', 0.24], [size * 0.034, '#ff7a3c', 0.5], [size * 0.012, '#fff2c4', 0.85]]) {
+    const igL = MP ? MP.ignLines : ['#ff2a2e', '#ff7a3c', '#fff2c4'];
+    for (const [lw, col, al] of [[size * 0.075, igL[0], 0.24], [size * 0.034, igL[1], 0.5], [size * 0.012, igL[2], 0.85]]) {
       ctx.strokeStyle = hexA(col, al * env * flick); ctx.lineWidth = lw;
       ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
     }
     /* 점화 스파크 — 검날 위로 떠오르는 4각 별가루 */
+    const igS = MP ? MP.ignSparks : ['#fff2c4', '#ff6a3a'];
     for (let i = 0; i < 6; i++) {
       const ph = ((time * 2.7 + i * 0.19) % 1);
       const sx0 = ax + (bx - ax) * (0.15 + 0.16 * i) + Math.sin(time * 9 + i * 2) * 3;
       const sy0 = ay + (by - ay) * (0.15 + 0.16 * i) - ph * size * 0.16;
       ctx.globalAlpha = clamp((1 - ph) * env * 0.95, 0, 1);
-      ctx.fillStyle = i % 2 ? '#fff2c4' : '#ff6a3a';
+      ctx.fillStyle = i % 2 ? igS[0] : igS[1];
       star4(ctx, sx0, sy0, 3.6 - ph * 1.5, time * 3 + i);
     }
     ctx.restore();
@@ -4163,33 +4233,35 @@ function drawSword(ctx, px, py, ang, len, glow = null) {
 /* ============================================================
    v16: 초월 신수(성운 창세룡) 기본 공격 — 발밑 붉은·황금 8각 별 마법진 · 대형 초승달 검 궤적
    ============================================================ */
-function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1) {
+function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1, pal = null) {
   env = clamp(env, 0, 1);
   if (env <= 0.01 || R <= 0) return;
+  /* v25: pal = 캐릭터별 팔레트(MYTH_ATK[char].circle). null(성운 창세룡 등 미등록)이면 기존 붉은·금빛 그대로 */
+  const B = pal ? pal.base : null;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(1, 0.34);
   ctx.rotate(rot);
 
-  /* 바닥 붉은 글로우 · 진홍 장판 — source-over로 깔아 어두운 붉은 바탕 위에 황금 선이 빛난다 */
+  /* 바닥 글로우 · 장판 — source-over로 깔아 어두운 바탕 위에 선이 빛난다 */
   const rg = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R * 1.16);
-  rg.addColorStop(0, `rgba(128,12,22,${0.60 * env})`);
-  rg.addColorStop(0.55, `rgba(122,10,20,${0.66 * env})`);
-  rg.addColorStop(0.82, `rgba(188,34,26,${0.56 * env})`);
-  rg.addColorStop(0.94, `rgba(255,120,50,${0.30 * env})`);
-  rg.addColorStop(1, 'rgba(255,90,40,0)');
+  rg.addColorStop(0, B ? rgba(B[0], 0.60 * env) : `rgba(128,12,22,${0.60 * env})`);
+  rg.addColorStop(0.55, B ? rgba(B[1], 0.66 * env) : `rgba(122,10,20,${0.66 * env})`);
+  rg.addColorStop(0.82, B ? rgba(B[2], 0.56 * env) : `rgba(188,34,26,${0.56 * env})`);
+  rg.addColorStop(0.94, B ? rgba(B[3], 0.30 * env) : `rgba(255,120,50,${0.30 * env})`);
+  rg.addColorStop(1, B ? rgba(B[4], 0) : 'rgba(255,90,40,0)');
   ctx.fillStyle = rg;
   ctx.beginPath(); ctx.arc(0, 0, R * 1.16, 0, Math.PI * 2); ctx.fill();
 
   ctx.globalCompositeOperation = 'lighter';
-  /* 황금 선 — 비싼 shadowBlur 대신 넓고 옅은 선을 겹쳐 글로우를 만든다(소프트웨어 렌더에서도 빠름) */
+  /* 선 — 비싼 shadowBlur 대신 넓고 옅은 선을 겹쳐 글로우를 만든다(소프트웨어 렌더에서도 빠름) */
   const glowK = 0.45 + 0.55 * env;
   const strokeGlow = (a, lw, pathFn, gk = glowK) => {
     const A = clamp(a, 0, 1);
     ctx.beginPath(); pathFn();
-    ctx.strokeStyle = `rgba(255,120,40,${0.12 * A * gk})`; ctx.lineWidth = lw * 4.2 * u; ctx.stroke();
-    ctx.strokeStyle = `rgba(255,150,50,${0.25 * A * gk})`; ctx.lineWidth = lw * 2.2 * u; ctx.stroke();
-    ctx.strokeStyle = `rgba(255,214,118,${A})`; ctx.lineWidth = lw * u; ctx.stroke();
+    ctx.strokeStyle = pal ? rgba(pal.glow1, 0.12 * A * gk) : `rgba(255,120,40,${0.12 * A * gk})`; ctx.lineWidth = lw * 4.2 * u; ctx.stroke();
+    ctx.strokeStyle = pal ? rgba(pal.glow2, 0.25 * A * gk) : `rgba(255,150,50,${0.25 * A * gk})`; ctx.lineWidth = lw * 2.2 * u; ctx.stroke();
+    ctx.strokeStyle = pal ? rgba(pal.line, A) : `rgba(255,214,118,${A})`; ctx.lineWidth = lw * u; ctx.stroke();
   };
 
   /* 황금 링 */
@@ -4216,10 +4288,10 @@ function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1) {
   square(R * 0.44, Math.PI / 8, 0.72 * env, 1.5);
   square(R * 0.44, Math.PI / 8 + Math.PI / 4, 0.72 * env, 1.5);
 
-  /* 별 꼭짓점 금빛 다이아몬드 (겉에 옅은 글로우 판 + 속에 진한 판) */
+  /* 별 꼭짓점 다이아몬드 (겉에 옅은 글로우 판 + 속에 진한 판) */
   for (let pass = 0; pass < 2; pass++) {
     const k = pass === 0 ? 1.75 : 1;
-    ctx.fillStyle = pass === 0 ? `rgba(255,150,50,${0.28 * env})` : `rgba(255,216,124,${0.96 * env})`;
+    ctx.fillStyle = pass === 0 ? (pal ? rgba(pal.diaGlow, 0.28 * env) : `rgba(255,150,50,${0.28 * env})`) : (pal ? rgba(pal.diaFill, 0.96 * env) : `rgba(255,216,124,${0.96 * env})`);
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4;
@@ -4241,7 +4313,7 @@ function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1) {
   }, 0.7);
 
   /* 링 위 작은 다이아몬드 점 */
-  ctx.fillStyle = `rgba(255,240,190,${0.92 * env})`;
+  ctx.fillStyle = pal ? rgba(pal.dot, 0.92 * env) : `rgba(255,240,190,${0.92 * env})`;
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4 + Math.PI / 8;
@@ -4253,9 +4325,12 @@ function drawMythMagicCircle(ctx, x, y, R, time, env, rot, u = 1) {
   ctx.restore();
 }
 
-/* 대형 초승달 검 궤적 — 스윕(컷2 가속 → 컷3 정점) 후 컷4에서 확산하며 잔상 여운으로 얇고 붉게 페이드아웃 */
+/* 대형 초승달 검 궤적 — 스윕(컷2 가속 → 컷3 정점) 후 컷4에서 확산하며 잔상 여운으로 얇게 페이드아웃.
+   v25: f.el(캐릭터 id)이 MYTH_ATK에 있으면 그 팔레트(녹테론=은색 코어+보라 / 테오메카=은색)로,
+   없으면(성운 창세룡 등 미등록) 기존 v18 붉은·금빛 그대로. */
 function drawMythSlash(ctx, f) {
   const sz = f.r || 140.4;
+  const P = MYTH_ATK[f.el] || null;   /* v25: 캐릭터별 궤적 팔레트 */
   /* v18: sz(반경·두께)는 필드 초월 체급(1.35배)을 따르고, 절대 픽셀 선 두께·플레어·오프셋도 v16 기준 크기(104×1.72×1.20) 대비 비율 U로 축소 */
   const U = sz / (104 * 1.72 * 1.20);
   const SWEEP = f.sweep || 0.21;       /* 스윕 지속: 컷2 시작 → 컷3 끝 ≈ 0.42 × 0.50s (기본값) */
@@ -4291,27 +4366,27 @@ function drawMythSlash(ctx, f) {
     ptsOut.push([Math.cos(a) * (R0 + th), Math.sin(a) * (R0 + th)]);
   }
 
-  /* 1) 바깥 붉은 블룸 */
+  /* 1) 바깥 블룸 */
   {
     const rb = R0 + Tm * 1.35 + 16 * U;
     const g = ctx.createRadialGradient(0, 0, R0 * 0.9, 0, 0, rb);
-    g.addColorStop(0, 'rgba(255,60,40,0)');
-    g.addColorStop(0.45, `rgba(255,50,36,${0.16 * fade})`);
-    g.addColorStop(0.75, `rgba(220,20,30,${0.13 * fade})`);
-    g.addColorStop(1, 'rgba(180,0,20,0)');
+    g.addColorStop(0, P ? rgba(P.bloom[0], 0) : 'rgba(255,60,40,0)');
+    g.addColorStop(0.45, P ? rgba(P.bloom[1], 0.16 * fade) : `rgba(255,50,36,${0.16 * fade})`);
+    g.addColorStop(0.75, P ? rgba(P.bloom[2], 0.13 * fade) : `rgba(220,20,30,${0.13 * fade})`);
+    g.addColorStop(1, P ? rgba(P.bloom[3], 0) : 'rgba(180,0,20,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(0, 0, rb, A0, aHead); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
   }
 
-  /* 2) 초승달 본체 — 안쪽 백색→금빛 고온선 · 중간 진홍 · 바깥 짙은 적색 그라데이션 */
+  /* 2) 초승달 본체 — 안쪽 고온선 → 중간 → 바깥 어두운 색 그라데이션 */
   {
     const grad = ctx.createRadialGradient(0, 0, R0 - 4 * U, 0, 0, R0 + Tm + 2 * U);
-    grad.addColorStop(0, `rgba(255,252,232,${0.95 * hot})`);
-    grad.addColorStop(0.09, `rgba(255,232,166,${0.90 * hot})`);
-    grad.addColorStop(0.22, `rgba(255,112,58,${0.32 * hot + 0.52 * fade})`);
-    grad.addColorStop(0.50, `rgba(244,32,40,${0.80 * fade})`);
-    grad.addColorStop(0.80, `rgba(190,14,30,${0.52 * fade})`);
-    grad.addColorStop(1, `rgba(118,4,20,${0.16 * fade})`);
+    grad.addColorStop(0, P ? rgba(P.hot, 0.95 * hot) : `rgba(255,252,232,${0.95 * hot})`);
+    grad.addColorStop(0.09, P ? rgba(P.hot2, 0.90 * hot) : `rgba(255,232,166,${0.90 * hot})`);
+    grad.addColorStop(0.22, P ? rgba(P.mid, 0.32 * hot + 0.52 * fade) : `rgba(255,112,58,${0.32 * hot + 0.52 * fade})`);
+    grad.addColorStop(0.50, P ? rgba(P.main, 0.80 * fade) : `rgba(244,32,40,${0.80 * fade})`);
+    grad.addColorStop(0.80, P ? rgba(P.deep, 0.52 * fade) : `rgba(190,14,30,${0.52 * fade})`);
+    grad.addColorStop(1, P ? rgba(P.dark, 0.16 * fade) : `rgba(118,4,20,${0.16 * fade})`);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ptsOut.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -4319,15 +4394,15 @@ function drawMythSlash(ctx, f) {
     ctx.closePath(); ctx.fill();
   }
 
-  /* 3) 안쪽 고온 백→금 선 (넓고 옅은 두 겹 + 진한 속선으로 글로우) */
+  /* 3) 안쪽 고온 선 (넓고 옅은 두 겹 + 진한 속선으로 글로우) */
   {
     const pathIn = (n) => (i, c) => { const p = ptsIn[i]; const k = n; if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); };
     const trace = () => { ctx.beginPath(); ptsIn.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); };
-    ctx.strokeStyle = `rgba(255,120,50,${0.24 * hot})`; ctx.lineWidth = 15 * U; trace(); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,190,90,${0.5 * hot})`; ctx.lineWidth = 8 * U; trace(); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,250,228,${0.95 * hot})`; ctx.lineWidth = 4.0 * U * (0.65 + 0.35 * fade); trace(); ctx.stroke();
-    /* 금빛 불꽃 물결선 */
-    ctx.strokeStyle = `rgba(255,196,86,${0.85 * hot})`;
+    ctx.strokeStyle = P ? rgba(P.line1, 0.24 * hot) : `rgba(255,120,50,${0.24 * hot})`; ctx.lineWidth = 15 * U; trace(); ctx.stroke();
+    ctx.strokeStyle = P ? rgba(P.line2, 0.5 * hot) : `rgba(255,190,90,${0.5 * hot})`; ctx.lineWidth = 8 * U; trace(); ctx.stroke();
+    ctx.strokeStyle = P ? rgba(P.lineHot, 0.95 * hot) : `rgba(255,250,228,${0.95 * hot})`; ctx.lineWidth = 4.0 * U * (0.65 + 0.35 * fade); trace(); ctx.stroke();
+    /* 불꽃 물결선 */
+    ctx.strokeStyle = P ? rgba(P.wave, 0.85 * hot) : `rgba(255,196,86,${0.85 * hot})`;
     ctx.lineWidth = 1.8 * U;
     ctx.beginPath();
     for (let i = 0; i <= N; i++) {
@@ -4337,8 +4412,8 @@ function drawMythSlash(ctx, f) {
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
-    /* 바깥 짙은 적색 림 라인 */
-    ctx.strokeStyle = `rgba(150,8,24,${0.78 * fade})`;
+    /* 바깥 림 라인 */
+    ctx.strokeStyle = P ? rgba(P.rim, 0.78 * fade) : `rgba(150,8,24,${0.78 * fade})`;
     ctx.lineWidth = 2.4 * U;
     ctx.beginPath();
     ptsOut.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
@@ -4352,28 +4427,28 @@ function drawMythSlash(ctx, f) {
     const aE = aHead - e * 0.05;
     if (aE <= aS) continue;
     const A = (0.55 - e * 0.14) * fade;
-    ctx.strokeStyle = `rgba(255,70,44,${0.26 * A})`; ctx.lineWidth = (7.5 - e * 1.2) * U;
+    ctx.strokeStyle = P ? rgba(P.echo1, 0.26 * A) : `rgba(255,70,44,${0.26 * A})`; ctx.lineWidth = (7.5 - e * 1.2) * U;
     ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
-    ctx.strokeStyle = `rgba(255,${96 - e * 16},${64 - e * 8},${A})`; ctx.lineWidth = (2.4 - e * 0.5) * U;
+    ctx.strokeStyle = P ? rgba([P.echo2[0] + P.echo2Step[0] * e, P.echo2[1] + P.echo2Step[1] * e, P.echo2[2] + P.echo2Step[2] * e], A) : `rgba(255,${96 - e * 16},${64 - e * 8},${A})`; ctx.lineWidth = (2.4 - e * 0.5) * U;
     ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
   }
   for (let e = 0; e < 2; e++) {
     const rr2 = R0 - (10 + e * 9) * U;
     const aS = A0 + (aHead - A0) * 0.22, aE = aHead - 0.08;
     if (aE <= aS) continue;
-    ctx.strokeStyle = `rgba(255,${205 + e * 20},${130 + e * 40},${(0.42 - e * 0.14) * hot})`;
+    ctx.strokeStyle = P ? rgba([P.inner[0] + P.innerStep[0] * e, P.inner[1] + P.innerStep[1] * e, P.inner[2] + P.innerStep[2] * e], (0.42 - e * 0.14) * hot) : `rgba(255,${205 + e * 20},${130 + e * 40},${(0.42 - e * 0.14) * hot})`;
     ctx.lineWidth = 1.6 * U;
     ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
   }
 
-  /* 5) 궤적을 따라 흐르는 금빛 불꽃 줄기 */
+  /* 5) 궤적을 따라 흐르는 불꽃 줄기 */
   for (let j = 0; j < 4; j++) {
     const base = 0.3 + j * 0.16;
     const aS = A0 + (aHead - A0) * clamp(base - 0.12, 0, 1);
     const aE = A0 + (aHead - A0) * clamp(base + 0.16, 0, 1);
     if (aE <= aS) continue;
     const rr2 = R0 + Tm * (0.28 + (j % 2) * 0.3) + Math.sin(t * 46 + j * 1.7) * 2.2 * U;
-    ctx.strokeStyle = `rgba(255,${215 - j * 10},${140 - j * 12},${(0.5 + 0.2 * Math.sin(t * 52 + j)) * hot})`;
+    ctx.strokeStyle = P ? rgba([P.flow[0] + P.flowStep[0] * j, P.flow[1] + P.flowStep[1] * j, P.flow[2] + P.flowStep[2] * j], (0.5 + 0.2 * Math.sin(t * 52 + j)) * hot) : `rgba(255,${215 - j * 10},${140 - j * 12},${(0.5 + 0.2 * Math.sin(t * 52 + j)) * hot})`;
     ctx.lineWidth = (2.2 - j * 0.25) * U;
     ctx.beginPath(); ctx.arc(0, 0, rr2, aS, aE); ctx.stroke();
   }
@@ -4384,15 +4459,15 @@ function drawMythSlash(ctx, f) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(a + 0.35);
     const R1 = 22 * sizeK * U;
     const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, R1);
-    g2.addColorStop(0, `rgba(255,255,246,${0.98 * fade})`);
-    g2.addColorStop(0.3, `rgba(255,220,120,${0.85 * hot})`);
-    g2.addColorStop(1, 'rgba(255,120,40,0)');
+    g2.addColorStop(0, P ? rgba(P.fCore, 0.98 * fade) : `rgba(255,255,246,${0.98 * fade})`);
+    g2.addColorStop(0.3, P ? rgba(P.fMid, 0.85 * hot) : `rgba(255,220,120,${0.85 * hot})`);
+    g2.addColorStop(1, P ? rgba(P.fOut, 0) : 'rgba(255,120,40,0)');
     ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, 0, R1, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = `rgba(255,160,70,${0.45 * hot})`;
+    ctx.fillStyle = P ? rgba(P.fs1, 0.45 * hot) : `rgba(255,160,70,${0.45 * hot})`;
     star4(ctx, 0, 0, 30 * sizeK * U, 0.2);
-    ctx.fillStyle = `rgba(255,255,248,${0.98 * hot})`;
+    ctx.fillStyle = P ? rgba(P.fs2, 0.98 * hot) : `rgba(255,255,248,${0.98 * hot})`;
     star4(ctx, 0, 0, 26 * sizeK * U, 0.2);
-    ctx.fillStyle = `rgba(255,224,130,${0.9 * hot})`;
+    ctx.fillStyle = P ? rgba(P.fs3, 0.9 * hot) : `rgba(255,224,130,${0.9 * hot})`;
     star4(ctx, 0, 0, 15 * sizeK * U, Math.PI / 4);
     ctx.restore();
   };
