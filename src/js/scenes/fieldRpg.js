@@ -4,15 +4,15 @@
    - 카메라 추적, 좌하 조이스틱(터치/마우스) + WASD/방향키, 우하 공격 · 대시 · 원정 스킬 메달 5개(v17)
    - 몬스터 배회/추격/공격, 처치 20마리 목표(+보스), 보물상자, 클리어 보상 팝업
    ========================================================= */
-import { nf, clamp, tint } from '../core/util.js?v=20261227_2';
-import { sfx } from '../core/audio.js?v=20261227_2';
-import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261227_2';
-import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261227_2';
-import { ITEMS } from '../data/items.js?v=20261227_2';
-import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261227_2';
-import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261227_2';
-import { charFace, monArt } from '../art.js?v=20261227_2';
-import { openModal, toast } from '../core/ui.js?v=20261227_2';
+import { nf, clamp, tint } from '../core/util.js?v=20261229_1';
+import { sfx } from '../core/audio.js?v=20261229_1';
+import { state, addGold, addShards, grantItem, hasKey, grantKey, playerStats } from '../core/state.js?v=20261229_1';
+import { REGIONS, KEYS, PART_INFO, monName } from '../data/world.js?v=20261229_1';
+import { ITEMS } from '../data/items.js?v=20261229_1';
+import { SKILL2_BY_ID, ELEMENTS } from '../data/skills2.js?v=20261229_1';
+import { charImg, CHAR_BY_ID, atkFrames, atkFrameMeta } from '../data/chars.js?v=20261229_1';
+import { charFace, monArt } from '../art.js?v=20261229_1';
+import { openModal, toast } from '../core/ui.js?v=20261229_1';
 
 /* ============================ 상수 ============================ */
 const TILE = 40;
@@ -56,8 +56,24 @@ const CHAR_AURA = {
   thundertiger: ['#ffe27a', '#b9a6ff'],
   goldenphoenix: ['#ffd166', '#ff8a3d'],
   nebuladragon: ['#b9a6ff', '#7dd3fc'],
-  theomecha: ['#5eead4', '#facc15'],
-  noctheron: ['#a855f7', '#312e81'],
+  /* v26: 대기(idle) 발밑 링 색 통일 — 테오메카 = 은빛 메인(#E2E8F0) + 은은한 청록(#5EEAD4) 포인트 / 녹테론 = 보라 링·광채(#C084FC) + 은빛 코어(#E8EEF8) */
+  theomecha: ['#e2e8f0', '#5eead4'],
+  noctheron: ['#c084fc', '#e8eef8'],
+};
+
+/* v26: 초월 신수 대기(idle) 오라의 별가루·회전 링 팔레트(캐릭터별).
+   · noctheron = 은빛 코어(별가루 #FFFFFF·#E8EEF8·#E9D5FF) + 보라색 링(#C084FC·#A855F7·#7C3AED)
+   · theomecha = 은빛 메인(별가루 #FFFFFF·#F1F5F9·#E2E8F0) + 은은한 청록 포인트(#99F6E4)
+   등록되지 않은 초월(성운 창세룡)은 기존 무지개 오로라(hsla) 경로 그대로(무변경). */
+const MYTH_IDLE_AURA = {
+  noctheron: {
+    stars: ['#ffffff', '#e8eef8', '#e9d5ff', '#c084fc'], rings: ['#c084fc', '#a855f7', '#7c3aed'],
+    circle: { outer: '#c084fc', inner: '#e8eef8', glow: '#a855f7' },   /* 발밑 링: 보라 링 + 은빛 코어 */
+  },
+  theomecha: {
+    stars: ['#ffffff', '#f1f5f9', '#e2e8f0', '#99f6e4'], rings: ['#e2e8f0', '#cbd5e1', '#99f6e4'],
+    circle: { outer: '#e2e8f0', inner: '#99f6e4', glow: '#cbd5e1' },   /* 발밑 링: 은빛 메인 + 은은한 청록 포인트 */
+  },
 };
 
 /* v18: 초월 신수(성운 창세룡) 기본 공격 5컷 키프레임 연출 — 준비(1) · 가속(2) · 정점 휘두르기(3) · 팔로우스루(4) · 마무리(5) */
@@ -146,13 +162,16 @@ const MYTH_ATK = {
   },
 };
 
-/* v25: 초월 신수 기본 공격 5컷 키프레임 체급 보정 — 프레임(1400×920) 안 캐릭터 몸높이를 대기(idle)와 맞춘다.
-   · s = 프레임 전체 배율(대기 대비 ~1.0~1.05배가 되도록 몸높이 기준으로 측정)
-   · feet = 프레임 원본에서 발바닥이 닿는 y(1400×920 좌표) — 이 점을 기존 발밑 기준선 위치에 고정해 확대한다.
+/* v26: 초월 신수 기본 공격 5컷 키프레임 체급 보정 — 새 풀프레임(1400×920) PNG 기준.
+   새 프레임은 대기(idle) 기준 외형을 공통 캔버스에 SAFE_H=860 · 발밑 BASE_Y=898 로 정규화한 풀프레임이다.
+   · 대기 스프라이트(384×384)의 내용 높이 = 372/384 = 0.96875 → 화면 표시 높이 0.96875 × size
+   · 새 프레임의 내용 높이 = 860 / figH(900) = 0.95556 → s = 0.96875 × 900 / 860 = 1.014
+   · feet = 프레임 원본에서 발바닥이 닿는 y(1400×920 좌표, 새 프레임 BASE_Y=898) — 이 점을 기존 발밑 기준선에 고정
+   기존 v25의 ×1.40·×1.75는 좁은 세로 띠(구 뮤즈 5컷)의 작은 몸을 억지로 키운 보정값 → 새 풀프레임 기준으로 재조정.
    등록되지 않은 캐릭터(성운 창세룡·전설 3종·일반)는 원본 그대로(1.0). */
 const MYTH_FRAME_FIT = {
-  theomecha: { s: 1.75, feet: 838 },
-  noctheron: { s: 1.40, feet: 858 },
+  theomecha: { s: 1.014, feet: 898 },
+  noctheron: { s: 1.014, feet: 898 },
 };
 
 /* v18: 원정 필드 전용 체급 — 일반 1.00배(104px) · 전설 신수 1.20배(124.8px) · 초월 신수 1.35배(140.4px).
@@ -3966,12 +3985,15 @@ function drawPlayer(ctx, P, time) {
       ctx.strokeStyle = 'rgba(255,244,190,.85)'; ctx.lineWidth = 1.6;
       for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + time * .25; const r1 = size * .31, r2 = r1 + (i % 2 ? 8 : 15); ctx.beginPath(); ctx.moveTo(Math.cos(a)*r1, Math.sin(a)*r1*.43); ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2*.43); ctx.stroke(); }
       ctx.restore();
-      // 붉은 균열 마법진
+      // 붉은 균열 마법진 (v26: 녹테론·테오메카는 은·보라 / 은·청록 팔레트로 통일, 성운 창세룡·전설은 기존 그대로)
+      const ICA = isMyth ? (MYTH_IDLE_AURA[state.char] ? MYTH_IDLE_AURA[state.char].circle : null) : null;
       ctx.save(); ctx.translate(px, P.y + 3); ctx.scale(1, .34);
-      const mc = isMyth ? '#ff2638' : '#9d6bff'; const pulse = 1 + Math.sin(time * 4.2) * .035;
-      ctx.shadowColor = mc; ctx.shadowBlur = 18; ctx.strokeStyle = hexA(mc, .82); ctx.lineWidth = 3;
+      const mc = ICA ? ICA.outer : isMyth ? '#ff2638' : '#9d6bff'; const pulse = 1 + Math.sin(time * 4.2) * .035;
+      ctx.shadowColor = ICA ? ICA.glow : mc; ctx.shadowBlur = 18; ctx.strokeStyle = hexA(mc, .82); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, size * .48 * pulse, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = ICA ? hexA(ICA.inner, .9) : hexA(mc, .82);
       ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, 0, size * .38 * pulse, 0, Math.PI*2); ctx.stroke();
+      ctx.strokeStyle = hexA(mc, .82);
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + time * .18; ctx.beginPath(); ctx.moveTo(Math.cos(a)*size*.12, Math.sin(a)*size*.12); ctx.lineTo(Math.cos(a+.22)*size*.30, Math.sin(a+.22)*size*.30); ctx.lineTo(Math.cos(a)*size*.46, Math.sin(a)*size*.46); ctx.stroke(); }
       ctx.restore();
     } else {
@@ -6209,6 +6231,7 @@ function drawPortal(ctx, p, time) {
 /* 전설·초월 발밑 오라 링 — 전설: 은은한 속성·금빛 링 / 초월: 신성한 무지개 오로라 링 + 별가루 */
 function drawPlayerAura(ctx, x, y, time, isMyth, cs, auraCol) {
   const c1 = auraCol[0], c2 = auraCol[1];
+  const IA = isMyth ? MYTH_IDLE_AURA[state.char] : null;   /* v26: 캐릭터별 대기 오라 팔레트(녹테론·테오메카만, 성운 창세룡은 null → 기존 무지개) */
   ctx.save();
   const rg = ctx.createRadialGradient(x, y + 2, 4, x, y + 2, 48 * cs);
   rg.addColorStop(0, hexA(c1, 0.24)); rg.addColorStop(0.66, hexA(c1, 0.10)); rg.addColorStop(1, hexA(c1, 0));
@@ -6223,12 +6246,16 @@ function drawPlayerAura(ctx, x, y, time, isMyth, cs, auraCol) {
     for (let i = 0; i < 8; i++) {
       const a = rot + i * Math.PI / 4;
       const px = x + Math.cos(a) * 36 * cs, py = y + 2 + Math.sin(a) * 13 * cs;
-      const hh = (i * 47) % 360;
-      ctx.fillStyle = `hsla(${hh}, 95%, 78%, ${0.65 + 0.3 * Math.sin(time * 3 + i)})`;
+      if (IA) {
+        ctx.fillStyle = hexA(IA.stars[i % IA.stars.length], 0.65 + 0.3 * Math.sin(time * 3 + i));
+      } else {
+        const hh = (i * 47) % 360;
+        ctx.fillStyle = `hsla(${hh}, 95%, 78%, ${0.65 + 0.3 * Math.sin(time * 3 + i)})`;
+      }
       star4(ctx, px, py, 3.2, time + i);
     }
     for (let k = 0; k < 3; k++) {
-      ctx.strokeStyle = `hsla(${(time * 70 + k * 120) % 360}, 95%, 72%, 0.42)`;
+      ctx.strokeStyle = IA ? hexA(IA.rings[k % IA.rings.length], 0.42) : `hsla(${(time * 70 + k * 120) % 360}, 95%, 72%, 0.42)`;
       ctx.lineWidth = 1.8;
       ctx.beginPath(); ctx.ellipse(x, y + 2, (40 + k * 3.5) * cs, (14.5 + k * 1.3) * cs, 0, 0, Math.PI * 2); ctx.stroke();
     }

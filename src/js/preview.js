@@ -7,22 +7,22 @@
    · 캐릭터   src/js/data/chars.js (14종 + 전설·초월 5컷 공격 모션)
    · 미니게임 src/js/minigames/index.js (14종 바로 플레이)
    ========================================================= */
-import { ITEMS, ITEM_MAX } from './data/items.js?v=20261227_2';
-import { ITEM_ICON_ART } from './art.js?v=20261227_2';
+import { ITEMS, ITEM_MAX } from './data/items.js?v=20261229_1';
+import { ITEM_ICON_ART } from './art.js?v=20261229_1';
 import {
   GEAR, RARITY, RARITY_ORDER, SLOTS, GEAR_ELEMENTS,
   gear2Art, gear2RarityLabel, gearStatText, GEAR2_UNIQUE_COUNT,
-} from './data/gear.js?v=20261227_2';
-import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261227_2';
+} from './data/gear.js?v=20261229_1';
+import { SKILLS, CLASSES, ELEMENTS } from './data/skills.js?v=20261229_1';
 import {
   CHARS, CHAR_BY_ID, CHAR_TIER, CHAR_MAX_LV,
   charImg, charMul, charScale, atkFrames, atkFrameMeta,
-} from './data/chars.js?v=20261227_2';
-import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261227_2';
+} from './data/chars.js?v=20261229_1';
+import { MG_KEYS, MG_INFO, playMinigame } from './minigames/index.js?v=20261229_1';
 import {
   startSkillPreview, stopSkillPreview, replaySkillPreview, setSkillPreviewChar, resizeSkillPreview,
   skillPreviewInfo, SKILL_PREVIEW_CHARS,
-} from './scenes/fieldRpg.js?v=20261227_2';
+} from './scenes/fieldRpg.js?v=20261229_1';
 
 /* 도감에 쓰는 보조 이름표 */
 const SLOT_NAME = Object.fromEntries(SLOTS.map((s) => [s.key, s.name]));
@@ -31,7 +31,7 @@ const TIER_COLOR = { normal: '#9fb0c4', legend: '#ffc247', transcendent: '#9be7f
 const TIER_NAME = { normal: '일반 신수', legend: '전설 신수', transcendent: '초월 신수' };
 const SKILL_PARTS = ['1부 공통', '2부 전직', '3부 초월'];
 /* 전설 3종 + 초월 1종 — 5컷 공격 모션 프레임 시트 */
-const ATK_CHARS = ['thundertiger', 'goldenphoenix', 'crystaldragon', 'nebuladragon'];
+const ATK_CHARS = ['thundertiger', 'goldenphoenix', 'crystaldragon', 'nebuladragon', 'theomecha', 'noctheron'];   /* v26: 테오메카·녹테론 새 5컷도 검수 페이지에 노출 */
 const ATK_CUTS = ['준비', '가속', '정점', '팔로우스루', '마무리'];
 const ATK_FRAME_MS = 92; // 0.46초 공격 모션 ÷ 5컷
 /* 스킬 임팩트 미리보기 — 시전자 선택지(일반 대표 1종 + 전설 3종 + 초월)와 연출 등급 표시 */

@@ -1,6 +1,6 @@
 # HANDOFF.md — 《엘도니아 크로니클》 AI 협업 인수인계 문서
 
-> 최종 갱신: 2026-12-27 (v25) · 공용 문서 (피클 ↔ 뮤즈)
+> 최종 갱신: 2026-12-29 (v26) · 공용 문서 (피클 ↔ 뮤즈)
 > 이 파일은 두 AI 비서가 같은 저장소에서 안전하게 함께 작업하기 위한 **규칙 + 현재 상태** 기록이다.
 > 작업 전에 항상 최신 `main`을 받은 뒤, 이 문서를 먼저 읽는다.
 
@@ -11,7 +11,7 @@
 - **《엘도니아 크로니클》 (Eldonia Chronicle)** — 모바일 우선 웹(HTML/CSS/JS ES 모듈) 기반 **판타지 보드 RPG + 평면 액션 RPG 원정** 게임.
   같은 코드를 Capacitor로 감싸 Android `.apk` / `.aab`로 패키징할 예정(현재 1·2단계 완료, 3단계 전).
 - **라이브**: https://eldonia-chronicle.vercel.app/ · 테스트 올언락 `?unlock=1` · 검수 훅 `?debug` · 도감·검수 페이지 `/preview.html`(스킬 탭 각 스킬 카드 `▶ 이펙트 보기` → 인게임 스킬 임팩트 미리보기)
-- **현재 버전**: **v25** · 초월 신수 테오메카·녹테론 기본 공격 궤적 색(은색·보라) + 5컷 프레임 체급 보정 · 초월 신수 3종(성운 창세룡·테오메카·녹테론) · 캐시 버스터 **`?v=20261227_2`**
+- **현재 버전**: **v26** · 초월 신수 테오메카·녹테론 새 5컷 풀프레임 공격 모션 + 대기(idle) 발밑 링 색 통일(은·보라) · 초월 신수 3종(성운 창세룡·테오메카·녹테론) · 캐시 버스터 **`?v=20261229_1`**
 - **앱 정보**: 앱 ID `com.eldonia.chronicle` · 앱 이름 `엘도니아 크로니클` (`capacitor.config.json`)
 - **화면 기준**: 390×844 모바일 기준(360×660까지 검수), 하단 22px 안전 여백.
 - **저장소**: https://github.com/jeongil271-arch/eldonia-chronicle (`main`) — 정일님 소유. 뮤즈도 이 저장소를 통해 같은 코드를 본다.
@@ -99,7 +99,17 @@ eldonia-chronicle/
 
 ---
 
-## 5. 현재 최신 상태 — v25 (2026-12-27)
+## 5. 현재 최신 상태 — v26 (2026-12-29)
+
+- **v26: 초월 신수 테오메카·녹테론 새 5컷 풀프레임 PNG 적용 + 대기(idle) 링 색 통일(정일님 선택 카드 답변 "둘 다 이대로 본편에 적용 (대기 링 색도 은·보라로 통일)")** — 수정 파일: `assets/chars/{theomecha,noctheron}-atk{1..5}.svg`, `src/js/scenes/fieldRpg.js`, `src/js/preview.js`, `index.html` · `preview.html` · `src/**`(캐시 버스터만) · `HANDOFF.md` · `README.md`.
+  1. **새 5컷 에셋** — 시안 `downloads/eldonia_new_atk_draft/frames/`의 1400×920 투명 RGBA PNG 10장을 WebP 품질 90(method 4)으로 변환해 기존과 같은 `1400×920` SVG 래퍼(`<image href="data:image/webp;base64,…">`)로 교체. 파일명(`-atk1..5.svg`)·`chars.js` `atkFrames`는 그대로. 좌우·상하 잘림 0, 배경 사각형 없음(모서리 알파 0).
+  2. **체급 재조정 `MYTH_FRAME_FIT`** — 새 프레임은 공통 캔버스에 `SAFE_H=860`·발밑 `BASE_Y=898`로 정규화되어 있어 대기 스프라이트(384×384, 내용 높이 372 = 0.96875×size)와 맞추면 `s = 0.96875 × 900 / 860 = 1.014` · `feet = 898`(녹테론·테오메카 동일). 기존 v25의 ×1.40·×1.75(좁은 세로 띠 보정)는 제거.
+  3. **대기(idle) 발밑 링 색 통일** — `CHAR_AURA`: 녹테론 `['#c084fc','#e8eef8']`(보라 링·광채 + 은빛 코어) · 테오메카 `['#e2e8f0','#5eead4']`(은빛 메인 + 청록 포인트). `MYTH_IDLE_AURA` 신규 상수로 `drawPlayerAura`의 별가루·회전 링과 `drawPlayer` `!mythAtk`의 '붉은 균열 마법진'을 캐릭터별 팔레트(녹테론 `outer #c084fc·inner #e8eef8·glow #a855f7` / 테오메카 `outer #e2e8f0·inner #99f6e4·glow #cbd5e1`)로 분기. 미등록 초월(성운 창세룡)·전설·일반은 기존 경로 그대로(무변경).
+  4. **검수 페이지** — `preview.js` `ATK_CHARS`에 `theomecha`·`noctheron` 추가(`/preview.html` 캐릭터 탭 5컷 공격 모션 패널 6종).
+  5. **캐시 버스터** `?v=20261227_2` → `?v=20261229_1`(35개 파일 178곳). `node --check` 전 JS 통과 · `npm run web:build` 완료.
+  6. **검증** — 결정론적 A/B `tmp/v26_probe.py` **41/41**(390×844, v25 `173fe2c` vs v26, 가상 rAF 시계·같은 시드): 녹테론·테오메카 컷 0~4 도달·`mythSlash` `el` 일치, 대기 링 diff 녹테론 18,792px·테오메카 22,533px, 컷1~5 diff 36,497~61,862px. 회귀: 성운 창세룡·천둥 백호·황금 불사조·수정 용·구름멍 대기·컷1~5 **전부 diff 0**(30/30). `tmp/v26_preview_check.py` — `/preview.html` 캐릭터 탭 6패널·새 10컷 1400×920 로드·컷 전환 정상, 콘솔/페이지 에러 0. 스크린샷 `downloads/eldonia_v26_apply/`(`noctheron_idle_and_5cut.png`, `theomecha_idle_and_5cut.png`, `regression_others_check.png`, `idle_ring_color_before_after.png`, `preview_chars_5cut.png`).
+
+- **v25: 초월 신수 테오메카·녹테론 기본 공격 궤적 색(은색·보라) + 5컷 프레임 체급 보정 (정일님 요청 — 뮤즈 v24 5컷을 마저 손봄)**
 
 - **v25: 초월 신수 테오메카·녹테론 기본 공격 궤적 색(은색·보라) + 5컷 프레임 체급 보정 (정일님 요청 — 뮤즈 v24 5컷을 마저 손봄)** — 수정 파일: `src/js/scenes/fieldRpg.js`, `assets/chars/{theomecha,noctheron}-atk{1..5}.svg`(베일 제거), `index.html` · `preview.html` · `src/**`(캐시 버스터만) · `HANDOFF.md` · `README.md`.
   1. **궤적 색상 — `MYTH_ATK` 팔레트(신규 상수, `fieldRpg.js` 상단)** — 캐릭터 id별 색. **녹테론(noctheron)** = 은색 고온 코어(`#FFFFFF`·`#E9D5FF`) + 보라 궤적(`#C084FC`·`#A855F7`·`#7C3AED`·`#4C1D95`) + 은빛 림(`#E8EEF8`) · **테오메카(theomecha)** = 은색 궤적(`#FFFFFF`·`#E2E8F0`·`#CBD5E1`·`#94A3B8`·`#64748B`) + 아주 옅은 청록(`#5EEAD4`) 포인트. 적용: `drawMythSlash`(초승달 궤적 — `mythSlash` FX에 `el` 추가) · `drawMythMagicCircle`(발밑 8각 별 마법진) · `drawPlayer` 컷1 점화 · 컷2~3 파편/불티/별가루(`update`) · 피격 히트 플래시·파편(`damageMonster`/`mythHitT`, `m.mythHitEl`). **미등록 캐릭터(성운 창세룡·전설 3종·일반)는 기존 붉은·금빛 리터럴 경로 그대로 → 픽셀 diff 0**. (`rgba(c,a)` 헬퍼 추가)
@@ -213,6 +223,7 @@ eldonia-chronicle/
 
 | 날짜 | 담당 | 브랜치 | 상태 | 수정 파일 | 내용 |
 |---|---|---|---|---|---|
+| 2026-12-29 | 피클 | main | 완료 | `assets/chars/{theomecha,noctheron}-atk{1..5}.svg`, `src/js/scenes/fieldRpg.js`, `src/js/preview.js`, `index.html`, `preview.html`, `src/**`, `HANDOFF.md`, `README.md` | v26: 녹테론·테오메카 새 5컷 풀프레임 PNG(1400×920) 적용 · `MYTH_FRAME_FIT` ×1.014·feet 898 재조정 · 대기 링 통일(녹테론 은빛 코어+보라 / 테오메카 은빛+옅은 청록) · preview.js 5컷 패널 6종 · 성운 창세룡·전설 3종·일반 무변경(diff 0) · `?v=20261229_1` |
 | 2026-12-27 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`, `assets/chars/{theomecha,noctheron}-atk{1..5}.svg`, `index.html`, `preview.html`, `src/**`, `HANDOFF.md`, `README.md` | v25: 초월 신수 테오메카·녹테론 기본 공격 궤적 색(녹테론=은색 코어+보라, 테오메카=은색+옅은 청록 포인트) · 5컷 프레임 체급 보정(녹테론 ×1.40 · 테오메카 ×1.75, 발바닥 고정) · 프레임 뒤 반투명 흰 베일 제거 · 성운 창세룡·전설 3종·일반 무변경(diff 0) · `?v=20261227_2` (`b73d8ed` + 문서 커밋) |
 | 2026-12-24 | 뮤즈 | main | 완료 | `src/js/data/chars.js`, `src/js/scenes/lobby.js`, `src/js/scenes/fieldRpg.js`, `src/js/art.js`, `src/css/lobby.css`, `assets/chars/{theomecha,noctheron,face_theomecha,face_noctheron}.svg`, `HANDOFF.md`, 캐시버스터 | v23: 초월 신수 테오메카(방어/체력형 2.30배)·녹테론(공격/치명형 2.10배) 추가, 성운 창세룡(2.20배) 유지 · 전설 3종 합성 30% 성공 시 초월 3종 중 1종 선택 UI(닫기 불가) · 신규 2종은 5컷 프레임 없이 본인 이미지 기본 공격, 오라 색상 분리 · `?v=20261227_1` |
 | 2026-12-24 | 피클 | main | 완료 | `src/js/scenes/fieldRpg.js`(1줄), `index.html`, `preview.html`, `src/**`, `HANDOFF.md`, `README.md` | v22(안 A): 초월 스킬 시전(`cast`/`swing`/`lunge`) 시 옛 긴 검·거대 붉은 호 제거 — `drawPlayer` 분기 1줄 · 기본 공격 5컷·전설/일반·spin 스킬·v20/v21 기능 무변경 · `?v=20261227_1` |
